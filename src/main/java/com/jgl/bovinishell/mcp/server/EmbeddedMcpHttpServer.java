@@ -394,6 +394,14 @@ public class EmbeddedMcpHttpServer {
             return;
         }
         if ("DELETE".equalsIgnoreCase(method)) {
+            try {
+                com.jgl.bovinishell.mcp.security.McpSecurityGateway gateway =
+                        AppContext.getService(com.jgl.bovinishell.mcp.security.McpSecurityGateway.class);
+                if (gateway != null) {
+                    gateway.sealCurrentTurn();
+                }
+            } catch (Throwable ignored) {
+            }
             operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), "DELETE",
                     resolveSanitizedTarget(exchange), "OK", "close-session", "HTTP 204 No Content");
             exchange.sendResponseHeaders(204, -1);
@@ -419,7 +427,9 @@ public class EmbeddedMcpHttpServer {
             sendJson(exchange, 413, errJson);
             return;
         }
-        String responseJson = dispatcher.handleRawJson(requestBody, "http-client");
+        String mcpSessionId = exchange.getRequestHeaders().getFirst("Mcp-Session-Id");
+        String clientId = (mcpSessionId != null && !mcpSessionId.isBlank()) ? mcpSessionId.trim() : "http-client";
+        String responseJson = dispatcher.handleRawJson(requestBody, clientId);
         if (responseJson == null) {
             exchange.sendResponseHeaders(202, -1);
             exchange.close();

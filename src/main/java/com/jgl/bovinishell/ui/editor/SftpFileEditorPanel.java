@@ -966,6 +966,20 @@ public class SftpFileEditorPanel extends JPanel {
      * @return 若成功定位到有效位置返回 true，否则返回 false
      */
     public boolean navigateToPosition(int oneBasedLine, String searchMarker) {
+        return navigateToRange(oneBasedLine, oneBasedLine, searchMarker, searchMarker, 1);
+    }
+
+    /**
+     * 跳转、滚动并高亮定位至指定行区间（支持多步聚合提问的整段执行日志区间高亮，同时光标停留在首条执行日志顶部）。
+     *
+     * @param startLine       1-based 起始行号
+     * @param endLine         1-based 结束行号
+     * @param startMarker     起始日志锚点（如首步 traceId 或 turnId）
+     * @param endMarker       结束日志锚点（如末步 traceId 或 turnId，自动扩展至该日志块末尾）
+     * @param stepCount       本次定位对应的执行步数
+     * @return 若成功定位到有效区间返回 true，否则返回 false
+     */
+    public boolean navigateToRange(int startLine, int endLine, String startMarker, String endMarker, int stepCount) {
         if (textArea == null) {
             return false;
         }
@@ -974,44 +988,77 @@ public class SftpFileEditorPanel extends JPanel {
             return false;
         }
         try {
-            int resolvedLineIndex = -1;
-            if (searchMarker != null && !searchMarker.isBlank()) {
-                int matchIdx = text.indexOf(searchMarker);
+            int lineCount = Math.max(1, textArea.getLineCount());
+            int resolvedStartLine = -1;
+            if (startMarker != null && !startMarker.isBlank()) {
+                int matchIdx = text.indexOf(startMarker);
                 if (matchIdx >= 0) {
-                    resolvedLineIndex = textArea.getLineOfOffset(matchIdx);
+                    resolvedStartLine = textArea.getLineOfOffset(matchIdx);
                 }
             }
-            if (resolvedLineIndex < 0 && oneBasedLine > 0) {
-                int lineCount = Math.max(1, textArea.getLineCount());
-                resolvedLineIndex = Math.clamp(oneBasedLine - 1, 0, lineCount - 1);
+            if (resolvedStartLine < 0 && startLine > 0) {
+                resolvedStartLine = Math.clamp(startLine - 1, 0, lineCount - 1);
             }
-            if (resolvedLineIndex < 0) {
+            if (resolvedStartLine < 0) {
                 return false;
             }
 
-            int lineStart = textArea.getLineStartOffset(resolvedLineIndex);
-            int lineEnd = textArea.getLineEndOffset(resolvedLineIndex);
-            // 去除末尾换行符以高亮整行有效日志头文本
-            if (lineEnd > lineStart && lineEnd <= text.length() && text.charAt(lineEnd - 1) == '\n') {
-                lineEnd--;
+            int resolvedEndLine = -1;
+            String effectiveEndMarker = (endMarker != null && !endMarker.isBlank()) ? endMarker : startMarker;
+            if (effectiveEndMarker != null && !effectiveEndMarker.isBlank()) {
+                int lastMatchIdx = text.lastIndexOf(effectiveEndMarker);
+                if (lastMatchIdx >= 0) {
+                    int lastHeaderLine = textArea.getLineOfOffset(lastMatchIdx);
+                    String[] lines = text.replace("\r\n", "\n").split("\n", -1);
+                    resolvedEndLine = Math.clamp(
+                            com.jgl.bovinishell.mcp.logging.McpOperationFileLogger.findBlockEndLine(lines, lastHeaderLine),
+                            resolvedStartLine,
+                            lineCount - 1
+                    );
+                }
             }
-            if (lineEnd > lineStart && lineEnd <= text.length() && text.charAt(lineEnd - 1) == '\r') {
-                lineEnd--;
+            if (resolvedEndLine < 0) {
+                if (endLine >= startLine && endLine > 0) {
+                    resolvedEndLine = Math.clamp(endLine - 1, resolvedStartLine, lineCount - 1);
+                } else {
+                    resolvedEndLine = resolvedStartLine;
+                }
             }
 
-            textArea.setCaretPosition(lineStart);
-            if (lineEnd > lineStart) {
-                textArea.select(lineStart, lineEnd);
+            int selStart = textArea.getLineStartOffset(resolvedStartLine);
+            int selEnd = textArea.getLineEndOffset(resolvedEndLine);
+            if (selEnd > selStart && selEnd <= text.length() && text.charAt(selEnd - 1) == '\n') {
+                selEnd--;
+            }
+            if (selEnd > selStart && selEnd <= text.length() && text.charAt(selEnd - 1) == '\r') {
+                selEnd--;
+            }
+
+            // 反向选中：完整高亮 [selStart, selEnd] 整段执行日志，同时将光标保留在首条日志顶部，便于自上而下阅读
+            if (selEnd > selStart) {
+                textArea.setCaretPosition(selEnd);
+                textArea.moveCaretPosition(selStart);
+            } else {
+                textArea.setCaretPosition(selStart);
             }
             updateCaretPosition();
-            int displayLine = resolvedLineIndex + 1;
-            statusLabel.setText("已定位至第 " + displayLine + " 行");
 
-            final int finalStart = lineStart;
+            int displayStart = resolvedStartLine + 1;
+            int displayEnd = resolvedEndLine + 1;
+            if (stepCount > 1) {
+                statusLabel.setText("已定位至第 " + displayStart + "~" + displayEnd + " 行（本次共 " + stepCount + " 步执行日志）");
+            } else if (displayEnd > displayStart) {
+                statusLabel.setText("已定位至第 " + displayStart + "~" + displayEnd + " 行");
+            } else {
+                statusLabel.setText("已定位至第 " + displayStart + " 行");
+            }
+
+            final int finalStart = selStart;
             SwingUtilities.invokeLater(() -> scrollOffsetIntoView(finalStart));
             return true;
         } catch (Exception e) {
-            log.debug("定位编辑器行号失败 (line={}, marker={}): {}", oneBasedLine, searchMarker, e.getMessage());
+            log.debug("定位编辑器日志区间失败 (start={}, end={}, marker={}): {}",
+                    startLine, endLine, startMarker, e.getMessage());
             return false;
         }
     }

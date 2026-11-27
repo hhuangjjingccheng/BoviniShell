@@ -24,14 +24,19 @@ import javax.swing.SwingUtilities;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
 /**
@@ -83,7 +88,13 @@ public class McpSecurityGateway {
     private final McpAuditRepository auditRepository;
     private final McpOperationFileLogger operationLogger;
     private final Deque<McpAuditRecord> auditHistory = new ConcurrentLinkedDeque<>();
+    private final ReentrantLock auditLock = new ReentrantLock();
     private volatile ApprovalCallback customApprovalCallback;
+    private volatile long turnWindowMs = AppConstants.MCP_AUDIT_TURN_WINDOW_MS;
+    private volatile boolean turnSealed = false;
+    private static final Set<String> GENERIC_TARGETS = Set.of(
+            "workspace", "local", "activeterminal", "local-git", "unknown", ""
+    );
 
     /**
      * 通过 Guice 注入命令执行责任链管道、配置仓储、审计持久化仓储与按天日志引擎构造安全网关。
@@ -298,7 +309,30 @@ public class McpSecurityGateway {
     }
 
     /**
-     * 记录一条 MCP 工具调用审计日志并通知 UI 刷新。
+     * 设置单次提问聚合时间窗口上限（毫秒，主要用于单元测试精确控制边界）。
+     */
+    public void setTurnWindowMs(long turnWindowMs) {
+        this.turnWindowMs = Math.max(0L, turnWindowMs);
+    }
+
+    /**
+     * 显式封存当前提问轮次（如客户端发送 {@code DELETE /mcp} 结束会话时），
+     * 后续新的 MCP 工具调用将立即开启一条全新审计记录。
+     */
+    public void sealCurrentTurn() {
+        auditLock.lock();
+        try {
+            this.turnSealed = true;
+        } finally {
+            auditLock.unlock();
+        }
+    }
+
+    /**
+     * 记录一条 MCP 工具调用审计日志并按“单次提问聚合”策略合并/持久化，同时通知 UI 刷新。
+     * <p>
+     * 在 {@link #turnWindowMs} 窗口内同一天连续触发的多步 MCP 工具调用自动聚合为 1 条问答级记录，
+     * 所有子步骤明细及对应 {@code traceId} 完整保存在 {@link McpAuditRecord#steps()} 中。
      *
      * @param toolName      工具名称
      * @param sessionTarget 目标会话标识
@@ -307,39 +341,219 @@ public class McpSecurityGateway {
      * @param durationMs    耗时毫秒数
      */
     public void recordAudit(String toolName, String sessionTarget, String summary, String status, long durationMs) {
-        String now = LocalTime.now().format(TIME_FMT);
+        LocalDateTime nowDt = operationLogger.currentDateTime();
+        String now = nowDt.format(TIME_FMT);
+        long nowEpochMs = operationLogger.currentEpochMillis();
+        long safeDuration = Math.max(0L, durationMs);
+        long stepStartEpochMs = Math.max(0L, nowEpochMs - safeDuration);
+
         String cleanSummary = summary != null ? summary.replace('\n', ' ').trim() : "";
         if (cleanSummary.length() > 140) {
             cleanSummary = cleanSummary.substring(0, 140) + "...";
         }
+        String safeTool = (toolName != null && !toolName.isBlank()) ? toolName.trim() : "unknown";
+        String safeTarget = (sessionTarget != null && !sessionTarget.isBlank()) ? sessionTarget.trim() : "local";
+        String safeStatus = (status != null && !status.isBlank()) ? status.trim() : "ALLOWED";
+
         McpOperationFileLogger.CorrelationContext corr = McpOperationFileLogger.currentCorrelation();
         LocalDate logDate = (corr != null && corr.logDate() != null)
                 ? corr.logDate()
-                : operationLogger.currentDate();
+                : nowDt.toLocalDate();
         Path logFile = (corr != null && corr.logFile() != null)
                 ? corr.logFile()
                 : operationLogger.resolveDailyLogFile(logDate);
+        String logDateStr = logDate.toString();
+        String logFilePathStr = logFile != null ? logFile.toAbsolutePath().toString() : null;
         String traceId = (corr != null) ? corr.traceId() : null;
 
-        McpAuditRecord record = new McpAuditRecord(
-                now,
-                toolName != null ? toolName : "unknown",
-                sessionTarget != null ? sessionTarget : "local",
-                cleanSummary,
-                status != null ? status : "ALLOWED",
-                Math.max(0L, durationMs),
-                logDate.toString(),
-                logFile != null ? logFile.toAbsolutePath().toString() : null,
-                traceId
+        McpAuditStep currentStep = new McpAuditStep(
+                now, safeTool, safeTarget, cleanSummary, safeStatus, safeDuration, traceId);
+
+        McpAuditRecord emittedRecord;
+        auditLock.lock();
+        try {
+            McpAuditRecord head = auditHistory.peekFirst();
+            if (canMergeIntoTurn(head, logDateStr, stepStartEpochMs)) {
+                List<McpAuditStep> mergedSteps = new ArrayList<>();
+                if (head.steps() != null && !head.steps().isEmpty()) {
+                    mergedSteps.addAll(head.steps());
+                } else {
+                    mergedSteps.add(new McpAuditStep(
+                            head.timestamp(), head.toolName(), head.sessionTarget(),
+                            head.summary(), head.status(), head.durationMs(), head.traceId()));
+                }
+                mergedSteps.add(currentStep);
+
+                emittedRecord = buildAggregatedRecord(
+                        head.turnId(),
+                        logDateStr,
+                        head.logFilePath() != null && !head.logFilePath().isBlank() ? head.logFilePath() : logFilePathStr,
+                        nowEpochMs,
+                        mergedSteps
+                );
+                auditHistory.pollFirst();
+                auditHistory.addFirst(emittedRecord);
+            } else {
+                this.turnSealed = false;
+                String newTurnId = operationLogger.nextTurnId();
+                emittedRecord = new McpAuditRecord(
+                        now,
+                        safeTool,
+                        safeTarget,
+                        cleanSummary,
+                        safeStatus,
+                        safeDuration,
+                        logDateStr,
+                        logFilePathStr,
+                        traceId,
+                        newTurnId,
+                        nowEpochMs,
+                        List.of(currentStep)
+                );
+                auditHistory.addFirst(emittedRecord);
+                while (auditHistory.size() > AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
+                    auditHistory.pollLast();
+                }
+            }
+
+            if (corr != null) {
+                corr.setTurnId(emittedRecord.turnId());
+            }
+            if (auditRepository != null) {
+                auditRepository.upsertByTurnId(emittedRecord);
+            }
+        } finally {
+            auditLock.unlock();
+        }
+        EventBusManager.post(new McpAuditEvent(emittedRecord));
+    }
+
+    private boolean canMergeIntoTurn(McpAuditRecord head, String currentLogDate, long stepStartEpochMs) {
+        if (turnSealed || head == null || turnWindowMs <= 0L) {
+            return false;
+        }
+        if (head.turnId() == null || head.turnId().isBlank()) {
+            return false;
+        }
+        if (!Objects.equals(head.logDate(), currentLogDate)) {
+            return false;
+        }
+        long lastActivity = head.lastActivityEpochMs();
+        if (lastActivity <= 0L) {
+            return false;
+        }
+        long idleGapMs = stepStartEpochMs - lastActivity;
+        return idleGapMs >= -5_000L && idleGapMs <= turnWindowMs;
+    }
+
+    private static McpAuditRecord buildAggregatedRecord(String turnId,
+                                                        String logDate,
+                                                        String logFilePath,
+                                                        long lastActivityEpochMs,
+                                                        List<McpAuditStep> steps) {
+        McpAuditStep first = steps.get(0);
+        McpAuditStep latest = steps.get(steps.size() - 1);
+
+        long totalDuration = 0L;
+        int errorCount = 0;
+        boolean hasBlocked = false;
+        Map<String, Integer> toolCounts = new LinkedHashMap<>();
+        String bestTarget = latest.sessionTarget();
+
+        for (McpAuditStep step : steps) {
+            totalDuration += Math.max(0L, step.durationMs());
+            String st = step.status() != null ? step.status().toUpperCase() : "ALLOWED";
+            if (st.contains("BLOCK") || st.contains("REJECT")) {
+                hasBlocked = true;
+            }
+            if (st.contains("ERR")) {
+                errorCount++;
+            }
+            toolCounts.merge(step.toolName(), 1, Integer::sum);
+            if (!isGenericTarget(step.sessionTarget())) {
+                bestTarget = step.sessionTarget();
+            }
+        }
+
+        String aggregatedTitle;
+        if (toolCounts.size() == 1) {
+            aggregatedTitle = first.toolName() + " (" + steps.size() + " 步)";
+        } else {
+            aggregatedTitle = "MCP 任务 (" + steps.size() + " 步)";
+        }
+
+        String latestStatus = latest.status() != null ? latest.status().toUpperCase() : "ALLOWED";
+        String aggregatedStatus;
+        if (hasBlocked) {
+            aggregatedStatus = "BLOCKED";
+        } else if (latestStatus.contains("ERR")) {
+            aggregatedStatus = "ERROR";
+        } else if (latestStatus.contains("DRAFT")) {
+            aggregatedStatus = "DRAFT";
+        } else {
+            aggregatedStatus = "ALLOWED";
+        }
+
+        StringBuilder summarySb = new StringBuilder();
+        String startTs = first.timestamp() != null ? first.timestamp() : "";
+        String endTs = latest.timestamp() != null ? latest.timestamp() : "";
+        if (!startTs.isEmpty() && !endTs.isEmpty() && !startTs.equals(endTs)) {
+            summarySb.append(startTs).append("~").append(endTs).append(" · ");
+        }
+        int shown = 0;
+        for (Map.Entry<String, Integer> entry : toolCounts.entrySet()) {
+            if (shown > 0) {
+                summarySb.append(", ");
+            }
+            summarySb.append(entry.getKey()).append("×").append(entry.getValue());
+            shown++;
+            if (shown >= 3 && toolCounts.size() > 3) {
+                summarySb.append(" 等");
+                break;
+            }
+        }
+        if (errorCount > 0) {
+            summarySb.append(" (含 ").append(errorCount).append(" 步异常)");
+        }
+        if (latest.summary() != null && !latest.summary().isBlank()) {
+            String latestBrief = latest.summary();
+            if (latestBrief.length() > 96) {
+                latestBrief = latestBrief.substring(0, 96) + "...";
+            }
+            summarySb.append("\n最新: ").append(latestBrief);
+        }
+
+        String firstTraceId = first.traceId();
+        if (firstTraceId == null || firstTraceId.isBlank()) {
+            for (McpAuditStep s : steps) {
+                if (s.traceId() != null && !s.traceId().isBlank()) {
+                    firstTraceId = s.traceId();
+                    break;
+                }
+            }
+        }
+
+        return new McpAuditRecord(
+                latest.timestamp(),
+                aggregatedTitle,
+                bestTarget != null && !bestTarget.isBlank() ? bestTarget : "local",
+                summarySb.toString(),
+                aggregatedStatus,
+                totalDuration,
+                logDate,
+                logFilePath,
+                firstTraceId,
+                turnId,
+                lastActivityEpochMs,
+                steps
         );
-        auditHistory.addFirst(record);
-        while (auditHistory.size() > AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
-            auditHistory.pollLast();
+    }
+
+    private static boolean isGenericTarget(String target) {
+        if (target == null || target.isBlank()) {
+            return true;
         }
-        if (auditRepository != null) {
-            auditRepository.add(record);
-        }
-        EventBusManager.post(new McpAuditEvent(record));
+        return GENERIC_TARGETS.contains(target.trim().toLowerCase());
     }
 
     /**
@@ -348,16 +562,27 @@ public class McpSecurityGateway {
      * @return 审计记录只读列表
      */
     public List<McpAuditRecord> getAuditHistory() {
-        return Collections.unmodifiableList(new ArrayList<>(auditHistory));
+        auditLock.lock();
+        try {
+            return Collections.unmodifiableList(new ArrayList<>(auditHistory));
+        } finally {
+            auditLock.unlock();
+        }
     }
 
     /**
      * 清空内存及持久化文件 ({@code mcp.json}) 中的审计日志记录。
      */
     public void clearAuditHistory() {
-        auditHistory.clear();
-        if (auditRepository != null) {
-            auditRepository.clearAll();
+        auditLock.lock();
+        try {
+            auditHistory.clear();
+            this.turnSealed = false;
+            if (auditRepository != null) {
+                auditRepository.clearAll();
+            }
+        } finally {
+            auditLock.unlock();
         }
         EventBusManager.post(new McpAuditEvent(null));
     }

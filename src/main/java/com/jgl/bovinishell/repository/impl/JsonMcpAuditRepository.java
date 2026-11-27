@@ -117,6 +117,32 @@ public class JsonMcpAuditRepository implements McpAuditRepository {
     }
 
     @Override
+    public void upsertByTurnId(McpAuditRecord record) {
+        if (record == null) {
+            return;
+        }
+        ensureLoaded();
+        ioLock.lock();
+        try {
+            String turnId = record.turnId();
+            if (turnId != null && !turnId.isBlank()) {
+                for (int i = 0; i < cache.size(); i++) {
+                    McpAuditRecord existing = cache.get(i);
+                    if (existing != null && turnId.equals(existing.turnId())) {
+                        cache.remove(i);
+                        break;
+                    }
+                }
+            }
+            cache.add(0, record);
+            trimToMaxLocked();
+            persistLocked();
+        } finally {
+            ioLock.unlock();
+        }
+    }
+
+    @Override
     public void clearAll() {
         ensureLoaded();
         ioLock.lock();

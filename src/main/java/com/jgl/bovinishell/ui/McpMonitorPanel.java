@@ -322,7 +322,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
     }
 
     /**
-     * 追加一条新的安全审计日志卡片
+     * 追加或按 {@code turnId} 原地更新一条问答级安全审计日志卡片
      *
      * @param record 审计日志记录
      */
@@ -332,6 +332,10 @@ public class McpMonitorPanel extends RoundedCardPanel {
         }
         if (listPanel.isAncestorOf(emptyPanel)) {
             listPanel.remove(emptyPanel);
+        }
+        String turnId = record.turnId();
+        if (turnId != null && !turnId.isBlank()) {
+            records.removeIf(existing -> existing != null && turnId.equals(existing.turnId()));
         }
         records.add(0, record);
         while (records.size() > AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
@@ -544,20 +548,27 @@ public class McpMonitorPanel extends RoundedCardPanel {
             return false;
         }
 
-        int targetLine = 1;
-        String searchMarker = null;
+        int startLine = 1;
+        int endLine = 1;
+        String startMarker = null;
+        String endMarker = null;
+        int stepCount = record.stepCount();
         try {
             String content = Files.readString(logFile, StandardCharsets.UTF_8);
             McpOperationFileLogger.LogEntryLocation loc = McpOperationFileLogger.locateAuditEntry(content, record);
             if (loc != null) {
-                targetLine = loc.oneBasedLine();
-                searchMarker = loc.searchMarker();
+                startLine = loc.oneBasedLine();
+                endLine = loc.endOneBasedLine();
+                startMarker = loc.searchMarker();
+                endMarker = loc.endSearchMarker();
+                stepCount = loc.stepCount();
             }
         } catch (Exception e) {
             log.warn("读取 MCP 日志文件用于精确定位失败 [{}]: {}", logFile, e.getMessage());
         }
 
-        EventBusManager.post(new OpenLocalFileEvent(logFile.toFile(), targetLine, searchMarker));
+        EventBusManager.post(new OpenLocalFileEvent(
+                logFile.toFile(), startLine, endLine, startMarker, endMarker, stepCount));
         return true;
     }
 

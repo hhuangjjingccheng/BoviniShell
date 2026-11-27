@@ -31,6 +31,13 @@ public interface McpAuditRepository {
     void add(McpAuditRecord record);
 
     /**
+     * 按 {@code turnId} 原地更新（若已存在）或置顶新增一条问答级 MCP 审计记录并立即持久化至 {@code mcp.json}。
+     *
+     * @param record 新增或聚合更新后的审计记录
+     */
+    void upsertByTurnId(McpAuditRecord record);
+
+    /**
      * 清空全部 MCP 调用审计记录并同步清空 {@code mcp.json}。
      */
     void clearAll();

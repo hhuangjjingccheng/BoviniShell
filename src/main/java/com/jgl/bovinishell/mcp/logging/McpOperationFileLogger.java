@@ -7,6 +7,7 @@ import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.LogDirPropertyDefiner;
 import com.jgl.bovinishell.mcp.security.McpAuditRecord;
+import com.jgl.bovinishell.mcp.security.McpAuditStep;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -24,7 +25,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -51,26 +55,63 @@ public class McpOperationFileLogger {
     private static final String ENTRY_SEPARATOR = "================================================================================";
 
     /**
-     * 单次 MCP 调用链路的线程上下文关联标识，确保 {@code mcp.json} 审计卡片与
-     * {@code mcp-yyyy-MM-dd.log} 全量输入输出日志块实现 1:1 精确双向锚定。
+     * 单次 MCP 调用链路的线程上下文关联标识，确保 {@code mcp.json} 审计卡片（及聚合轮次 {@code turnId}）
+     * 与 {@code mcp-yyyy-MM-dd.log} 全量输入输出日志块实现精确双向锚定。
      */
-    public record CorrelationContext(
-            String traceId,
-            LocalDate logDate,
-            Path logFile,
-            McpOperationFileLogger owner
-    ) {
+    public static final class CorrelationContext {
+        private final String traceId;
+        private final LocalDate logDate;
+        private final Path logFile;
+        private final McpOperationFileLogger owner;
+        private final AtomicReference<String> turnIdRef = new AtomicReference<>();
+
+        public CorrelationContext(String traceId, LocalDate logDate, Path logFile, McpOperationFileLogger owner) {
+            this.traceId = traceId;
+            this.logDate = logDate;
+            this.logFile = logFile;
+            this.owner = owner;
+        }
+
+        public String traceId() {
+            return traceId;
+        }
+
+        public LocalDate logDate() {
+            return logDate;
+        }
+
+        public Path logFile() {
+            return logFile;
+        }
+
+        public McpOperationFileLogger owner() {
+            return owner;
+        }
+
+        public String turnId() {
+            return turnIdRef.get();
+        }
+
+        public void setTurnId(String turnId) {
+            turnIdRef.set(turnId);
+        }
     }
 
     /**
-     * 在日志文件中定位到目标 MCP 操作记录的精确行号与字符偏移区间。
+     * 在日志文件中定位到目标 MCP 操作（或整轮聚合提问全部执行日志）的精确起止行号与字符偏移区间。
      */
     public record LogEntryLocation(
             int oneBasedLine,
+            int endOneBasedLine,
             int startOffset,
             int endOffset,
-            String searchMarker
+            String searchMarker,
+            String endSearchMarker,
+            int stepCount
     ) {
+        public LogEntryLocation(int oneBasedLine, int startOffset, int endOffset, String searchMarker) {
+            this(oneBasedLine, oneBasedLine, startOffset, endOffset, searchMarker, searchMarker, 1);
+        }
     }
 
     private static final ThreadLocal<CorrelationContext> ACTIVE_CORRELATION = new ThreadLocal<>();
@@ -164,6 +205,28 @@ public class McpOperationFileLogger {
     }
 
     /**
+     * 获取当前时钟源对应的本地日期时间。
+     */
+    public LocalDateTime currentDateTime() {
+        return LocalDateTime.now(clock);
+    }
+
+    /**
+     * 获取当前时钟源对应的 Unix 毫秒时间戳。
+     */
+    public long currentEpochMillis() {
+        return clock.millis();
+    }
+
+    /**
+     * 生成一次新的提问轮次聚合标识 ({@code turn-yyyyMMdd-HHmmss-xxxxxxxx})。
+     */
+    public String nextTurnId() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        return "turn-" + now.format(COMPACT_TS_FMT) + "-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /**
      * 为当前线程开启一次 MCP 调用追踪关联上下文（用于将工具审计记录与全量日志行精准绑定）。
      */
     public CorrelationContext beginCorrelation() {
@@ -215,13 +278,15 @@ public class McpOperationFileLogger {
     }
 
     /**
-     * 在完整按天日志文本中精准定位某条审计记录对应的日志块起始行（支持 traceId 精确匹配与多级降级匹配）。
+     * 在完整按天日志文本中精准定位某条审计记录（单步或多步聚合轮次）对应的全部执行日志起止区间。
+     * <p>
+     * 优先通过 {@code turnId} 与全部子步骤的 {@code traceId} 集合定位首条日志块起始行与末条日志块结束行，
+     * 使双击卡片后能够一次选中并展示本次提问对应的所有执行日志；无追踪标识的历史记录自动多级降级匹配。
      */
     public static LogEntryLocation locateAuditEntry(String logContent, McpAuditRecord record) {
         if (logContent == null || logContent.isEmpty() || record == null) {
             return null;
         }
-        // 预先切分每行及对应的起止字符偏移（严格按 \n 计数，与 JTextArea 行号一一对应）
         String normalized = logContent.replace("\r\n", "\n");
         String[] lines = normalized.split("\n", -1);
         int[] lineStarts = new int[lines.length];
@@ -231,45 +296,91 @@ public class McpOperationFileLogger {
             offset += lines[i].length() + 1;
         }
 
-        // 1. 最高优先级：traceId 精确 1:1 定位
+        // 1. 收集本次提问轮次涉及的全部精确标记（turnId + 各子步骤 traceId + 顶层 traceId）
+        String turnMarker = (record.turnId() != null && !record.turnId().isBlank())
+                ? "turnId=" + record.turnId().trim()
+                : null;
+        Set<String> traceMarkers = new LinkedHashSet<>();
+        if (record.steps() != null) {
+            for (McpAuditStep step : record.steps()) {
+                if (step != null && step.traceId() != null && !step.traceId().isBlank()) {
+                    traceMarkers.add("traceId=" + step.traceId().trim());
+                }
+            }
+        }
         if (record.traceId() != null && !record.traceId().isBlank()) {
-            String marker = "traceId=" + record.traceId().trim();
+            traceMarkers.add("traceId=" + record.traceId().trim());
+        }
+
+        int firstHeaderLine = -1;
+        int lastHeaderLine = -1;
+        String firstMatchedMarker = null;
+        String lastMatchedMarker = null;
+
+        if (turnMarker != null || !traceMarkers.isEmpty()) {
             for (int i = 0; i < lines.length; i++) {
-                if (lines[i].contains(marker)) {
-                    return new LogEntryLocation(i + 1, lineStarts[i], lineStarts[i] + lines[i].length(), marker);
+                String line = lines[i];
+                String hit = null;
+                if (turnMarker != null && line.contains(turnMarker)) {
+                    hit = turnMarker;
+                }
+                for (String tm : traceMarkers) {
+                    if (line.contains(tm)) {
+                        hit = tm;
+                        break;
+                    }
+                }
+                if (hit != null) {
+                    if (firstHeaderLine < 0) {
+                        firstHeaderLine = i;
+                        firstMatchedMarker = hit;
+                    }
+                    lastHeaderLine = i;
+                    lastMatchedMarker = hit;
                 }
             }
         }
 
+        if (firstHeaderLine >= 0) {
+            int endLineIdx = findBlockEndLine(lines, lastHeaderLine);
+            int startOff = lineStarts[firstHeaderLine];
+            int endOff = lineStarts[endLineIdx] + lines[endLineIdx].length();
+            return new LogEntryLocation(
+                    firstHeaderLine + 1,
+                    endLineIdx + 1,
+                    startOff,
+                    endOff,
+                    firstMatchedMarker,
+                    lastMatchedMarker,
+                    record.stepCount()
+            );
+        }
+
+        // 2. 兼容降级：无 traceId / turnId 命中时按时间与工具名定位单块日志
         String toolMarker = (record.toolName() != null && !record.toolName().isBlank())
                 ? "target=" + record.toolName().trim()
                 : null;
         String ts = record.timestamp() != null ? record.timestamp().trim() : null;
 
-        // 2. 次优先级：精确时间秒（或 ±2 秒窗口） + target=<toolName>
+        int matchedLine = -1;
         if (toolMarker != null && ts != null && !ts.isBlank()) {
-            int exactIdx = findLineContainingBoth(lines, ts, toolMarker);
-            if (exactIdx >= 0) {
-                return new LogEntryLocation(exactIdx + 1, lineStarts[exactIdx],
-                        lineStarts[exactIdx] + lines[exactIdx].length(), lines[exactIdx]);
-            }
-            try {
-                LocalTime parsedTime = LocalTime.parse(ts, TIME_ONLY_FMT);
-                for (int delta : new int[]{1, -1, 2, -2}) {
-                    String candidateTs = parsedTime.plusSeconds(delta).format(TIME_ONLY_FMT);
-                    int nearIdx = findLineContainingBoth(lines, candidateTs, toolMarker);
-                    if (nearIdx >= 0) {
-                        return new LogEntryLocation(nearIdx + 1, lineStarts[nearIdx],
-                                lineStarts[nearIdx] + lines[nearIdx].length(), lines[nearIdx]);
+            matchedLine = findLineContainingBoth(lines, ts, toolMarker);
+            if (matchedLine < 0) {
+                try {
+                    LocalTime parsedTime = LocalTime.parse(ts, TIME_ONLY_FMT);
+                    for (int delta : new int[]{1, -1, 2, -2}) {
+                        String candidateTs = parsedTime.plusSeconds(delta).format(TIME_ONLY_FMT);
+                        matchedLine = findLineContainingBoth(lines, candidateTs, toolMarker);
+                        if (matchedLine >= 0) {
+                            break;
+                        }
                     }
+                } catch (Exception ignored) {
                 }
-            } catch (Exception ignored) {
-                // 非标准 HH:mm:ss 格式时跳过窗口匹配
             }
         }
 
-        // 3. 三级降级：target=<toolName>（若 summary 非空，优先匹配后续报文含 summary 特征片段的块）
-        if (toolMarker != null) {
+        if (matchedLine < 0 && toolMarker != null) {
             String snippet = extractSummarySnippet(record.summary());
             int fallbackToolLine = -1;
             for (int i = lines.length - 1; i >= 0; i--) {
@@ -284,29 +395,66 @@ public class McpOperationFileLogger {
                                 break;
                             }
                             if (lines[j].contains(snippet)) {
-                                return new LogEntryLocation(i + 1, lineStarts[i],
-                                        lineStarts[i] + lines[i].length(), lines[i]);
+                                matchedLine = i;
+                                break;
                             }
+                        }
+                        if (matchedLine >= 0) {
+                            break;
                         }
                     }
                 }
             }
-            if (fallbackToolLine >= 0) {
-                return new LogEntryLocation(fallbackToolLine + 1, lineStarts[fallbackToolLine],
-                        lineStarts[fallbackToolLine] + lines[fallbackToolLine].length(), lines[fallbackToolLine]);
+            if (matchedLine < 0) {
+                matchedLine = fallbackToolLine;
             }
         }
 
-        // 4. 末级降级：仅匹配时间戳
-        if (ts != null && !ts.isBlank()) {
+        if (matchedLine < 0 && ts != null && !ts.isBlank()) {
             for (int i = lines.length - 1; i >= 0; i--) {
                 if (lines[i].contains(ts)) {
-                    return new LogEntryLocation(i + 1, lineStarts[i],
-                            lineStarts[i] + lines[i].length(), lines[i]);
+                    matchedLine = i;
+                    break;
                 }
             }
         }
+
+        if (matchedLine >= 0) {
+            int endLineIdx = findBlockEndLine(lines, matchedLine);
+            int startOff = lineStarts[matchedLine];
+            int endOff = lineStarts[endLineIdx] + lines[endLineIdx].length();
+            return new LogEntryLocation(
+                    matchedLine + 1,
+                    endLineIdx + 1,
+                    startOff,
+                    endOff,
+                    lines[matchedLine],
+                    lines[matchedLine],
+                    record.stepCount()
+            );
+        }
         return null;
+    }
+
+    /**
+     * 从某条日志头行向下扫描，找到该条日志块（含 INPUT / OUTPUT / ERROR）的末尾有效行索引。
+     */
+    public static int findBlockEndLine(String[] lines, int headerLineIdx) {
+        if (lines == null || lines.length == 0) {
+            return 0;
+        }
+        int idx = Math.clamp(headerLineIdx, 0, lines.length - 1);
+        int end = idx;
+        for (int i = idx + 1; i < lines.length; i++) {
+            if (lines[i].startsWith(ENTRY_SEPARATOR)) {
+                break;
+            }
+            end = i;
+        }
+        while (end > idx && lines[end].isEmpty()) {
+            end--;
+        }
+        return end;
     }
 
     private static int findLineContainingBoth(String[] lines, String tokenA, String tokenB) {
@@ -406,6 +554,9 @@ public class McpOperationFileLogger {
                 .append(" rpcId=").append(safeText(rpcId, "-"));
         if (useCorrelation && corr.traceId() != null && !corr.traceId().isBlank()) {
             sb.append(" traceId=").append(corr.traceId());
+        }
+        if (useCorrelation && corr.turnId() != null && !corr.turnId().isBlank()) {
+            sb.append(" turnId=").append(corr.turnId());
         }
         sb.append('\n');
 

@@ -219,6 +219,11 @@ public class AppConstants {
      */
     public static final String MCP_AUDIT_FILENAME = "mcp.json";
     /**
+     * MCP 单次提问（多步工具调用）聚合时间窗口上限（毫秒）：默认 120 秒（2 分钟）。
+     * 在窗口内由同一客户端连续发起的多步工具调用自动聚合为一条问答级审计记录，避免刷屏。
+     */
+    public static final long MCP_AUDIT_TURN_WINDOW_MS = 120_000L;
+    /**
      * 云同步默认存储后端标识
      */
     public static final String DEFAULT_CLOUD_SYNC_PROVIDER = "GIT_NATIVE";
