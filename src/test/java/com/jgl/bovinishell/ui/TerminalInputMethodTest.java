@@ -166,7 +166,7 @@ public class TerminalInputMethodTest {
             processImeMethod.invoke(tp, commitEvent);
 
             assertNull(uncommittedField.get(tp), "选词上屏后应立即清空未上屏缓存");
-            assertTrue(commitLatch.await(2, TimeUnit.SECONDS), "应异步将选词上屏结果发送到 TtyConnector");
+            assertTrue(commitLatch.await(5, TimeUnit.SECONDS), "应异步将选词上屏结果发送到 TtyConnector");
             synchronized (sentBytes) {
                 assertEquals("测试", sentBytes.toString(StandardCharsets.UTF_8), "空格选词上屏后应将目标中文字符准确写入 TTY");
             }

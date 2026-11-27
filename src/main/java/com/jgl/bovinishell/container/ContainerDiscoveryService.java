@@ -13,7 +13,9 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 本地环境容器与集群 Pod 自动发现服务 (ContainerDiscoveryService)。
@@ -24,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 @Singleton
 public class ContainerDiscoveryService {
     private static final Logger log = LoggerFactory.getLogger(ContainerDiscoveryService.class);
+    private static final long DISCOVERY_TIMEOUT_SECONDS = 4L;
 
     /**
      * Docker 容器描述元信息
@@ -53,16 +56,28 @@ public class ContainerDiscoveryService {
     public CompletableFuture<List<DockerContainerInfo>> discoverDockerContainersAsync() {
         return CompletableFuture.supplyAsync(() -> {
             List<DockerContainerInfo> result = new ArrayList<>();
+            Process process = null;
+            ScheduledFuture<?> watchdog = null;
+            AtomicBoolean timedOut = new AtomicBoolean(false);
             try {
                 ProcessBuilder pb = new ProcessBuilder(
                         "docker", "ps", "--format", "{{.ID}}\t{{.Names}}\t{{.Image}}\t{{.Status}}"
                 );
                 pb.redirectErrorStream(true);
-                Process process = pb.start();
+                process = pb.start();
+                final Process runningProcess = process;
+                // 必须在读取 stdout 之前挂接硬超时看门狗，防止 CLI 挂起时 readLine() 永久阻塞而无法触达 waitFor()
+                watchdog = AppExecutors.scheduler().schedule(() -> {
+                    timedOut.set(true);
+                    runningProcess.destroyForcibly();
+                }, DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
+                        if (timedOut.get()) {
+                            break;
+                        }
                         String[] parts = line.split("\t");
                         if (parts.length >= 2) {
                             String id = parts[0].trim();
@@ -74,12 +89,21 @@ public class ContainerDiscoveryService {
                     }
                 }
 
-                boolean finished = process.waitFor(8, TimeUnit.SECONDS);
-                if (!finished) {
+                if (!process.waitFor(1, TimeUnit.SECONDS)) {
                     process.destroyForcibly();
+                }
+                if (timedOut.get() || process.exitValue() != 0) {
+                    result.clear();
                 }
             } catch (Exception e) {
                 log.debug("自动检测本地 Docker 容器失败（可能未安装 Docker 或守护进程未运行）: {}", e.getMessage());
+            } finally {
+                if (watchdog != null) {
+                    watchdog.cancel(false);
+                }
+                if (process != null && process.isAlive()) {
+                    process.destroyForcibly();
+                }
             }
             return result;
         }, AppExecutors.virtualExecutor());
@@ -95,18 +119,30 @@ public class ContainerDiscoveryService {
         final String ns = (namespace != null && !namespace.isBlank()) ? namespace.trim() : "default";
         return CompletableFuture.supplyAsync(() -> {
             List<K8sPodInfo> result = new ArrayList<>();
+            Process process = null;
+            ScheduledFuture<?> watchdog = null;
+            AtomicBoolean timedOut = new AtomicBoolean(false);
             try {
                 ProcessBuilder pb = new ProcessBuilder(
                         "kubectl", "get", "pods", "-n", ns,
+                        "--request-timeout=3s",
                         "-o", "custom-columns=NAME:.metadata.name,PHASE:.status.phase,CONTAINERS:.spec.containers[*].name",
                         "--no-headers"
                 );
                 pb.redirectErrorStream(true);
-                Process process = pb.start();
+                process = pb.start();
+                final Process runningProcess = process;
+                watchdog = AppExecutors.scheduler().schedule(() -> {
+                    timedOut.set(true);
+                    runningProcess.destroyForcibly();
+                }, DISCOVERY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
                 try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                     String line;
                     while ((line = reader.readLine()) != null) {
+                        if (timedOut.get()) {
+                            break;
+                        }
                         String[] parts = line.trim().split("\\s+");
                         if (parts.length >= 2) {
                             String name = parts[0].trim();
@@ -120,12 +156,21 @@ public class ContainerDiscoveryService {
                     }
                 }
 
-                boolean finished = process.waitFor(8, TimeUnit.SECONDS);
-                if (!finished) {
+                if (!process.waitFor(1, TimeUnit.SECONDS)) {
                     process.destroyForcibly();
+                }
+                if (timedOut.get() || process.exitValue() != 0) {
+                    result.clear();
                 }
             } catch (Exception e) {
                 log.debug("自动检测 Kubernetes Pod 失败（可能未配置 kubectl 或集群不可达）: {}", e.getMessage());
+            } finally {
+                if (watchdog != null) {
+                    watchdog.cancel(false);
+                }
+                if (process != null && process.isAlive()) {
+                    process.destroyForcibly();
+                }
             }
             return result;
         }, AppExecutors.virtualExecutor());

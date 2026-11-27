@@ -5,7 +5,10 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -58,6 +61,7 @@ public final class AppExecutors {
 
     private static final AtomicInteger ACTIVE_VIRTUAL_TASKS = new AtomicInteger(0);
     private static final AtomicLong COMPLETED_VIRTUAL_TASKS = new AtomicLong(0L);
+    private static final Set<CompletableFuture<?>> IN_FLIGHT_PERSIST_TASKS = ConcurrentHashMap.newKeySet();
 
     /**
      * 后台 IO 专用弹性平台线程池（兼顾本地文件锁与同步块密集型落盘任务）
@@ -269,6 +273,53 @@ public final class AppExecutors {
                 CONNECTION_EXECUTOR.getPoolSize(),
                 SCHEDULER.getQueue().size()
         );
+    }
+
+    /**
+     * 登记在途异步文件持久化/后台目录 IO 任务，任务完成后自动注销（无内存泄漏）。
+     * 用于优雅停机与跨平台测试沙箱清理前统一排空文件句柄。
+     *
+     * @param future 在途异步任务句柄
+     * @param <T>    返回值类型
+     * @return 原 future 以便链式调用
+     */
+    public static <T> CompletableFuture<T> trackAsyncIoWrite(CompletableFuture<T> future) {
+        if (future == null || future.isDone()) {
+            return future;
+        }
+        IN_FLIGHT_PERSIST_TASKS.add(future);
+        future.whenComplete((res, ex) -> IN_FLIGHT_PERSIST_TASKS.remove(future));
+        return future;
+    }
+
+    /**
+     * 等待所有已登记的在途异步落盘与后台目录 IO 任务完成（支持多轮级联任务收敛）。
+     *
+     * @param timeout 最大等待时间
+     * @param unit    时间单位
+     */
+    public static void awaitPendingIoWrites(long timeout, TimeUnit unit) {
+        long deadlineNanos = System.nanoTime() + unit.toNanos(Math.max(1L, timeout));
+        while (true) {
+            CompletableFuture<?>[] snapshot = IN_FLIGHT_PERSIST_TASKS.toArray(new CompletableFuture<?>[0]);
+            if (snapshot.length == 0) {
+                return;
+            }
+            long remainingNanos = deadlineNanos - System.nanoTime();
+            if (remainingNanos <= 0L) {
+                log.debug("等待在途异步落盘任务超时，剩余未完成数: {}", snapshot.length);
+                return;
+            }
+            try {
+                CompletableFuture.allOf(snapshot).get(remainingNanos, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception e) {
+                log.debug("等待在途异步落盘任务结束时捕获异常: {}", e.getMessage());
+                return;
+            }
+        }
     }
 
     /**

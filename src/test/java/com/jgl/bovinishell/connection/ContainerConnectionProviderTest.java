@@ -149,13 +149,13 @@ class ContainerConnectionProviderTest {
     void testContainerDiscoveryServiceSafeRun() throws Exception {
         ContainerDiscoveryService discoveryService = new ContainerDiscoveryService();
 
-        // 即使本地宿主机没有运行 docker 或 kubectl，服务应优雅返回空列表而非异常崩溃
+        // 即使本地宿主机没有运行 docker 或 kubectl（或 CI 预装了无集群的 CLI），服务应优雅返回空列表而非异常崩溃
         List<ContainerDiscoveryService.DockerContainerInfo> containers =
-                discoveryService.discoverDockerContainersAsync().get(5, TimeUnit.SECONDS);
+                discoveryService.discoverDockerContainersAsync().get(12, TimeUnit.SECONDS);
         assertNotNull(containers);
 
         List<ContainerDiscoveryService.K8sPodInfo> pods =
-                discoveryService.discoverKubernetesPodsAsync("default").get(5, TimeUnit.SECONDS);
+                discoveryService.discoverKubernetesPodsAsync("default").get(12, TimeUnit.SECONDS);
         assertNotNull(pods);
     }
 }

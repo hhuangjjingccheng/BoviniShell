@@ -319,7 +319,8 @@ public class JsonProjectRepository implements ProjectRepository {
     private void persistAsync(List<String> list, long v) {
         synchronized (persistChainLock) {
             try {
-                pendingPersist = pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io());
+                pendingPersist = AppExecutors.trackAsyncIoWrite(
+                        pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io()));
             } catch (Throwable t) {
                 persistSync(list, v);
             }

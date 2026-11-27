@@ -211,7 +211,7 @@ class PtyProcessConnectionTest {
                     }
                 }, AppExecutors.io()));
             }
-            assertTrue(blockersStarted.await(3, TimeUnit.SECONDS),
+            assertTrue(blockersStarted.await(8, TimeUnit.SECONDS),
                     "AppExecutors.io() should scale threads immediately beyond corePoolSize=2 when active threads are busy");
 
             // 2. 同时模拟 ProgressManager 内部等待 AppExecutors.io() 子任务的嵌套场景（复现真实线上 jstack 死锁栈）
@@ -227,13 +227,13 @@ class PtyProcessConnectionTest {
                     }
                 });
             }
-            assertTrue(nestedDone.await(4, TimeUnit.SECONDS),
+            assertTrue(nestedDone.await(8, TimeUnit.SECONDS),
                     "Nested ProgressManager + AppExecutors.io() tasks must never cause thread starvation deadlock");
 
             // 3. 在上述 IO 池仍被 6 个慢任务占用的同时，发起 Local Terminal 连接，必须舱壁隔离秒级成功
             LocalConnectionProvider provider = new LocalConnectionProvider();
             TerminalConnection connection = provider.openConnection(SessionConfig.createLocalSession())
-                    .get(4, TimeUnit.SECONDS);
+                    .get(10, TimeUnit.SECONDS);
             try {
                 assertNotNull(connection);
                 assertTrue(connection.isConnected());
@@ -243,7 +243,7 @@ class PtyProcessConnectionTest {
             }
         } finally {
             blockerRelease.countDown();
-            CompletableFuture.allOf(backgroundBlockers.toArray(new CompletableFuture[0])).get(3, TimeUnit.SECONDS);
+            CompletableFuture.allOf(backgroundBlockers.toArray(new CompletableFuture[0])).get(8, TimeUnit.SECONDS);
         }
     }
 

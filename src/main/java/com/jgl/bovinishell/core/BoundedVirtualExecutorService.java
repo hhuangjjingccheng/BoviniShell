@@ -7,10 +7,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.AbstractExecutorService;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.RunnableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
@@ -82,6 +85,54 @@ public class BoundedVirtualExecutorService extends AbstractExecutorService {
         return completedCount.get();
     }
 
+    /**
+     * 已内置信号量与指标统计包装的 FutureTask 标记子类，确保在 {@code FutureTask.set(...)} 唤醒
+     * {@code Future.get()} 之前完成 {@code activeCount}/{@code completedCount} 更新与许可释放，
+     * 建立严格的 Java 内存模型 happens-before 顺序。
+     */
+    private static final class ManagedFutureTask<V> extends FutureTask<V> {
+        ManagedFutureTask(Callable<V> callable) {
+            super(callable);
+        }
+    }
+
+    private <V> Callable<V> wrapCallable(Callable<V> task) {
+        if (task == null) {
+            throw new NullPointerException("待执行任务不能为空");
+        }
+        return () -> {
+            Thread current = Thread.currentThread();
+            runningThreads.add(current);
+            boolean acquired = false;
+            try {
+                permits.acquire();
+                acquired = true;
+                activeCount.incrementAndGet();
+                return task.call();
+            } finally {
+                if (acquired) {
+                    activeCount.decrementAndGet();
+                    completedCount.incrementAndGet();
+                    permits.release();
+                }
+                runningThreads.remove(current);
+            }
+        };
+    }
+
+    @Override
+    protected <T> RunnableFuture<T> newTaskFor(Runnable runnable, T value) {
+        if (runnable == null) {
+            throw new NullPointerException("待执行任务不能为空");
+        }
+        return new ManagedFutureTask<>(wrapCallable(Executors.callable(runnable, value)));
+    }
+
+    @Override
+    protected <T> RunnableFuture<T> newTaskFor(Callable<T> callable) {
+        return new ManagedFutureTask<>(wrapCallable(callable));
+    }
+
     @Override
     public void execute(Runnable command) {
         if (command == null) {
@@ -89,6 +140,10 @@ public class BoundedVirtualExecutorService extends AbstractExecutorService {
         }
         if (shutdownFlag.get()) {
             throw new RejectedExecutionException("有界虚拟线程执行器 [" + namePrefix + "] 已关闭");
+        }
+        if (command instanceof ManagedFutureTask<?>) {
+            delegateVirtualExecutor.execute(command);
+            return;
         }
         delegateVirtualExecutor.execute(() -> {
             Thread current = Thread.currentThread();

@@ -90,6 +90,7 @@ public class AppContext {
                 }
             });
         }
+        AppExecutors.awaitPendingIoWrites(5, TimeUnit.SECONDS);
     }
 
     private static <T> void drainAsyncRepository(Injector injector, Class<T> type, java.util.function.Consumer<T> drainer) {

@@ -52,9 +52,12 @@ public class ProjectPersistenceTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
+        if (repository != null) {
+            repository.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
+            repository.setDevFileForTesting(null);
+        }
         AppContext.shutdown();
-        Thread.sleep(50);
     }
 
     @Test
@@ -160,7 +163,7 @@ public class ProjectPersistenceTest {
         assertEquals(1, list.size());
         assertEquals(AppConstants.DEFAULT_FOLDER, list.get(0));
 
-        Thread.sleep(100);
+        repository.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
         String content = Files.readString(mockDevJsonFile.toPath(), StandardCharsets.UTF_8).trim();
         assertTrue(content.contains(AppConstants.DEFAULT_FOLDER));
         assertFalse(content.contains("P1"));

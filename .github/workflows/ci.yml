@@ -42,3 +42,38 @@ jobs:
         run: |
           chmod +x ./mvnw
           ./mvnw test -B -Dbovinishell.test.mode=true -Djava.awt.headless=true
+
+      - name: Print Surefire Failure & Dump Diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          echo "=== Surefire Dump Files ==="
+          ls -la target/surefire-reports/*.dump* 2>/dev/null || echo "No dump files."
+          for f in target/surefire-reports/*.dump*; do
+            [ -f "$f" ] || continue
+            echo "----- $f -----"
+            tail -n 120 "$f"
+          done
+          echo "=== Failed / Errored Surefire XML Reports ==="
+          python3 - <<'PY' || true
+          import glob, xml.etree.ElementTree as ET
+          for path in sorted(glob.glob("target/surefire-reports/TEST-*.xml")):
+              root = ET.parse(path).getroot()
+              if int(root.attrib.get("failures", "0")) > 0 or int(root.attrib.get("errors", "0")) > 0:
+                  print(f"\n>>> {path} (failures={root.attrib.get('failures')}, errors={root.attrib.get('errors')})")
+                  for tc in root.findall("testcase"):
+                      for tag in ("failure", "error"):
+                          el = tc.find(tag)
+                          if el is not None:
+                              print(f"  [{tag.upper()}] {tc.attrib.get('classname')}.{tc.attrib.get('name')}: {el.attrib.get('message')}")
+                              if el.text:
+                                  print("\n".join("    " + line for line in el.text.strip().splitlines()[:40]))
+          PY
+
+      - name: Upload Surefire Reports on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ matrix.os }}
+          path: target/surefire-reports/
+          if-no-files-found: ignore

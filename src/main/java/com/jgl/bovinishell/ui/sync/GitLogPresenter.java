@@ -32,6 +32,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Git Log MVP 架构中的业务呈现者（Presenter），
@@ -42,9 +43,29 @@ public class GitLogPresenter {
 
     private final GitLogView view;
     private GitBranchInfo currentBranchInfo = new GitBranchInfo("main", List.of("main"), List.of(), List.of());
+    private volatile CompletableFuture<Void> lastAsyncTask = CompletableFuture.completedFuture(null);
 
     public GitLogPresenter(GitLogView view) {
         this.view = view;
+    }
+
+    /**
+     * 等待最近一次派发的异步 Git 刷新或控制台指令任务完成（用于确定性测试同步与防临时目录锁占用）。
+     */
+    void awaitPendingTasks(long timeout, TimeUnit unit) {
+        CompletableFuture<Void> task = this.lastAsyncTask;
+        if (task != null) {
+            try {
+                task.get(timeout, unit);
+            } catch (Exception e) {
+                log.debug("等待 GitLogPresenter 异步任务完成异常: {}", e.getMessage());
+            }
+        }
+    }
+
+    private CompletableFuture<Void> trackTask(CompletableFuture<Void> future) {
+        this.lastAsyncTask = future;
+        return AppExecutors.trackAsyncIoWrite(future);
     }
 
     public GitBranchInfo getCurrentBranchInfo() {
@@ -62,7 +83,7 @@ public class GitLogPresenter {
      * 远端分支拉取交由用户显式触发 Fetch / Update / Pull 操作时执行。
      */
     public void refreshAllAsync() {
-        CompletableFuture.runAsync(() -> {
+        trackTask(CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
             File repoDir = resolveRepoDir(cfg);
@@ -102,7 +123,7 @@ public class GitLogPresenter {
                 view.refreshConsoleText();
                 view.selectFirstCommitRowIfAvailable();
             });
-        }, AppExecutors.virtualExecutor());
+        }, AppExecutors.virtualExecutor()));
     }
 
     public void fetchRemoteBranchesAsync(String gitPath, File repoDir, GitEnvironmentService gitService) {
@@ -554,7 +575,7 @@ public class GitLogPresenter {
         List<String> args = parseCommandLineArgs(trimmed);
         if (args.isEmpty()) return;
 
-        CompletableFuture.runAsync(() -> {
+        trackTask(CompletableFuture.runAsync(() -> {
             GitEnvironmentService gitService = getGitService();
             CloudSyncConfig cfg = loadSyncConfig();
             String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
@@ -579,7 +600,7 @@ public class GitLogPresenter {
                     refreshAllAsync();
                 }
             });
-        }, AppExecutors.virtualExecutor());
+        }, AppExecutors.virtualExecutor()));
     }
 
     /**

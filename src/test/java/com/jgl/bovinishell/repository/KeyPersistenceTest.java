@@ -54,9 +54,12 @@ public class KeyPersistenceTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
+        if (repository != null) {
+            repository.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
+            repository.setDevFileForTesting(null);
+        }
         AppContext.shutdown();
-        Thread.sleep(100);
     }
 
     @Test

@@ -241,7 +241,8 @@ public class JsonNotificationRepository implements NotificationRepository {
     private void persistAsync(List<NotificationItem> list) {
         synchronized (persistChainLock) {
             try {
-                pendingPersist = pendingPersist.thenRunAsync(() -> persistSync(list), AppExecutors.io());
+                pendingPersist = AppExecutors.trackAsyncIoWrite(
+                        pendingPersist.thenRunAsync(() -> persistSync(list), AppExecutors.io()));
             } catch (Throwable t) {
                 // 线程池停机或测试环境兜底直接同步写入
                 persistSync(list);

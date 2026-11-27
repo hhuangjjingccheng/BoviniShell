@@ -58,15 +58,16 @@ class CommandPipelineTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
+        if (historyRepository instanceof JsonHistoryRepository jsonRepo) {
+            jsonRepo.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
         AppContext.shutdown();
-        Thread.sleep(100);
     }
 
     @AfterAll
-    static void tearDownAll() throws Exception {
+    static void tearDownAll() {
         AppContext.shutdown();
-        Thread.sleep(100);
     }
 
     @Test

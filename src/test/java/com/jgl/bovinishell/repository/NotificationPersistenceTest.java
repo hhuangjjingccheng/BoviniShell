@@ -53,9 +53,14 @@ public class NotificationPersistenceTest {
     }
 
     @AfterEach
-    void tearDown() throws Exception {
+    void tearDown() {
         AppContext.shutdown();
-        Thread.sleep(100);
+    }
+
+    private void flushNotifications(NotificationRepository repo) {
+        if (repo instanceof JsonNotificationRepository jsonRepo) {
+            jsonRepo.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
+        }
     }
 
     @Test
@@ -81,8 +86,8 @@ public class NotificationPersistenceTest {
         );
         EventBusManager.post(new NewNotificationEvent(item1));
 
-        // 等待异步落盘
-        Thread.sleep(200);
+        // 确定性等待异步落盘完成
+        flushNotifications(repo);
 
         List<NotificationItem> list1 = repo.findAll();
         assertEquals(1, list1.size(), "仓储中应有 1 条通知");
@@ -101,7 +106,7 @@ public class NotificationPersistenceTest {
                 NotificationItem.NotificationType.ERROR
         );
         EventBusManager.post(new NewNotificationEvent(item2));
-        Thread.sleep(200);
+        flushNotifications(repo);
 
         List<NotificationItem> list2 = repo.findAll();
         assertEquals(2, list2.size(), "仓储中应有 2 条通知");
@@ -130,7 +135,7 @@ public class NotificationPersistenceTest {
                 "测试标题", "测试内容", "10:00", null, null, NotificationItem.NotificationType.INFO
         );
         panel.addNotification(item);
-        Thread.sleep(200);
+        flushNotifications(repo);
 
         File jsonFile = new File(tempDir.toFile(), "notifications.json");
         String content = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8);
@@ -138,7 +143,7 @@ public class NotificationPersistenceTest {
 
         // 点击清空
         panel.clearAll();
-        Thread.sleep(100);
+        flushNotifications(repo);
 
         assertEquals(0, panel.getItems().size(), "面板内存中通知数应为 0");
         String clearedContent = Files.readString(jsonFile.toPath(), StandardCharsets.UTF_8).trim();
@@ -162,7 +167,7 @@ public class NotificationPersistenceTest {
                 NotificationItem.NotificationType.SUCCESS
         );
         EventBusManager.post(new NewNotificationEvent(item));
-        Thread.sleep(200);
+        flushNotifications(repo);
 
         List<NotificationItem> list = repo.findAll();
         assertEquals(1, list.size(), "应该成功捕获一条 SSH 连接通知");
@@ -193,7 +198,7 @@ public class NotificationPersistenceTest {
                     "开发态双向同步测试", "用于测试沙箱隔离与双向回写", "14:30", null, null, NotificationItem.NotificationType.INFO
             );
             jsonRepo.add(item);
-            Thread.sleep(100);
+            jsonRepo.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
 
             assertTrue(mockDevFile.exists(), "开发态双向同步文件必须生成");
             String devContent = Files.readString(mockDevFile.toPath(), StandardCharsets.UTF_8);

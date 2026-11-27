@@ -69,8 +69,8 @@ public class TransferManagerTest {
             });
         }
 
-        latch.await(3, TimeUnit.SECONDS);
-        Thread.sleep(100);
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "所有批量传输任务应在超时前完成");
+        awaitCondition(() -> transferManager.getTasks().size() == TransferManager.MAX_TASKS, 5000);
 
         assertTrue(transferManager.getTasks().size() <= TransferManager.MAX_TASKS,
                 "任务列表中保留的任务数量不能超过 " + TransferManager.MAX_TASKS + " 个");
@@ -121,10 +121,10 @@ public class TransferManagerTest {
             }
         });
 
-        latch.await(3, TimeUnit.SECONDS);
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "任务应及时启动");
         transferManager.cancelTask(task);
 
-        Thread.sleep(100);
+        awaitCondition(() -> task.getStatus() == TransferTask.Status.CANCELLED, 5000);
         assertEquals(TransferTask.Status.CANCELLED, task.getStatus(), "被取消的任务状态应为 CANCELLED");
     }
 
@@ -145,11 +145,19 @@ public class TransferManagerTest {
             latch.countDown();
         });
 
-        latch.await(3, TimeUnit.SECONDS);
-        Thread.sleep(50);
+        assertTrue(latch.await(5, TimeUnit.SECONDS), "两个任务均应完成");
+        awaitCondition(() -> task1.getStatus() == TransferTask.Status.COMPLETED
+                && task2.getStatus() == TransferTask.Status.CANCELLED, 5000);
 
         transferManager.clearCompleted();
         assertEquals(0, transferManager.getTasks().size(), "清空后任务列表应为空");
+    }
+
+    private static void awaitCondition(java.util.function.BooleanSupplier condition, long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline && !condition.getAsBoolean()) {
+            Thread.sleep(20);
+        }
     }
 
     @Test

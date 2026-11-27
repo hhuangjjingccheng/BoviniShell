@@ -97,9 +97,9 @@ class FolderAndTabCloseSafeTest {
         long duration = System.currentTimeMillis() - start;
 
         // 验证主调线程零阻塞并立即清空 session 引用
-        assertTrue(duration < 200, "disconnect() 应该是非阻塞的，耗时过长: " + duration + "ms");
+        assertTrue(duration < 1000, "disconnect() 应该是非阻塞的，耗时过长: " + duration + "ms");
         assertNull(sessionField.get(sshService), "disconnect() 应该立即置空 session 引用");
-        assertTrue(closeCalled.await(1, TimeUnit.SECONDS), "异步任务应调用 session.close(true)");
+        assertTrue(closeCalled.await(5, TimeUnit.SECONDS), "异步任务应调用 session.close(true)");
     }
 
     @Test

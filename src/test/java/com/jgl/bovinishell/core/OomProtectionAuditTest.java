@@ -72,11 +72,12 @@ public class OomProtectionAuditTest {
                 """;
         Files.writeString(cast, content, StandardCharsets.UTF_8);
 
-        SessionCastPlayer player = new SessionCastPlayer(cast);
-        StringBuilder captured = new StringBuilder();
-        player.addOutputListener(captured::append);
-        player.seekToSeconds(0.5);
-        assertTrue(captured.toString().contains("hello world"));
+        try (SessionCastPlayer player = new SessionCastPlayer(cast)) {
+            StringBuilder captured = new StringBuilder();
+            player.addOutputListener(captured::append);
+            player.seekToSeconds(0.5);
+            assertTrue(captured.toString().contains("hello world"));
+        }
     }
 
     @Test

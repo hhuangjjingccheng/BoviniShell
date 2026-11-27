@@ -349,8 +349,8 @@ public class GitEnvironmentService {
         String parsedVer = m.find() ? m.group(1) : rawVer;
 
         // 异步/顺序提取本地 Git 全局配置 user.name 与 user.email
-        GitExecResult nameRes = execGit(execPath, null, List.of("config", "--get", "user.name"), 2);
-        GitExecResult emailRes = execGit(execPath, null, List.of("config", "--get", "user.email"), 2);
+        GitExecResult nameRes = execGit(execPath, null, List.of("config", "--get", "user.name"), 5);
+        GitExecResult emailRes = execGit(execPath, null, List.of("config", "--get", "user.email"), 5);
 
         String userName = nameRes.isSuccess() ? nameRes.stdout().trim() : "";
         String userEmail = emailRes.isSuccess() ? emailRes.stdout().trim() : "";
@@ -420,6 +420,9 @@ public class GitEnvironmentService {
             boolean finished = process.waitFor(effectiveTimeout, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                process.waitFor(2, TimeUnit.SECONDS);
+                outThread.join(500);
+                errThread.join(500);
                 long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
                 recordCommandLog(args, -1, "Timed out after " + effectiveTimeout + "s", elapsedMs);
                 return new GitExecResult(-1, stdoutBuf.toString(), "Git execution timed out after " + effectiveTimeout + "s");

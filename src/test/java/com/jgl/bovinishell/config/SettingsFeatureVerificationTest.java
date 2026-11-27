@@ -131,9 +131,9 @@ public class SettingsFeatureVerificationTest {
 
         EventBusManager.post(new AppConfigChangedEvent(newConfig));
 
-        // 等待 EDT 处理完成
+        // 等待 EDT 队列处理完成（双次屏障确保级联 invokeLater 全部收敛）
         SwingUtilities.invokeAndWait(() -> {});
-        Thread.sleep(150);
+        SwingUtilities.invokeAndWait(() -> {});
 
         assertEquals(!origClear, clearField.get(panel), "事件派发后 clearAfterSend 应实时同步");
         assertEquals(!origCr, crField.get(panel), "事件派发后 appendCR 应实时同步");

@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui.sync;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
@@ -9,6 +11,7 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitExecResult;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.sync.git.GitTaskContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,11 +21,14 @@ import javax.swing.JButton;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -40,6 +46,12 @@ public class GitLogAndConsoleOperationTest {
     @BeforeAll
     static void initLaf() {
         FlatDarkLaf.setup();
+    }
+
+    @AfterEach
+    void tearDown() {
+        AppExecutors.awaitPendingIoWrites(10, TimeUnit.SECONDS);
+        AppContext.shutdown();
     }
 
     @Test
@@ -229,6 +241,7 @@ public class GitLogAndConsoleOperationTest {
         // 模拟 view 接口
         AtomicBoolean errorShown = new AtomicBoolean(false);
         AtomicBoolean consoleRefreshed = new AtomicBoolean(false);
+        CountDownLatch refreshLatch = new CountDownLatch(1);
 
         GitLogView mockView = new GitLogView() {
             @Override public java.awt.Window getOwnerWindow() { return null; }
@@ -245,7 +258,10 @@ public class GitLogAndConsoleOperationTest {
             @Override public void showToast(String message) {}
             @Override public void showSuccess(String message) {}
             @Override public void showError(String message) { errorShown.set(true); }
-            @Override public void refreshConsoleText() { consoleRefreshed.set(true); }
+            @Override public void refreshConsoleText() {
+                consoleRefreshed.set(true);
+                refreshLatch.countDown();
+            }
             @Override public void notifyMainWindowDataRefresh() {}
         };
 
@@ -258,9 +274,11 @@ public class GitLogAndConsoleOperationTest {
         consoleRefreshed.set(false);
         presenter.executeConsoleCommand("status");
 
-        // 等待异步命令完成
-        Thread.sleep(1000);
-        assertTrue(consoleRefreshed.get(), "合法命令执行完毕后应通知视图刷新控制台");
+        // 确定性等待异步 Git 进程与 EDT 视图刷新完成
+        presenter.awaitPendingTasks(10, TimeUnit.SECONDS);
+        SwingUtilities.invokeAndWait(() -> {});
+        assertTrue(refreshLatch.await(10, TimeUnit.SECONDS) && consoleRefreshed.get(),
+                "合法命令执行完毕后应通知视图刷新控制台");
     }
 
     @Test
@@ -397,29 +415,29 @@ public class GitLogAndConsoleOperationTest {
         AtomicBoolean finishReceived = new AtomicBoolean(false);
         GitTaskContext taskContext = new GitTaskContext();
 
-        EventBusManager.subscribe(GitTaskProgressEvent.class, evt -> {
+        try (EventBusManager.Subscription sub = EventBusManager.subscribe(GitTaskProgressEvent.class, evt -> {
             if (evt.isActive() && "Updating branches...".equals(evt.getTaskTitle())) {
                 startReceived.set(true);
             } else if (!evt.isActive()) {
                 finishReceived.set(true);
             }
-        }, EventBusManager.ThreadMode.BACKGROUND);
+        }, EventBusManager.ThreadMode.BACKGROUND)) {
+            // 1. 模拟开启更新任务
+            EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", taskContext::cancel));
+            assertTrue(startReceived.get(), "底栏必须收到 Updating branches... 事件");
 
-        // 1. 模拟开启更新任务
-        EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", taskContext::cancel));
-        assertTrue(startReceived.get(), "底栏必须收到 Updating branches... 事件");
+            // 2. 执行 pullRebase 并关联进程
+            GitExecResult res = gitService.pullRebase(gitPath, localRepo, "main", taskContext::registerProcess);
+            assertTrue(res.isSuccess(), "本地无冲突拉取应成功完成");
 
-        // 2. 执行 pullRebase 并关联进程
-        GitExecResult res = gitService.pullRebase(gitPath, localRepo, "main", taskContext::registerProcess);
-        assertTrue(res.isSuccess(), "本地无冲突拉取应成功完成");
+            // 3. 模拟主动取消
+            taskContext.cancel();
+            assertTrue(taskContext.isCancelled(), "任务上下文必须置为已取消状态");
 
-        // 3. 模拟主动取消
-        taskContext.cancel();
-        assertTrue(taskContext.isCancelled(), "任务上下文必须置为已取消状态");
-
-        // 4. 广播完成事件
-        EventBusManager.post(GitTaskProgressEvent.finish());
-        assertTrue(finishReceived.get(), "底栏必须收到 finish 隐藏事件");
+            // 4. 广播完成事件
+            EventBusManager.post(GitTaskProgressEvent.finish());
+            assertTrue(finishReceived.get(), "底栏必须收到 finish 隐藏事件");
+        }
     }
 
     @Test
@@ -445,7 +463,8 @@ public class GitLogAndConsoleOperationTest {
 
         GitLogPresenter presenter = new GitLogPresenter(stubView);
         presenter.refreshAllAsync();
-        Thread.sleep(300);
+        presenter.awaitPendingTasks(10, TimeUnit.SECONDS);
+        SwingUtilities.invokeAndWait(() -> {});
 
         assertFalse(autoUpdatingBranchesTriggered.get(),
                 "点击打开/刷新 Git Log 面板时不得主动触发 Updating branches... 远端拉取");
