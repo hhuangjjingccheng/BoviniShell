@@ -335,11 +335,17 @@ class PtyProcessConnectionTest {
         assertNotNull(firstConn);
         long firstPid = firstConn.getPtyProcess().pid();
 
-        // 2. 等待登录 Shell 完成 ~/.zshrc 初始化后执行 exit 退出，校验标签圆点自动同步为未连接 (红点)
+        // 2. 执行跨平台兼容的 exit 退出指令（兼容 Windows PowerShell 5.1 不支持 && 以及 macOS/Linux 登录 Shell），校验标签圆点自动同步为未连接 (红点)
         final TerminalTab activeTab = tab;
-        activeTab.getTerminalPanel().sendCommand("echo __BOVINI_TAB_READY__ && exit");
-        long exitDeadline = System.currentTimeMillis() + 12000;
+        activeTab.getTerminalPanel().sendCommand("exit");
+        long exitStart = System.currentTimeMillis();
+        long exitDeadline = exitStart + 15000;
+        boolean resentExit = false;
         while (System.currentTimeMillis() < exitDeadline && activeTab.isConnected()) {
+            if (!resentExit && System.currentTimeMillis() - exitStart > 2500) {
+                resentExit = true;
+                activeTab.getTerminalPanel().sendCommand("exit");
+            }
             Thread.sleep(50);
             SwingUtilities.invokeAndWait(() -> {});
         }

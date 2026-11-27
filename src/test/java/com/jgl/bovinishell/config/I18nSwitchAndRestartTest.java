@@ -44,10 +44,15 @@ public class I18nSwitchAndRestartTest {
         assertEquals("Later", I18nUtils.getString(I18nKeys.SETTINGS_RESTART_LATER));
         assertTrue(I18nUtils.getString(I18nKeys.SETTINGS_DESC_LANGUAGE_RESTART).contains("Language settings"));
 
-        // 验证标准 Locale.ENGLISH 与变体 en_GB 在中文环境下均能准确匹配 messages_en.properties，不发生中文劫持
+        // 验证标准 Locale.ENGLISH 与变体 en_GB 在中文环境下均能直接回退至根资源包 messages.properties，不发生中文劫持
         I18nUtils.setLocale(Locale.ENGLISH);
         assertEquals("Cancel", I18nUtils.getString(I18nKeys.COMMON_CANCEL));
         I18nUtils.setLocale(Locale.of("en", "GB"));
+        assertEquals("Cancel", I18nUtils.getString(I18nKeys.COMMON_CANCEL));
+
+        // 即使 JVM 默认 Locale 在运行期被外部改回 zh_CN，reload 后英文环境仍不得被中文包劫持
+        Locale.setDefault(Locale.of("zh", "CN"));
+        I18nUtils.reload();
         assertEquals("Cancel", I18nUtils.getString(I18nKeys.COMMON_CANCEL));
     }
 

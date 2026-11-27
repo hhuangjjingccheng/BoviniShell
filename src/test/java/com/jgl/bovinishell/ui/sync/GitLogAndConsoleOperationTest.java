@@ -77,7 +77,7 @@ public class GitLogAndConsoleOperationTest {
         gitService.execGit(gitPath, null, List.of("init", "--bare", "-b", "main", remoteRepo.getAbsolutePath()), 5);
 
         File seedRepo = tempDir.resolve("seed-sessions").toFile();
-        gitService.ensureRepository(gitPath, seedRepo, "file://" + remoteRepo.getAbsolutePath(), "main");
+        gitService.ensureRepository(gitPath, seedRepo, remoteRepo.getAbsolutePath(), "main");
 
         String remoteSessionsJson = """
                 [
@@ -116,12 +116,16 @@ public class GitLogAndConsoleOperationTest {
         Files.writeString(new File(seedRepo, "sessions.json").toPath(), remoteSessionsJson);
         Files.writeString(new File(seedRepo, "project_management.json").toPath(), "[\"default\", \"和亿\"]");
         gitService.execGit(gitPath, seedRepo, List.of("add", "."), 5);
-        gitService.execGit(gitPath, seedRepo, List.of("commit", "-m", "add remote sessions", "--author=Remote <remote@test.com>"), 5);
-        gitService.push(gitPath, seedRepo, "main");
+        GitExecResult commitRes = gitService.execGit(gitPath, seedRepo,
+                List.of("-c", "user.name=Remote", "-c", "user.email=remote@test.com",
+                        "commit", "-m", "add remote sessions", "--author=Remote <remote@test.com>"), 5);
+        assertTrue(commitRes.isSuccess(), "种子仓库提交必须成功: " + commitRes.getMergedOutput());
+        GitExecResult pushRes = gitService.push(gitPath, seedRepo, "main");
+        assertTrue(pushRes.isSuccess(), "种子仓库推送必须成功: " + pushRes.getMergedOutput());
 
         // 2. 本地工作区 clone/跟踪并 pull
         File localRepo = tempDir.resolve("local-vault").toFile();
-        gitService.ensureRepository(gitPath, localRepo, "file://" + remoteRepo.getAbsolutePath(), "main");
+        gitService.ensureRepository(gitPath, localRepo, remoteRepo.getAbsolutePath(), "main");
         gitService.fetch(gitPath, localRepo);
         gitService.alignUnbornBranchToRemote(gitPath, localRepo, "main", "origin/main");
 
@@ -315,16 +319,19 @@ public class GitLogAndConsoleOperationTest {
 
         // 2. 种子仓库生成初始提交并推送到远端
         File seedRepo = tempDir.resolve("seed-pull").toFile();
-        gitService.ensureRepository(gitPath, seedRepo, "file://" + remoteRepo.getAbsolutePath(), "main");
+        gitService.ensureRepository(gitPath, seedRepo, remoteRepo.getAbsolutePath(), "main");
         File tf1 = new File(seedRepo, "app_config.json");
         Files.writeString(tf1.toPath(), "{\"version\":1}");
         gitService.execGit(gitPath, seedRepo, List.of("add", "."), 5);
-        gitService.execGit(gitPath, seedRepo, List.of("commit", "-m", "init commit", "--author=Bot <bot@test.com>"), 5);
-        gitService.push(gitPath, seedRepo, "main");
+        GitExecResult c1 = gitService.execGit(gitPath, seedRepo,
+                List.of("-c", "user.name=Bot", "-c", "user.email=bot@test.com",
+                        "commit", "-m", "init commit", "--author=Bot <bot@test.com>"), 5);
+        assertTrue(c1.isSuccess(), "初始提交必须成功: " + c1.getMergedOutput());
+        assertTrue(gitService.push(gitPath, seedRepo, "main").isSuccess(), "初始推送必须成功");
 
         // 3. 本地仓库 clone/跟踪
         File localRepo = tempDir.resolve("local-pull").toFile();
-        gitService.ensureRepository(gitPath, localRepo, "file://" + remoteRepo.getAbsolutePath(), "main");
+        gitService.ensureRepository(gitPath, localRepo, remoteRepo.getAbsolutePath(), "main");
         gitService.fetch(gitPath, localRepo);
         gitService.alignUnbornBranchToRemote(gitPath, localRepo, "main", "origin/main");
 
@@ -332,8 +339,11 @@ public class GitLogAndConsoleOperationTest {
         File tf2 = new File(seedRepo, "remote_feature.json");
         Files.writeString(tf2.toPath(), "{\"remote\":true}");
         gitService.execGit(gitPath, seedRepo, List.of("add", "."), 5);
-        gitService.execGit(gitPath, seedRepo, List.of("commit", "-m", "remote update commit", "--author=Bot <bot@test.com>"), 5);
-        gitService.push(gitPath, seedRepo, "main");
+        GitExecResult c2 = gitService.execGit(gitPath, seedRepo,
+                List.of("-c", "user.name=Bot", "-c", "user.email=bot@test.com",
+                        "commit", "-m", "remote update commit", "--author=Bot <bot@test.com>"), 5);
+        assertTrue(c2.isSuccess(), "第二次提交必须成功: " + c2.getMergedOutput());
+        assertTrue(gitService.push(gitPath, seedRepo, "main").isSuccess(), "第二次推送必须成功");
 
         // 5. 本地工作区产生未提交修改（模拟应用保存了最新会话配置）
         File localConfig = new File(localRepo, "app_config.json");
@@ -374,7 +384,10 @@ public class GitLogAndConsoleOperationTest {
         File initFile = new File(seedRepo, "init.txt");
         Files.writeString(initFile.toPath(), "init");
         gitService.execGit(gitPath, seedRepo, List.of("add", "."), 5);
-        gitService.execGit(gitPath, seedRepo, List.of("commit", "-m", "init commit", "--author=Test <test@test.com>"), 5);
+        GitExecResult initCommit = gitService.execGit(gitPath, seedRepo,
+                List.of("-c", "user.name=Test", "-c", "user.email=test@test.com",
+                        "commit", "-m", "init commit", "--author=Test <test@test.com>"), 5);
+        assertTrue(initCommit.isSuccess(), "测试种子仓库提交必须成功: " + initCommit.getMergedOutput());
 
         gitService.ensureRepository(gitPath, localRepo, seedRepo.getAbsolutePath(), "main");
         gitService.fetch(gitPath, localRepo);

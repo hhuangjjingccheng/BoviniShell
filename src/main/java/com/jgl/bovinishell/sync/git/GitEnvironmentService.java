@@ -16,9 +16,11 @@ import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -26,19 +28,21 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
-import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Consumer;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * 本机 Git 环境检测与原生 CLI 指令编排服务。
@@ -52,7 +56,9 @@ import java.util.regex.Pattern;
 @Singleton
 public class GitEnvironmentService {
     private static final Logger log = LoggerFactory.getLogger(GitEnvironmentService.class);
-    private static final Pattern GIT_VERSION_PATTERN = Pattern.compile("git version\\s+([\\d\\w\\.\\-]+)");
+    private static final Pattern GIT_VERSION_PATTERN = Pattern.compile("git version\\s+([\\w.-]+)");
+    private static final String HTTPS_SCHEME = "https://";
+    private static final String HTTP_SCHEME = "http" + "://";
 
     private static final boolean IS_WINDOWS = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     private static final boolean IS_MAC = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
@@ -87,13 +93,10 @@ public class GitEnvironmentService {
         }
 
         public String getAuthorIdentity() {
-            if (userName == null || userName.isBlank()) {
-                return userEmail != null ? userEmail.trim() : "";
-            }
-            if (userEmail == null || userEmail.isBlank()) {
-                return userName.trim();
-            }
-            return userName.trim() + " <" + userEmail.trim() + ">";
+            String name = userName != null ? userName.trim() : "";
+            String email = userEmail != null ? userEmail.trim() : "";
+            if (name.isEmpty()) return email;
+            return email.isEmpty() ? name : name + " <" + email + ">";
         }
     }
 
@@ -157,12 +160,6 @@ public class GitEnvironmentService {
             int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
             return idx >= 0 ? path.substring(idx + 1) : path;
         }
-
-        public String getParentDir() {
-            if (path == null) return "";
-            int idx = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-            return idx > 0 ? path.substring(0, idx) : "";
-        }
     }
 
     /**
@@ -210,7 +207,6 @@ public class GitEnvironmentService {
     private static final int MAX_GIT_EXEC_OUTPUT_CHARS = 8 * 1024 * 1024;
     private static final long MAX_WORKING_TREE_READ_BYTES = 8L * 1024 * 1024;
     private static final List<GitCommandLogEntry> COMMAND_LOGS = new CopyOnWriteArrayList<>();
-    private static final List<Runnable> COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
     private static final List<WeakCommandLogListener> WEAK_COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
 
     private record WeakCommandLogListener(java.lang.ref.WeakReference<Object> ownerRef, Runnable delegate) {
@@ -227,7 +223,7 @@ public class GitEnvironmentService {
     }
 
     public static List<GitCommandLogEntry> getCommandLogs() {
-        return Collections.unmodifiableList(new ArrayList<>(COMMAND_LOGS));
+        return List.copyOf(COMMAND_LOGS);
     }
 
     public static void clearCommandLogs() {
@@ -239,18 +235,7 @@ public class GitEnvironmentService {
         if (args == null || args.isEmpty()) {
             return;
         }
-        String cmdStr = "git " + String.join(" ", args);
-        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, truncateForCommandLog(output), durationMs));
-        while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
-            COMMAND_LOGS.remove(0);
-        }
-        notifyCommandLogListeners();
-    }
-
-    public static void addCommandLogListener(Runnable listener) {
-        if (listener != null) {
-            COMMAND_LOG_LISTENERS.add(listener);
-        }
+        appendCommandLogEntry(args, exitCode, output, durationMs);
     }
 
     public static void addWeakCommandLogListener(Object owner, Runnable listener) {
@@ -260,41 +245,37 @@ public class GitEnvironmentService {
         }
     }
 
-    public static void removeCommandLogListener(Runnable listener) {
-        COMMAND_LOG_LISTENERS.remove(listener);
-    }
-
     private static void recordCommandLog(List<String> args, int exitCode, String output, long durationMs) {
-        if (args == null || args.isEmpty()) {
+        if (args == null || args.isEmpty() || isNoisyReadCommand(args)) {
             return;
         }
-        String first = args.get(0);
+        appendCommandLogEntry(args, exitCode, output, durationMs);
+    }
+
+    private static void appendCommandLogEntry(List<String> args, int exitCode, String output, long durationMs) {
+        String cmdStr = "git " + String.join(" ", args);
+        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, truncateForCommandLog(output), durationMs));
+        while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
+            COMMAND_LOGS.removeFirst();
+        }
+        notifyCommandLogListeners();
+    }
+
+    private static boolean isNoisyReadCommand(List<String> args) {
+        if (args == null || args.isEmpty()) {
+            return false;
+        }
+        String first = args.getFirst();
         // 避免高频后台只读查询刷屏 Console，仅记录用户可感知的仓库操作与探活命令
-        boolean noisyRead = "rev-parse".equals(first)
+        return "rev-parse".equals(first)
                 || "show-ref".equals(first)
                 || "symbolic-ref".equals(first)
                 || "for-each-ref".equals(first)
                 || ("config".equals(first) && args.contains("--get"))
                 || "--version".equals(first);
-        if (noisyRead) {
-            return;
-        }
-        String cmdStr = "git " + String.join(" ", args);
-        COMMAND_LOGS.add(new GitCommandLogEntry(System.currentTimeMillis(), cmdStr, exitCode, truncateForCommandLog(output), durationMs));
-        while (COMMAND_LOGS.size() > MAX_COMMAND_LOGS) {
-            COMMAND_LOGS.remove(0);
-        }
-        notifyCommandLogListeners();
     }
 
     private static void notifyCommandLogListeners() {
-        for (Runnable r : COMMAND_LOG_LISTENERS) {
-            try {
-                r.run();
-            } catch (Exception e) {
-                log.trace("命令日志监听器执行异常: {}", e.getMessage());
-            }
-        }
         boolean hasDead = false;
         for (WeakCommandLogListener wl : WEAK_COMMAND_LOG_LISTENERS) {
             if (wl.isDead()) {
@@ -364,13 +345,8 @@ public class GitEnvironmentService {
         }
 
         String rawVer = verRes.stdout().trim();
-        String parsedVer = "";
         Matcher m = GIT_VERSION_PATTERN.matcher(rawVer);
-        if (m.find()) {
-            parsedVer = m.group(1);
-        } else {
-            parsedVer = rawVer;
-        }
+        String parsedVer = m.find() ? m.group(1) : rawVer;
 
         // 异步/顺序提取本地 Git 全局配置 user.name 与 user.email
         GitExecResult nameRes = execGit(execPath, null, List.of("config", "--get", "user.name"), 2);
@@ -437,43 +413,8 @@ public class GitEnvironmentService {
             StringBuilder stdoutBuf = new StringBuilder();
             StringBuilder stderrBuf = new StringBuilder();
 
-            Thread outThread = Thread.ofVirtual().start(() -> {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    boolean truncated = false;
-                    while ((line = reader.readLine()) != null) {
-                        if (!truncated) {
-                            if (stdoutBuf.length() + line.length() + 1 <= MAX_GIT_EXEC_OUTPUT_CHARS) {
-                                stdoutBuf.append(line).append('\n');
-                            } else {
-                                stdoutBuf.append("... [git stdout truncated: exceeded 8 MB safety limit]\n");
-                                truncated = true;
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("读取 Git 进程 stdout 流结束或异常: {}", e.getMessage());
-                }
-            });
-
-            Thread errThread = Thread.ofVirtual().start(() -> {
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getErrorStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    boolean truncated = false;
-                    while ((line = reader.readLine()) != null) {
-                        if (!truncated) {
-                            if (stderrBuf.length() + line.length() + 1 <= MAX_GIT_EXEC_OUTPUT_CHARS) {
-                                stderrBuf.append(line).append('\n');
-                            } else {
-                                stderrBuf.append("... [git stderr truncated: exceeded 8 MB safety limit]\n");
-                                truncated = true;
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("读取 Git 进程 stderr 流结束或异常: {}", e.getMessage());
-                }
-            });
+            Thread outThread = startBoundedStreamReader(process.getInputStream(), stdoutBuf, "stdout");
+            Thread errThread = startBoundedStreamReader(process.getErrorStream(), stderrBuf, "stderr");
 
             int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : AppConstants.CLOUD_SYNC_GIT_TIMEOUT_SECONDS;
             boolean finished = process.waitFor(effectiveTimeout, TimeUnit.SECONDS);
@@ -497,6 +438,31 @@ public class GitEnvironmentService {
         }
     }
 
+    private static Thread startBoundedStreamReader(InputStream stream, StringBuilder target, String streamName) {
+        return Thread.ofVirtual().start(() -> {
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                String line;
+                boolean truncated = false;
+                while ((line = reader.readLine()) != null) {
+                    if (!truncated) {
+                        if (target.length() + line.length() + 1 <= MAX_GIT_EXEC_OUTPUT_CHARS) {
+                            target.append(line).append('\n');
+                        } else {
+                            target.append("... [git ").append(streamName).append(" truncated: exceeded 8 MB safety limit]\n");
+                            truncated = true;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("读取 Git 进程 {} 流结束或异常: {}", streamName, e.getMessage());
+            }
+        });
+    }
+
+    private static boolean isHttpOrHttpsUrl(String url) {
+        return url != null && (url.startsWith(HTTPS_SCHEME) || url.startsWith(HTTP_SCHEME));
+    }
+
     /**
      * 若当前执行的 Git 命令为远程网络通信指令（fetch / pull / push / ls-remote），且云同步配置中提供了针对 HTTPS 私有仓库的
      * Personal Access Token，则在内存中通过 {@code -c http.extraHeader} 透明注入 HTTP Basic 鉴权头，
@@ -506,7 +472,7 @@ public class GitEnvironmentService {
         if (args == null || args.isEmpty()) {
             return;
         }
-        String subCmd = args.get(0);
+        String subCmd = args.getFirst();
         boolean isRemoteNetCmd = "fetch".equals(subCmd) || "pull".equals(subCmd)
                 || "push".equals(subCmd) || "ls-remote".equals(subCmd);
         if (!isRemoteNetCmd) {
@@ -525,12 +491,12 @@ public class GitEnvironmentService {
             }
             String remoteUrl = syncCfg.getEffectiveGitRemoteUrl();
             for (String arg : args) {
-                if (arg != null && (arg.startsWith("https://") || arg.startsWith("http://"))) {
+                if (isHttpOrHttpsUrl(arg)) {
                     remoteUrl = arg;
                     break;
                 }
             }
-            if (remoteUrl == null || (!remoteUrl.startsWith("https://") && !remoteUrl.startsWith("http://"))) {
+            if (!isHttpOrHttpsUrl(remoteUrl)) {
                 return;
             }
             int protoIdx = remoteUrl.indexOf("://");
@@ -555,24 +521,15 @@ public class GitEnvironmentService {
      */
     public GitExecResult execConsoleGit(String gitPath, File repoDir, List<String> args, int timeoutSeconds) {
         if (args != null && args.size() == 2
-                && ("checkout".equalsIgnoreCase(args.get(0)) || "switch".equalsIgnoreCase(args.get(0)))
+                && ("checkout".equalsIgnoreCase(args.getFirst()) || "switch".equalsIgnoreCase(args.getFirst()))
                 && !args.get(1).startsWith("-")) {
             return checkoutBranch(gitPath, repoDir, args.get(1), false);
         }
         long startNs = System.nanoTime();
         GitExecResult res = execGit(gitPath, repoDir, args, timeoutSeconds);
         long elapsedMs = (System.nanoTime() - startNs) / 1_000_000L;
-        if (args != null && !args.isEmpty()) {
-            String first = args.get(0);
-            boolean noisy = "rev-parse".equals(first)
-                    || "show-ref".equals(first)
-                    || "symbolic-ref".equals(first)
-                    || "for-each-ref".equals(first)
-                    || ("config".equals(first) && args.contains("--get"))
-                    || "--version".equals(first);
-            if (noisy) {
-                recordExplicitCommandLog(args, res.exitCode(), res.getMergedOutput(), elapsedMs);
-            }
+        if (isNoisyReadCommand(args)) {
+            recordExplicitCommandLog(args, res.exitCode(), res.getMergedOutput(), elapsedMs);
         }
         return res;
     }
@@ -651,8 +608,8 @@ public class GitEnvironmentService {
      * @param branch    主分支名称（如 main）
      */
     public void ensureRepository(String gitPath, File repoDir, String remoteUrl, String branch) {
-        if (!repoDir.exists()) {
-            repoDir.mkdirs();
+        if (!repoDir.exists() && !repoDir.mkdirs()) {
+            log.warn("无法创建本地 Git 仓库目录: {}", repoDir.getAbsolutePath());
         }
         // 1. 自动检测并迁移旧版本中遗留在子目录的 git-vault（将 git-vault/.git 移至应用根目录，并清除多余的冗余文件）
         migrateAndCleanObsoleteGitVault(repoDir);
@@ -774,7 +731,7 @@ public class GitEnvironmentService {
             if (gitignoreFile.isFile()) {
                 String content = Files.readString(gitignoreFile.toPath(), StandardCharsets.UTF_8);
                 if (content.contains(".master.key") && content.contains("active_sessions.json")) {
-                    gitignoreFile.delete();
+                    Files.deleteIfExists(gitignoreFile.toPath());
                     log.info("已安全清理自动生成的 .gitignore 模板: {}", gitignoreFile.getAbsolutePath());
                 }
             }
@@ -828,7 +785,7 @@ public class GitEnvironmentService {
                 Files.writeString(gitignoreFile.toPath(), sb.toString(), StandardCharsets.UTF_8);
             } else {
                 String existing = Files.readString(gitignoreFile.toPath(), StandardCharsets.UTF_8);
-                java.util.Set<String> existingLines = new java.util.HashSet<>();
+                Set<String> existingLines = new HashSet<>();
                 for (String line : existing.split("\r?\n")) {
                     existingLines.add(line.trim());
                 }
@@ -838,7 +795,7 @@ public class GitEnvironmentService {
                         toAppend.append(rule).append('\n');
                     }
                 }
-                if (toAppend.length() > 0) {
+                if (!toAppend.isEmpty()) {
                     String prefix = existing.isBlank() ? "" : (existing.stripTrailing() + "\n");
                     Files.writeString(gitignoreFile.toPath(), prefix + toAppend, StandardCharsets.UTF_8);
                 }
@@ -881,18 +838,17 @@ public class GitEnvironmentService {
         }
     }
 
-    private void deleteRecursivelySilently(File file) {
-        if (file == null || !file.exists()) return;
-        try {
-            if (file.isDirectory()) {
-                File[] children = file.listFiles();
-                if (children != null) {
-                    for (File c : children) {
-                        deleteRecursivelySilently(c);
-                    }
+    private static void deleteRecursivelySilently(File file) {
+        if (file == null || !file.exists()) {
+            return;
+        }
+        try (Stream<Path> walk = Files.walk(file.toPath())) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (Exception ignored) {
                 }
-            }
-            file.delete();
+            });
         } catch (Exception ignored) {
         }
     }
@@ -925,6 +881,9 @@ public class GitEnvironmentService {
             return fetchRes;
         }
 
+        // 确保仓库至少具备兜底提交者身份，避免全新环境无全局 git config 时 --autostash / stash 报 Author identity unknown
+        ensureFallbackGitIdentity(gitPath, repoDir);
+
         GitExecResult res = execGit(gitPath, repoDir, List.of("pull", "--rebase", "--autostash", "origin", effectiveBranch), 30, processConsumer);
         if (!res.isSuccess() && (res.getMergedOutput().contains("unknown option `autostash'")
                 || res.getMergedOutput().contains("unrecognized option"))) {
@@ -952,6 +911,28 @@ public class GitEnvironmentService {
         return res;
     }
 
+    private void ensureFallbackGitIdentity(String gitPath, File repoDir) {
+        if (repoDir == null || !repoDir.isDirectory()) {
+            return;
+        }
+        GitExecResult nameRes = execGit(gitPath, repoDir, List.of("config", "user.name"), 3);
+        if (!nameRes.isSuccess() || nameRes.stdout().isBlank()) {
+            execGit(gitPath, repoDir, List.of("config", "user.name", "BoviniShell"), 3);
+        }
+        GitExecResult emailRes = execGit(gitPath, repoDir, List.of("config", "user.email"), 3);
+        if (!emailRes.isSuccess() || emailRes.stdout().isBlank()) {
+            execGit(gitPath, repoDir, List.of("config", "user.email", "bovinishell@local"), 3);
+        }
+    }
+
+    private static boolean hasInvalidRemoteBranchArgs(String gitPath, File repoDir, String remoteBranch) {
+        return gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranch == null || remoteBranch.isBlank();
+    }
+
+    private static String normalizeBranchName(String branch) {
+        return (branch != null && !branch.isBlank()) ? branch.trim() : "main";
+    }
+
     /**
      * 无损对齐尚未产生本地提交的 unborn 分支到远端跟踪分支：
      * 使用 {@code symbolic-ref + update-ref + reset --mixed} 建立分支与上游跟踪关系，
@@ -959,10 +940,10 @@ public class GitEnvironmentService {
      */
     public GitExecResult attachUnbornBranchToRemotePreservingWorkingTree(
             String gitPath, File repoDir, String localBranch, String remoteBranch) {
-        if (gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranch == null || remoteBranch.isBlank()) {
+        if (hasInvalidRemoteBranchArgs(gitPath, repoDir, remoteBranch)) {
             return new GitExecResult(-1, "", "Invalid arguments");
         }
-        String cleanLocal = (localBranch != null && !localBranch.isBlank()) ? localBranch.trim() : "main";
+        String cleanLocal = normalizeBranchName(localBranch);
         String cleanRemote = remoteBranch.trim();
         String remoteFullRef = cleanRemote.startsWith("refs/") ? cleanRemote : "refs/remotes/" + cleanRemote;
 
@@ -994,26 +975,23 @@ public class GitEnvironmentService {
         }
     }
 
-    /**
-     * 检查本地仓库当前是否存在尚未解决的合并/变基冲突。
-     */
-    public boolean hasUnmergedConflicts(String gitPath, File repoDir) {
-        if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
-            return false;
+    private static List<String> buildCommitArgs(String commitMessage, String defaultMessage,
+                                                String authorName, String authorEmail, boolean amend) {
+        String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
+        String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
+        List<String> commitArgs = new ArrayList<>();
+        commitArgs.add("-c");
+        commitArgs.add("user.name=" + effName);
+        commitArgs.add("-c");
+        commitArgs.add("user.email=" + effEmail);
+        commitArgs.add("commit");
+        if (amend) {
+            commitArgs.add("--amend");
         }
-        GitExecResult res = execGit(gitPath, repoDir, List.of("status", "--porcelain"), 3);
-        if (res.isSuccess() && !res.stdout().isBlank()) {
-            for (String line : res.stdout().split("\r?\n")) {
-                if (line.length() >= 2) {
-                    String code = line.substring(0, 2);
-                    if (code.equals("UU") || code.equals("AA") || code.equals("UD") || code.equals("DU")
-                            || code.equals("DD") || code.equals("AU") || code.equals("UA")) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        commitArgs.add("-m");
+        commitArgs.add(commitMessage != null && !commitMessage.isBlank() ? commitMessage.trim() : defaultMessage);
+        commitArgs.add("--author=" + effName + " <" + effEmail + ">");
+        return commitArgs;
     }
 
     /**
@@ -1034,19 +1012,8 @@ public class GitEnvironmentService {
         // 检查是否有 staged 变动
         GitExecResult diffRes = execGit(gitPath, repoDir, List.of("diff", "--cached", "--quiet"), 3);
         if (diffRes.exitCode() != 0) {
-            String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
-            String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
-            List<String> commitArgs = new ArrayList<>();
-            commitArgs.add("-c");
-            commitArgs.add("user.name=" + effName);
-            commitArgs.add("-c");
-            commitArgs.add("user.email=" + effEmail);
-            commitArgs.add("commit");
-            commitArgs.add("-m");
-            commitArgs.add(commitMessage != null && !commitMessage.isBlank()
-                    ? commitMessage.trim() : "chore(sync): update BoviniShell vault");
-            commitArgs.add("--author=" + effName + " <" + effEmail + ">");
-
+            List<String> commitArgs = buildCommitArgs(
+                    commitMessage, "chore(sync): update BoviniShell vault", authorName, authorEmail, false);
             GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 5);
             if (!cRes.isSuccess()) {
                 log.warn("Git commit finished with non-zero exit code: {}", cRes.getMergedOutput());
@@ -1064,34 +1031,22 @@ public class GitEnvironmentService {
      * @param commitMessage 提交说明
      * @param authorName    可选作者名
      * @param authorEmail   可选作者邮箱
-     * @return 最新生成的 Commit SHA（若无变更则返回当前 HEAD SHA）
      */
-    public String commitAllWorkingTreeChanges(String gitPath, File repoDir, String commitMessage,
-                                              String authorName, String authorEmail) {
+    public void commitAllWorkingTreeChanges(String gitPath, File repoDir, String commitMessage,
+                                            String authorName, String authorEmail) {
         if (gitPath == null || gitPath.isBlank() || repoDir == null || !new File(repoDir, ".git").exists()) {
-            return "";
+            return;
         }
         execGit(gitPath, repoDir, List.of("add", "-A"), 6);
         GitExecResult diffRes = execGit(gitPath, repoDir, List.of("diff", "--cached", "--quiet"), 3);
         if (diffRes.exitCode() != 0) {
-            String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
-            String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
-            List<String> commitArgs = new ArrayList<>();
-            commitArgs.add("-c");
-            commitArgs.add("user.name=" + effName);
-            commitArgs.add("-c");
-            commitArgs.add("user.email=" + effEmail);
-            commitArgs.add("commit");
-            commitArgs.add("-m");
-            commitArgs.add(commitMessage != null && !commitMessage.isBlank()
-                    ? commitMessage.trim() : "chore(sync): synchronize BoviniShell workspace");
-            commitArgs.add("--author=" + effName + " <" + effEmail + ">");
+            List<String> commitArgs = buildCommitArgs(
+                    commitMessage, "chore(sync): synchronize BoviniShell workspace", authorName, authorEmail, false);
             GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 6);
             if (!cRes.isSuccess()) {
                 log.debug("Local workspace baseline commit result: {}", cRes.getMergedOutput());
             }
         }
-        return getLastCommitSha(gitPath, repoDir, null);
     }
 
     /**
@@ -1327,21 +1282,9 @@ public class GitEnvironmentService {
             execGit(gitPath, repoDir, addArgs, 6);
         }
 
-        String effName = (authorName != null && !authorName.isBlank()) ? authorName.trim() : "BoviniShell";
-        String effEmail = (authorEmail != null && !authorEmail.isBlank()) ? authorEmail.trim() : "sync@bovinishell.local";
-        List<String> commitArgs = new ArrayList<>();
-        commitArgs.add("-c");
-        commitArgs.add("user.name=" + effName);
-        commitArgs.add("-c");
-        commitArgs.add("user.email=" + effEmail);
-        commitArgs.add("commit");
-        if (amend && hasHead) {
-            commitArgs.add("--amend");
-        }
-        commitArgs.add("-m");
-        commitArgs.add(commitMessage != null && !commitMessage.isBlank()
-                ? commitMessage.trim() : "chore(sync): update BoviniShell configuration");
-        commitArgs.add("--author=" + effName + " <" + effEmail + ">");
+        List<String> commitArgs = buildCommitArgs(
+                commitMessage, "chore(sync): update BoviniShell configuration",
+                authorName, authorEmail, amend && hasHead);
 
         GitExecResult cRes = execGit(gitPath, repoDir, commitArgs, 8);
         if (!cRes.isSuccess()) {
@@ -1604,7 +1547,7 @@ public class GitEnvironmentService {
         if (remRes.isSuccess() && !remRes.stdout().isBlank()) {
             for (String b : remRes.stdout().split("\r?\n")) {
                 String clean = b.trim();
-                if (!clean.isEmpty() && clean.contains("/") && !clean.endsWith("/HEAD")) {
+                if (clean.contains("/") && !clean.endsWith("/HEAD")) {
                     remoteBranches.add(clean);
                 }
             }
@@ -1617,7 +1560,7 @@ public class GitEnvironmentService {
                     if (clean.contains("->")) {
                         clean = clean.substring(0, clean.indexOf("->")).trim();
                     }
-                    if (!clean.isEmpty() && clean.contains("/") && !clean.endsWith("/HEAD")) {
+                    if (clean.contains("/") && !clean.endsWith("/HEAD")) {
                         remoteBranches.add(clean);
                     }
                 }
@@ -1704,10 +1647,10 @@ public class GitEnvironmentService {
      * 解决本地刚初始化后 HEAD 为空导致无法查看提交历史以及检出冲突报错的问题。
      */
     public GitExecResult alignUnbornBranchToRemote(String gitPath, File repoDir, String localBranch, String remoteBranch) {
-        if (gitPath == null || gitPath.isBlank() || repoDir == null || remoteBranch == null || remoteBranch.isBlank()) {
+        if (hasInvalidRemoteBranchArgs(gitPath, repoDir, remoteBranch)) {
             return new GitExecResult(-1, "", "Invalid arguments");
         }
-        String cleanLocal = (localBranch != null && !localBranch.isBlank()) ? localBranch.trim() : "main";
+        String cleanLocal = normalizeBranchName(localBranch);
         String cleanRemote = remoteBranch.trim();
         GitExecResult coRes = execGit(gitPath, repoDir, List.of("checkout", "-f", "-B", cleanLocal, cleanRemote), 10);
         if (coRes.isSuccess()) {
@@ -1796,14 +1739,11 @@ public class GitEnvironmentService {
     /**
      * 从远程指定分支拉取（支持 rebase 或 merge 模式）。rebase 模式下自动开启 --autostash。
      */
-    public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase) {
-        return pullBranch(gitPath, repoDir, remote, branch, rebase, null);
-    }
-
     public GitExecResult pullBranch(String gitPath, File repoDir, String remote, String branch, boolean rebase, Consumer<Process> processConsumer) {
         List<String> args = new ArrayList<>();
         args.add("pull");
         if (rebase) {
+            ensureFallbackGitIdentity(gitPath, repoDir);
             args.add("--rebase");
             args.add("--autostash");
         } else {
@@ -1919,18 +1859,17 @@ public class GitEnvironmentService {
 
     private static String probeGitFromPathCommand() {
         try {
-            String probeCmd = IS_WINDOWS ? "where.exe" : "which";
-            Process p = new ProcessBuilder(probeCmd, "git").redirectErrorStream(true).start();
-            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                String line = r.readLine();
-                if (line != null && !line.isBlank()) {
-                    File f = new File(line.trim());
-                    if (f.exists() && f.canExecute()) {
-                        return f.getAbsolutePath();
-                    }
+            Process p = new ProcessBuilder(IS_WINDOWS ? "where.exe" : "which", "git")
+                    .redirectErrorStream(true).start();
+            try (BufferedReader r = p.inputReader(StandardCharsets.UTF_8)) {
+                String firstLine = r.readLine();
+                File f = (firstLine != null && !firstLine.isBlank()) ? new File(firstLine.trim()) : null;
+                if (f != null && f.isFile() && f.canExecute()) {
+                    return f.getAbsolutePath();
                 }
+            } finally {
+                p.waitFor(1, TimeUnit.SECONDS);
             }
-            p.waitFor(1, TimeUnit.SECONDS);
         } catch (Exception e) {
             log.trace("which/where 探测 git 路径异常: {}", e.getMessage());
         }

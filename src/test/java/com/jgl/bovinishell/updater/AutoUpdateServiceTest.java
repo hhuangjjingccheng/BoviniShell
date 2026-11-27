@@ -204,7 +204,8 @@ public class AutoUpdateServiceTest {
         Path resolvedLauncher = AutoUpdateService.resolveNativeAppLauncher(macBundleJar);
         assertEquals(macNativeBin.toAbsolutePath(), resolvedLauncher, "应自动识别 jpackage .app 内的原生启动器");
         String macBundleScript = AutoUpdateService.generateUpdateScriptContent(newJar, macBundleJar, "/usr/bin/java", false);
-        assertTrue(macBundleScript.contains(macNativeBin.toAbsolutePath().toString()), "jpackage 环境下应直接拉起原生启动器");
+        String expectedShLauncher = macNativeBin.toAbsolutePath().toString().replace("\\", "\\\\");
+        assertTrue(macBundleScript.contains(expectedShLauncher), "jpackage 环境下应直接拉起原生启动器");
     }
 
     @Test

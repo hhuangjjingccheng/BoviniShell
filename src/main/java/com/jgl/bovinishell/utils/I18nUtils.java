@@ -11,6 +11,16 @@ public class I18nUtils {
     private static volatile ResourceBundle mergedBundle;
     private static volatile Locale currentLocale;
     private static final ReentrantLock I18N_LOCK = new ReentrantLock();
+    /**
+     * 禁用 JVM 默认 Locale 回退，避免在中文系统环境下请求英文（en / en_US / en_GB）时
+     * 被 messages_zh_CN.properties 劫持，确保直接回退至根资源包 messages.properties（英文基准）。
+     */
+    private static final ResourceBundle.Control NO_FALLBACK_CONTROL =
+            ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_PROPERTIES);
+
+    private static ResourceBundle loadBaseBundle(Locale locale) {
+        return ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, locale, NO_FALLBACK_CONTROL);
+    }
 
     /**
      * 获取全局合并后的资源包（包含所有插件包的降级合并）
@@ -21,7 +31,7 @@ public class I18nUtils {
             try {
                 if (mergedBundle == null) {
                     Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
-                    ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
+                    ResourceBundle defaultBundle = loadBaseBundle(targetLocale);
                     mergedBundle = new MergedResourceBundle(defaultBundle);
                 }
             } finally {
@@ -45,7 +55,7 @@ public class I18nUtils {
             currentLocale = locale;
             Locale.setDefault(locale);
             ResourceBundle.clearCache();
-            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, locale);
+            ResourceBundle defaultBundle = loadBaseBundle(locale);
             mergedBundle = new MergedResourceBundle(defaultBundle);
         } finally {
             I18N_LOCK.unlock();
@@ -74,7 +84,7 @@ public class I18nUtils {
         try {
             ResourceBundle.clearCache();
             Locale targetLocale = currentLocale != null ? currentLocale : Locale.getDefault();
-            ResourceBundle defaultBundle = ResourceBundle.getBundle(AppConstants.RESOURCE_BUNDLE_NAME, targetLocale);
+            ResourceBundle defaultBundle = loadBaseBundle(targetLocale);
             mergedBundle = new MergedResourceBundle(defaultBundle);
         } finally {
             I18N_LOCK.unlock();
