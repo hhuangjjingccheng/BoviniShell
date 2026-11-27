@@ -707,7 +707,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             String branch = cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch();
             // 若显式配置了本地回环 customApiBaseUrl（如离线/Mock REST 网关）且未配置真实 gitRemoteUrl，
             // 则跳过对公网默认域名的 git fetch，避免触发外网探测与凭据管理器阻塞
-            boolean isLoopbackCustomApiWithoutExplicitGitRemote = cfg.getGitRemoteUrl().isBlank()
+            boolean isLoopbackCustomApiWithoutExplicitGitRemote = cfg.getRawGitRemoteUrl().isBlank()
                     && isLoopbackUrl(cfg.getCustomApiBaseUrl());
             if (!gitPath.isBlank() && !remoteUrl.isBlank() && !isLoopbackCustomApiWithoutExplicitGitRemote) {
                 gitEnvironmentService.ensureRepository(gitPath, repoDir, remoteUrl, branch);
