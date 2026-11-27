@@ -441,10 +441,13 @@ public class TerminalSessionManager {
 
                 TerminalTab existingTab = model.findFileTab(folderName, absPath, null);
                 if (existingTab != null) {
+                    selectTab(existingTab);
                     if (existingTab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
                         editorPanel.reloadIfClean();
+                        if (event.hasNavigationTarget()) {
+                            editorPanel.navigateToPosition(event.getTargetLine(), event.getSearchMarker());
+                        }
                     }
-                    selectTab(existingTab);
                     return;
                 }
 
@@ -464,6 +467,9 @@ public class TerminalSessionManager {
                 }
 
                 insertTabToUI(folderName, fileTab, insertIndex);
+                if (event.hasNavigationTarget()) {
+                    editorPanel.navigateToPosition(event.getTargetLine(), event.getSearchMarker());
+                }
             } catch (Exception e) {
                 log.error("Failed to open local file in editor tab: {}", event.getLocalFile(), e);
             }

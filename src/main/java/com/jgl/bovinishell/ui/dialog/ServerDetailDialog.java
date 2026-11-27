@@ -1315,10 +1315,11 @@ public class ServerDetailDialog extends JFrame {
     }
 
     private void saveReportToFile(String ext, String content) {
-        JFileChooser chooser = new JFileChooser();
+        JFileChooser chooser = new JFileChooser(com.jgl.bovinishell.ssh.SftpBrowserWidget.getDefaultDownloadDir());
         chooser.setDialogTitle("导出服务器巡检报告");
         String safeHost = hostIp.replaceAll("[^a-zA-Z0-9._-]", "_");
-        chooser.setSelectedFile(new File("server-inspect-" + safeHost + "." + ext));
+        chooser.setSelectedFile(new File(com.jgl.bovinishell.ssh.SftpBrowserWidget.getDefaultDownloadDir(),
+                "server-inspect-" + safeHost + "." + ext));
         chooser.setFileFilter(new FileNameExtensionFilter(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext));
         if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
             try {

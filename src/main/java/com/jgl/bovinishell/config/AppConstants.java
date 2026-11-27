@@ -155,6 +155,14 @@ public class AppConstants {
      */
     public static final String LOG_DIR = APP_DATA_DIR + File.separator + "logs";
     /**
+     * MCP 全量操作审计日志存放目录 (真机上的 APP_DATA_DIR/logs/mcp，macOS 下为 ~/Library/Application Support/BoviniShell/logs/mcp)
+     */
+    public static final String MCP_LOG_DIR = LOG_DIR + File.separator + "mcp";
+    /**
+     * 默认桌面下载目录名称 (~/Desktop/BoviniShellDownload)
+     */
+    public static final String DEFAULT_DOWNLOAD_DIR_NAME = "BoviniShellDownload";
+    /**
      * 自动更新下载缓存与替换脚本目录 (APP_DATA_DIR/updates)
      */
     public static final String UPDATES_DIR = APP_DATA_DIR + File.separator + "updates";
@@ -203,9 +211,13 @@ public class AppConstants {
      */
     public static final String MCP_PROTOCOL_VERSION = "2024-11-05";
     /**
-     * MCP 内存审计日志最大保留条数
+     * MCP 内存与持久化审计日志最大保留条数
      */
     public static final int MCP_AUDIT_LOG_MAX_SIZE = 200;
+    /**
+     * MCP 调用审计记录持久化文件名 (APP_DATA_DIR/mcp.json)
+     */
+    public static final String MCP_AUDIT_FILENAME = "mcp.json";
     /**
      * 云同步默认存储后端标识
      */

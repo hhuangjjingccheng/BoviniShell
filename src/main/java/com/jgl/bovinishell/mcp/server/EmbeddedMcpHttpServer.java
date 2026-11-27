@@ -15,6 +15,7 @@ import com.jgl.bovinishell.core.event.McpServerStateEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.sun.net.httpserver.HttpExchange;
@@ -62,6 +63,7 @@ public class EmbeddedMcpHttpServer {
 
     private final McpJsonRpcDispatcher dispatcher;
     private final ConfigRepository configRepository;
+    private final McpOperationFileLogger operationLogger;
     private final Map<String, SseStreamHolder> activeSseStreams = new ConcurrentHashMap<>();
     private final ReentrantLock lifecycleLock = new ReentrantLock();
 
@@ -81,13 +83,16 @@ public class EmbeddedMcpHttpServer {
      * @param dispatcher       JSON-RPC 核心路由调度器
      * @param eventBusManager  全局事件总线管理器
      * @param configRepository 配置仓储
+     * @param operationLogger  MCP 按天全量文件日志记录器
      */
     @Inject
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
                                  EventBusManager eventBusManager,
-                                 ConfigRepository configRepository) {
+                                 ConfigRepository configRepository,
+                                 McpOperationFileLogger operationLogger) {
         this.dispatcher = dispatcher;
         this.configRepository = configRepository;
+        this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
         if (eventBusManager != null) {
             eventBusManager.doSubscribe(AppConfigChangedEvent.class, event -> {
                 if (event != null && event.getConfig() != null && event.getConfig().getMcp() != null) {
@@ -97,8 +102,14 @@ public class EmbeddedMcpHttpServer {
         }
     }
 
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
+                                 EventBusManager eventBusManager,
+                                 ConfigRepository configRepository) {
+        this(dispatcher, eventBusManager, configRepository, McpOperationFileLogger.getDefaultInstance());
+    }
+
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher, EventBusManager eventBusManager) {
-        this(dispatcher, eventBusManager, null);
+        this(dispatcher, eventBusManager, null, McpOperationFileLogger.getDefaultInstance());
     }
 
     /**
@@ -171,7 +182,10 @@ public class EmbeddedMcpHttpServer {
             this.lastErrorMessage = null;
             this.failedPort = 0;
             startKeepAliveHeartbeat();
-            log.info("Embedded MCP Server started on http://{}:{}/mcp", AppConstants.DEFAULT_MCP_HOST, activePort);
+            String endpoint = "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + activePort + "/mcp";
+            log.info("Embedded MCP Server started on {}", endpoint);
+            operationLogger.logTransportEvent("SERVER_START", "local", "START", endpoint, "OK",
+                    "requestedPort=" + port, "listening=" + endpoint);
             EventBusManager.post(new McpServerStateEvent(true, activePort));
         } catch (IOException e) {
             this.running = false;
@@ -183,6 +197,9 @@ public class EmbeddedMcpHttpServer {
             } else {
                 this.lastErrorMessage = e.getMessage() != null ? e.getMessage() : "Failed to start MCP server";
             }
+            operationLogger.logTransportEvent("SERVER_START", "local", "START",
+                    "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp", "ERROR",
+                    "requestedPort=" + port, this.lastErrorMessage);
             EventBusManager.post(new McpServerStateEvent(false, port, this.lastErrorMessage));
             throw new ServerException(ErrorCode.SERVER_MCP_SERVICE_ERROR,
                     "Failed to bind MCP Server on 127.0.0.1:" + port + " - " + e.getMessage(), e);
@@ -229,6 +246,9 @@ public class EmbeddedMcpHttpServer {
         this.failedPort = 0;
         if (wasRunning) {
             log.info("Embedded MCP Server stopped.");
+            operationLogger.logTransportEvent("SERVER_STOP", "local", "STOP",
+                    "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + activePort + "/mcp", "OK",
+                    "activePort=" + activePort, "stopped");
             EventBusManager.post(new McpServerStateEvent(false, activePort));
         }
     }
@@ -374,20 +394,29 @@ public class EmbeddedMcpHttpServer {
             return;
         }
         if ("DELETE".equalsIgnoreCase(method)) {
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), "DELETE",
+                    resolveSanitizedTarget(exchange), "OK", "close-session", "HTTP 204 No Content");
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
         }
         if (!"POST".equalsIgnoreCase(method)) {
-            sendJson(exchange, 405, JsonRpcMessage.gson().toJson(
-                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Method Not Allowed")));
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Method Not Allowed"));
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
+                    resolveSanitizedTarget(exchange), "METHOD_NOT_ALLOWED", "method=" + method, errJson);
+            sendJson(exchange, 405, errJson);
             return;
         }
 
         String requestBody = readBoundedRequestBody(exchange);
         if (requestBody == null) {
-            sendJson(exchange, 413, JsonRpcMessage.gson().toJson(
-                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit")));
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit"));
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
+                    resolveSanitizedTarget(exchange), "PAYLOAD_TOO_LARGE",
+                    "requestBodyBytes>" + MAX_REQUEST_BODY_BYTES, errJson);
+            sendJson(exchange, 413, errJson);
             return;
         }
         String responseJson = dispatcher.handleRawJson(requestBody, "http-client");
@@ -442,9 +471,17 @@ public class EmbeddedMcpHttpServer {
             String initEvent = "event: endpoint\ndata: " + endpointUri + "\n\n";
             os.write(initEvent.getBytes(StandardCharsets.UTF_8));
             os.flush();
+            operationLogger.logTransportEvent("SSE_CONNECT", resolveRemoteClient(exchange), "GET",
+                    resolveSanitizedTarget(exchange), "OK",
+                    "sessionId=" + sessionId,
+                    McpOperationFileLogger.sanitizeRequestPath(initEvent.trim()));
         } catch (IOException e) {
             activeSseStreams.remove(sessionId);
             log.debug("初始化 SSE 会话流失败: {}", e.getMessage());
+            operationLogger.logTransportEvent("SSE_CONNECT", resolveRemoteClient(exchange), "GET",
+                    resolveSanitizedTarget(exchange), "ERROR",
+                    "sessionId=" + sessionId,
+                    e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
         } finally {
             streamHolder.writeLock.unlock();
         }
@@ -464,8 +501,12 @@ public class EmbeddedMcpHttpServer {
         String sessionId = extractQueryParam(exchange.getRequestURI(), "sessionId");
         String requestBody = readBoundedRequestBody(exchange);
         if (requestBody == null) {
-            sendJson(exchange, 413, JsonRpcMessage.gson().toJson(
-                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit")));
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "Request body exceeds 4 MB limit"));
+            operationLogger.logTransportEvent("SSE_MESSAGE", resolveRemoteClient(exchange), exchange.getRequestMethod(),
+                    resolveSanitizedTarget(exchange), "PAYLOAD_TOO_LARGE",
+                    "sessionId=" + sessionId + ", requestBodyBytes>" + MAX_REQUEST_BODY_BYTES, errJson);
+            sendJson(exchange, 413, errJson);
             return;
         }
         String responseJson = dispatcher.handleRawJson(requestBody, sessionId != null ? sessionId : "sse-client");
@@ -607,7 +648,28 @@ public class EmbeddedMcpHttpServer {
     private void sendUnauthorized(HttpExchange exchange) throws IOException {
         String errJson = JsonRpcMessage.gson().toJson(
                 JsonRpcMessage.createError(null, JsonRpcMessage.ERR_SECURITY_REJECTED, "Unauthorized: invalid or missing MCP Bearer token"));
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        String inputMeta = "uri=" + resolveSanitizedTarget(exchange)
+                + (host != null ? ", host=" + host : "")
+                + (origin != null ? ", origin=" + origin : "");
+        operationLogger.logTransportEvent("HTTP_AUTH", resolveRemoteClient(exchange), exchange.getRequestMethod(),
+                resolveSanitizedTarget(exchange), "UNAUTHORIZED", inputMeta, errJson);
         sendJson(exchange, 401, errJson);
+    }
+
+    private static String resolveRemoteClient(HttpExchange exchange) {
+        if (exchange == null || exchange.getRemoteAddress() == null) {
+            return "http-client";
+        }
+        return exchange.getRemoteAddress().toString();
+    }
+
+    private static String resolveSanitizedTarget(HttpExchange exchange) {
+        if (exchange == null || exchange.getRequestURI() == null) {
+            return "/";
+        }
+        return McpOperationFileLogger.sanitizeRequestPath(exchange.getRequestURI().toString());
     }
 
     private void sendJson(HttpExchange exchange, int statusCode, String jsonBody) throws IOException {

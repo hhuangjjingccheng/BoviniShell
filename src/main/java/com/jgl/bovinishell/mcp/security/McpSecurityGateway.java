@@ -10,9 +10,11 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.McpAuditEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.McpAuditRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +22,8 @@ import org.slf4j.LoggerFactory;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.awt.GraphicsEnvironment;
+import java.nio.file.Path;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -76,23 +80,55 @@ public class McpSecurityGateway {
 
     private final CommandPipeline commandPipeline;
     private final ConfigRepository configRepository;
+    private final McpAuditRepository auditRepository;
+    private final McpOperationFileLogger operationLogger;
     private final Deque<McpAuditRecord> auditHistory = new ConcurrentLinkedDeque<>();
     private volatile ApprovalCallback customApprovalCallback;
 
     /**
-     * 通过 Guice 注入命令执行责任链管道与配置仓储构造安全网关。
+     * 通过 Guice 注入命令执行责任链管道、配置仓储、审计持久化仓储与按天日志引擎构造安全网关。
      *
      * @param commandPipeline  命令执行责任链管道
      * @param configRepository 配置仓储
+     * @param auditRepository  MCP 审计记录持久化仓储 (mcp.json)
+     * @param operationLogger  MCP 按天全量日志引擎
      */
     @Inject
-    public McpSecurityGateway(CommandPipeline commandPipeline, ConfigRepository configRepository) {
+    public McpSecurityGateway(CommandPipeline commandPipeline,
+                              ConfigRepository configRepository,
+                              McpAuditRepository auditRepository,
+                              McpOperationFileLogger operationLogger) {
         this.commandPipeline = commandPipeline;
         this.configRepository = configRepository;
+        this.auditRepository = auditRepository;
+        this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
+        hydratePersistedHistory();
+    }
+
+    public McpSecurityGateway(CommandPipeline commandPipeline, ConfigRepository configRepository) {
+        this(commandPipeline, configRepository, null, McpOperationFileLogger.getDefaultInstance());
     }
 
     public McpSecurityGateway(CommandPipeline commandPipeline) {
-        this(commandPipeline, null);
+        this(commandPipeline, null, null, McpOperationFileLogger.getDefaultInstance());
+    }
+
+    private void hydratePersistedHistory() {
+        if (auditRepository == null) {
+            return;
+        }
+        try {
+            List<McpAuditRecord> persisted = auditRepository.findAll();
+            if (persisted != null && !persisted.isEmpty()) {
+                for (McpAuditRecord item : persisted) {
+                    if (item != null && auditHistory.size() < AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
+                        auditHistory.addLast(item);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.warn("加载持久化 MCP 调用记录 (mcp.json) 失败: {}", e.getMessage());
+        }
     }
 
     private AppConfig loadConfig() {
@@ -276,23 +312,38 @@ public class McpSecurityGateway {
         if (cleanSummary.length() > 140) {
             cleanSummary = cleanSummary.substring(0, 140) + "...";
         }
+        McpOperationFileLogger.CorrelationContext corr = McpOperationFileLogger.currentCorrelation();
+        LocalDate logDate = (corr != null && corr.logDate() != null)
+                ? corr.logDate()
+                : operationLogger.currentDate();
+        Path logFile = (corr != null && corr.logFile() != null)
+                ? corr.logFile()
+                : operationLogger.resolveDailyLogFile(logDate);
+        String traceId = (corr != null) ? corr.traceId() : null;
+
         McpAuditRecord record = new McpAuditRecord(
                 now,
                 toolName != null ? toolName : "unknown",
                 sessionTarget != null ? sessionTarget : "local",
                 cleanSummary,
                 status != null ? status : "ALLOWED",
-                Math.max(0L, durationMs)
+                Math.max(0L, durationMs),
+                logDate.toString(),
+                logFile != null ? logFile.toAbsolutePath().toString() : null,
+                traceId
         );
         auditHistory.addFirst(record);
         while (auditHistory.size() > AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
             auditHistory.pollLast();
         }
+        if (auditRepository != null) {
+            auditRepository.add(record);
+        }
         EventBusManager.post(new McpAuditEvent(record));
     }
 
     /**
-     * 获取当前内存中的所有审计日志快照（按时间倒序排列）。
+     * 获取当前所有审计日志快照（按时间倒序排列）。
      *
      * @return 审计记录只读列表
      */
@@ -301,10 +352,13 @@ public class McpSecurityGateway {
     }
 
     /**
-     * 清空内存中的审计日志记录。
+     * 清空内存及持久化文件 ({@code mcp.json}) 中的审计日志记录。
      */
     public void clearAuditHistory() {
         auditHistory.clear();
+        if (auditRepository != null) {
+            auditRepository.clearAll();
+        }
         EventBusManager.post(new McpAuditEvent(null));
     }
 

@@ -156,13 +156,13 @@ public class SftpPanelWrapper extends RoundedCardPanel {
             }
         });
 
-        // 下载按钮：将远程选中的文件下载至本机当前浏览目录
+        // 下载按钮：默认下载至桌面 BoviniShellDownload 目录（不存在时自动在桌面新建）
         JButton downloadBtn = createHeaderBtn(AppIcons.DOWNLOAD, I18nUtils.getString(I18nKeys.COMMON_DOWNLOAD));
         downloadBtn.addActionListener(e -> {
             if (currentRemoteWidget != null) {
                 List<SftpFileItem> remoteSelected = currentRemoteWidget.getSelectedItems();
                 if (!remoteSelected.isEmpty()) {
-                    currentRemoteWidget.downloadFilesTo(remoteSelected, localBrowserWidget.getCurrentDirectory());
+                    currentRemoteWidget.downloadFilesTo(remoteSelected, SftpBrowserWidget.getDefaultDownloadDir());
                 } else {
                     currentRemoteWidget.download();
                 }

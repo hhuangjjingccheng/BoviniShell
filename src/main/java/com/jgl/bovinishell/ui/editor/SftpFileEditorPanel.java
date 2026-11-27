@@ -958,6 +958,88 @@ public class SftpFileEditorPanel extends JPanel {
         }
     }
 
+    /**
+     * 跳转、滚动并高亮定位至指定行号或特征锚点文本（用于从 MCP 审计记录一键直达对应日志块）。
+     *
+     * @param oneBasedLine 1-based 目标行号（<= 0 表示仅依据 searchMarker 定位）
+     * @param searchMarker 可选特征锚点（优先于行号精确匹配，兼容文件追加新日志后的重载场景）
+     * @return 若成功定位到有效位置返回 true，否则返回 false
+     */
+    public boolean navigateToPosition(int oneBasedLine, String searchMarker) {
+        if (textArea == null) {
+            return false;
+        }
+        String text = textArea.getText();
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        try {
+            int resolvedLineIndex = -1;
+            if (searchMarker != null && !searchMarker.isBlank()) {
+                int matchIdx = text.indexOf(searchMarker);
+                if (matchIdx >= 0) {
+                    resolvedLineIndex = textArea.getLineOfOffset(matchIdx);
+                }
+            }
+            if (resolvedLineIndex < 0 && oneBasedLine > 0) {
+                int lineCount = Math.max(1, textArea.getLineCount());
+                resolvedLineIndex = Math.clamp(oneBasedLine - 1, 0, lineCount - 1);
+            }
+            if (resolvedLineIndex < 0) {
+                return false;
+            }
+
+            int lineStart = textArea.getLineStartOffset(resolvedLineIndex);
+            int lineEnd = textArea.getLineEndOffset(resolvedLineIndex);
+            // 去除末尾换行符以高亮整行有效日志头文本
+            if (lineEnd > lineStart && lineEnd <= text.length() && text.charAt(lineEnd - 1) == '\n') {
+                lineEnd--;
+            }
+            if (lineEnd > lineStart && lineEnd <= text.length() && text.charAt(lineEnd - 1) == '\r') {
+                lineEnd--;
+            }
+
+            textArea.setCaretPosition(lineStart);
+            if (lineEnd > lineStart) {
+                textArea.select(lineStart, lineEnd);
+            }
+            updateCaretPosition();
+            int displayLine = resolvedLineIndex + 1;
+            statusLabel.setText("已定位至第 " + displayLine + " 行");
+
+            final int finalStart = lineStart;
+            SwingUtilities.invokeLater(() -> scrollOffsetIntoView(finalStart));
+            return true;
+        } catch (Exception e) {
+            log.debug("定位编辑器行号失败 (line={}, marker={}): {}", oneBasedLine, searchMarker, e.getMessage());
+            return false;
+        }
+    }
+
+    private void scrollOffsetIntoView(int offset) {
+        if (textArea == null || scrollPane == null) {
+            return;
+        }
+        try {
+            java.awt.geom.Rectangle2D viewRect = textArea.modelToView2D(offset);
+            if (viewRect == null) {
+                return;
+            }
+            JViewport viewport = scrollPane.getViewport();
+            if (viewport == null) {
+                return;
+            }
+            int viewportHeight = viewport.getExtentSize().height;
+            // 将目标日志头置于视口上方约 1/5 处，方便紧接着完整浏览下方 INPUT / OUTPUT 报文
+            int targetY = Math.max(0, (int) viewRect.getY() - Math.max(24, viewportHeight / 5));
+            int maxY = Math.max(0, textArea.getHeight() - viewportHeight);
+            viewport.setViewPosition(new Point(0, Math.min(targetY, maxY)));
+            textArea.requestFocusInWindow();
+        } catch (Exception e) {
+            log.trace("滚动至指定偏移失败: {}", e.getMessage());
+        }
+    }
+
     // ================= VCS & Diff Tracking =================
 
     public static File findGitRepo(File file) {

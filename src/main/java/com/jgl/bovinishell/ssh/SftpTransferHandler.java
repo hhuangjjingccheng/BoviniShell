@@ -72,8 +72,8 @@ public class SftpTransferHandler extends TransferHandler {
             return null;
         }
 
-        // 立即触发后台虚拟线程下载，将远程内容平滑流式写入下载目录
-        widget.downloadFiles(items);
+        // 立即触发后台虚拟线程下载，将远程内容平滑流式写入默认桌面下载目录
+        widget.downloadFilesTo(items, downloadDir);
 
         return new SftpTransferable(widget.getCurrentPath(), items, localFiles);
     }

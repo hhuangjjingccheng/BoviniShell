@@ -183,10 +183,10 @@ public class TerminalConnectionSettingsPanel extends JPanel implements SettingsS
 
         gbc.gridx = 1;
         hostKeyPolicySelectBtn = new DropdownSelectButton<>(item -> switch (item != null ? item : BoviniServerKeyVerifier.POLICY_PROMPT) {
-            case BoviniServerKeyVerifier.POLICY_AUTO_ACCEPT -> I18nUtils.getString("settings.hostkey.auto_accept", "自动接受并更新公钥");
-            case BoviniServerKeyVerifier.POLICY_STRICT -> I18nUtils.getString("settings.hostkey.strict", "严格校验阻断连接");
-            case BoviniServerKeyVerifier.POLICY_OFF -> I18nUtils.getString("settings.hostkey.off", "完全跳过公钥校验 (StrictHostKeyChecking=no)");
-            default -> I18nUtils.getString("settings.hostkey.prompt", "变更时提示确认并更新 (推荐)");
+            case BoviniServerKeyVerifier.POLICY_AUTO_ACCEPT -> I18nUtils.getString("settings.host.key.auto_accept", "自动接受并更新公钥");
+            case BoviniServerKeyVerifier.POLICY_STRICT -> I18nUtils.getString("settings.host.key.strict", "严格校验阻断连接");
+            case BoviniServerKeyVerifier.POLICY_OFF -> I18nUtils.getString("settings.host.key.off", "完全跳过公钥校验 (StrictHostKeyChecking=no)");
+            default -> I18nUtils.getString("settings.host.key.prompt", "变更时提示确认并更新 (推荐)");
         });
         hostKeyPolicySelectBtn.addItem(BoviniServerKeyVerifier.POLICY_PROMPT);
         hostKeyPolicySelectBtn.addItem(BoviniServerKeyVerifier.POLICY_AUTO_ACCEPT);

@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ssh;
 
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -74,9 +75,13 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     public SftpBrowserWidget(SshService sshService, SessionConfig sessionConfig) {
+        this(sshService, sessionConfig, new SftpServiceImpl(sshService));
+    }
+
+    public SftpBrowserWidget(SshService sshService, SessionConfig sessionConfig, SftpService sftpService) {
         this.sshService = sshService;
         this.sessionConfig = sessionConfig;
-        this.sftpService = new SftpServiceImpl(sshService);
+        this.sftpService = sftpService != null ? sftpService : new SftpServiceImpl(sshService);
         setLayout(new BorderLayout());
         setBackground(ThemeUtils.getCardBackgroundColor());
         setOpaque(false);
@@ -690,13 +695,17 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     public static File getDefaultDownloadDir() {
-        File desktopDir = new File(System.getProperty("user.home"), "Desktop");
-        if (!desktopDir.exists()) {
-            desktopDir = new File(System.getProperty("user.home"));
+        String userHome = System.getProperty("user.home", ".");
+        File desktopDir = new File(userHome, "Desktop");
+        if (!desktopDir.exists() && !desktopDir.mkdirs()) {
+            desktopDir = new File(userHome);
         }
-        File downloadDir = new File(desktopDir, "BoviniShellDownload");
-        if (!downloadDir.exists()) {
-            downloadDir.mkdirs();
+        if (!desktopDir.isDirectory()) {
+            desktopDir = new File(userHome);
+        }
+        File downloadDir = new File(desktopDir, AppConstants.DEFAULT_DOWNLOAD_DIR_NAME);
+        if (!downloadDir.exists() && !downloadDir.mkdirs()) {
+            log.warn("无法创建默认桌面下载目录: {}", downloadDir.getAbsolutePath());
         }
         return downloadDir;
     }
@@ -750,28 +759,28 @@ public class SftpBrowserWidget extends JPanel {
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_DELETE_NO_VALID_ITEMS));
             return;
         }
-        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
-        downloadFilesTo(items, targetDir);
+        downloadFilesTo(items, getDefaultDownloadDir());
     }
 
     private void downloadFile(SftpFileItem item) {
         if (item == null || ".".equals(item.getFilename()) || "..".equals(item.getFilename())) return;
-        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
-        downloadFilesTo(List.of(item), targetDir);
+        downloadFilesTo(List.of(item), getDefaultDownloadDir());
     }
 
     public void downloadFiles(List<SftpFileItem> items) {
-        File targetDir = localDirectorySupplier != null ? localDirectorySupplier.get() : null;
-        downloadFilesTo(items, targetDir);
+        downloadFilesTo(items, getDefaultDownloadDir());
     }
 
     public CompletableFuture<Void> downloadFilesTo(List<SftpFileItem> items, File targetDir) {
         if (items == null || items.isEmpty()) {
             return CompletableFuture.completedFuture(null);
         }
-        File downloadDir = (targetDir != null && targetDir.exists() && targetDir.isDirectory())
-                ? targetDir
-                : getDefaultDownloadDir();
+        File downloadDir;
+        if (targetDir != null && ((targetDir.exists() && targetDir.isDirectory()) || targetDir.mkdirs())) {
+            downloadDir = targetDir;
+        } else {
+            downloadDir = getDefaultDownloadDir();
+        }
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_DOWNLOADING));
         return sftpService.downloadFiles(items, currentPath, downloadDir).thenRun(() -> {
             if (onDownloadCompletedCallback != null) {

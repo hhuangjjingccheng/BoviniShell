@@ -11,6 +11,8 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.McpAuditEvent;
 import com.jgl.bovinishell.core.event.McpServerStateEvent;
+import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.security.McpAuditRecord;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
@@ -21,6 +23,7 @@ import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -57,6 +60,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -385,24 +391,8 @@ public class McpMonitorPanel extends RoundedCardPanel {
     }
 
     private JPanel buildAuditCard(McpAuditRecord record) {
+        final boolean[] hoveredState = new boolean[]{false};
         JPanel card = new JPanel(new BorderLayout(8, 0)) {
-            private boolean hovered = false;
-            {
-                addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseEntered(MouseEvent e) {
-                        hovered = true;
-                        repaint();
-                    }
-
-                    @Override
-                    public void mouseExited(MouseEvent e) {
-                        hovered = false;
-                        repaint();
-                    }
-                });
-            }
-
             @Override
             public Dimension getMaximumSize() {
                 Dimension pref = getPreferredSize();
@@ -414,7 +404,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    Color bg = hovered
+                    Color bg = hoveredState[0]
                             ? (ThemeUtils.isDark() ? new Color(255, 255, 255, 26) : new Color(0, 0, 0, 16))
                             : (ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 8));
                     g2.setColor(bg);
@@ -428,6 +418,9 @@ public class McpMonitorPanel extends RoundedCardPanel {
         card.setOpaque(false);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setBorder(new EmptyBorder(9, 10, 9, 10));
+        card.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        String cardTip = I18nUtils.getString(I18nKeys.MCP_AUDIT_CARD_TOOLTIP);
+        card.setToolTipText(cardTip);
 
         // 1. 左侧决策状态圆形图标
         JLabel iconLabel = new JLabel(new DecisionStatusIcon(record.status()));
@@ -479,7 +472,93 @@ public class McpMonitorPanel extends RoundedCardPanel {
         content.add(subArea);
 
         card.add(content, BorderLayout.CENTER);
+
+        // 3. 为卡片及其所有子组件统一绑定悬停反馈与双击直达当天 MCP 日志文件交互
+        MouseAdapter cardInteraction = new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                if (!hoveredState[0]) {
+                    hoveredState[0] = true;
+                    card.repaint();
+                }
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (hoveredState[0]) {
+                    java.awt.Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), card);
+                    if (!card.contains(pt)) {
+                        hoveredState[0] = false;
+                        card.repaint();
+                    }
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                    openAuditLogForRecord(record);
+                }
+            }
+        };
+        installCardInteractionRecursively(card, cardInteraction, cardTip);
         return card;
+    }
+
+    private static void installCardInteractionRecursively(Component comp, MouseAdapter adapter, String tooltip) {
+        comp.addMouseListener(adapter);
+        comp.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        if (comp instanceof javax.swing.JComponent jc) {
+            jc.setToolTipText(tooltip);
+        }
+        if (comp instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                installCardInteractionRecursively(child, adapter, tooltip);
+            }
+        }
+    }
+
+    /**
+     * 双击审计记录卡片后，打开对应的按天 MCP 日志文件并精确定位至该条调用日志的具体位置。
+     *
+     * @param record 目标 MCP 审计记录
+     * @return 若成功触发打开并定位返回 true，否则返回 false
+     */
+    public boolean openAuditLogForRecord(McpAuditRecord record) {
+        if (record == null) {
+            return false;
+        }
+        McpOperationFileLogger logger = null;
+        try {
+            logger = AppContext.getService(McpOperationFileLogger.class);
+        } catch (Throwable ignored) {
+        }
+        if (logger == null) {
+            logger = McpOperationFileLogger.getDefaultInstance();
+        }
+
+        Path logFile = logger.resolveLogFileForRecord(record);
+        if (logFile == null || !Files.isRegularFile(logFile)) {
+            String missingName = logFile != null ? logFile.getFileName().toString() : "mcp.log";
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_AUDIT_LOG_NOT_FOUND, missingName));
+            return false;
+        }
+
+        int targetLine = 1;
+        String searchMarker = null;
+        try {
+            String content = Files.readString(logFile, StandardCharsets.UTF_8);
+            McpOperationFileLogger.LogEntryLocation loc = McpOperationFileLogger.locateAuditEntry(content, record);
+            if (loc != null) {
+                targetLine = loc.oneBasedLine();
+                searchMarker = loc.searchMarker();
+            }
+        } catch (Exception e) {
+            log.warn("读取 MCP 日志文件用于精确定位失败 [{}]: {}", logFile, e.getMessage());
+        }
+
+        EventBusManager.post(new OpenLocalFileEvent(logFile.toFile(), targetLine, searchMarker));
+        return true;
     }
 
     private JPanel createEmptyPanel() {
@@ -589,6 +668,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
             setWrapStyleWord(true);
             setEditable(false);
             setFocusable(false);
+            setHighlighter(null);
             setOpaque(false);
             setMargin(new Insets(0, 0, 0, 0));
             setBorder(BorderFactory.createEmptyBorder());

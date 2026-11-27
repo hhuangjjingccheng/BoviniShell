@@ -19,6 +19,7 @@ import com.jgl.bovinishell.mcp.core.McpPromptProvider;
 import com.jgl.bovinishell.mcp.core.McpResourceProvider;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.prompts.ServerDiagnosePromptProvider;
 import com.jgl.bovinishell.mcp.prompts.TerminalErrorExplainPromptProvider;
 import com.jgl.bovinishell.mcp.resources.BoviniWorkspaceResourceProvider;
@@ -83,6 +84,7 @@ public class AppModule extends AbstractModule {
         bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
         bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
         bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
+        bind(McpAuditRepository.class).to(JsonMcpAuditRepository.class).asEagerSingleton();
         bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
         bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
         bind(PlaybookRepository.class).to(JsonPlaybookRepository.class).asEagerSingleton();
@@ -118,7 +120,8 @@ public class AppModule extends AbstractModule {
         bind(SshService.class);
         bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
 
-        // In-App MCP 核心总线、安全网关、工具集与本地嵌入式 Server
+        // In-App MCP 核心总线、全量按天操作日志引擎、安全网关、工具集与本地嵌入式 Server
+        bind(McpOperationFileLogger.class).asEagerSingleton();
         bind(McpSessionBridge.class).asEagerSingleton();
         bind(McpSecurityGateway.class).asEagerSingleton();
 

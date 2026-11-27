@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,8 @@ public class McpClientConnection implements AutoCloseable {
     private final URI httpEndpoint;
     private final String bearerToken;
     private final HttpClient httpClient;
+    private final McpOperationFileLogger operationLogger;
+    private final String stdioCommandSummary;
 
     private Process stdioProcess;
     private BufferedWriter stdioWriter;
@@ -53,8 +56,14 @@ public class McpClientConnection implements AutoCloseable {
      * @param bearerToken 可选的 Bearer 鉴权令牌
      */
     public McpClientConnection(URI endpointUri, String bearerToken) {
+        this(endpointUri, bearerToken, McpOperationFileLogger.getDefaultInstance());
+    }
+
+    public McpClientConnection(URI endpointUri, String bearerToken, McpOperationFileLogger operationLogger) {
         this.httpEndpoint = endpointUri;
         this.bearerToken = bearerToken;
+        this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
+        this.stdioCommandSummary = null;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .executor(AppExecutors.virtualExecutor())
@@ -68,9 +77,15 @@ public class McpClientConnection implements AutoCloseable {
      * @throws IOException 当启动子进程失败时抛出
      */
     public McpClientConnection(List<String> command) throws IOException {
+        this(command, McpOperationFileLogger.getDefaultInstance());
+    }
+
+    public McpClientConnection(List<String> command, McpOperationFileLogger operationLogger) throws IOException {
         this.httpEndpoint = null;
         this.bearerToken = null;
         this.httpClient = null;
+        this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
+        this.stdioCommandSummary = command != null ? String.join(" ", command) : "stdio";
         ProcessBuilder pb = new ProcessBuilder(command);
         this.stdioProcess = pb.start();
         this.stdioWriter = new BufferedWriter(
@@ -139,7 +154,16 @@ public class McpClientConnection implements AutoCloseable {
     }
 
     private CompletableFuture<JsonObject> sendHttpRequest(JsonObject requestJson) {
+        long startNanos = System.nanoTime();
         String body = JsonRpcMessage.gson().toJson(requestJson);
+        String method = requestJson.has("method") ? requestJson.get("method").getAsString() : "-";
+        JsonObject params = requestJson.has("params") && requestJson.get("params").isJsonObject()
+                ? requestJson.getAsJsonObject("params")
+                : null;
+        String target = McpOperationFileLogger.extractTarget(method, params);
+        String rpcId = McpOperationFileLogger.stringifyId(requestJson.get("id"));
+        String safeEndpoint = McpOperationFileLogger.sanitizeRequestPath(httpEndpoint.toString());
+
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(httpEndpoint)
                 .timeout(Duration.ofSeconds(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS))
@@ -149,19 +173,65 @@ public class McpClientConnection implements AutoCloseable {
             builder.header("Authorization", "Bearer " + bearerToken.trim());
         }
         return httpClient.sendAsync(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
-                .thenApply(resp -> {
-                    JsonElement el = JsonParser.parseString(resp.body());
-                    return el.isJsonObject() ? el.getAsJsonObject() : new JsonObject();
+                .handle((resp, err) -> {
+                    long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
+                    if (err != null) {
+                        operationLogger.logClientRpc("http", safeEndpoint, method, target, rpcId,
+                                "ERROR", durationMs, body, null, err);
+                        throw (err instanceof RuntimeException re) ? re : new RuntimeException(err);
+                    }
+                    String rawResp = resp.body();
+                    JsonObject respObj = new JsonObject();
+                    try {
+                        if (rawResp != null && !rawResp.isBlank()) {
+                            JsonElement el = JsonParser.parseString(rawResp);
+                            if (el.isJsonObject()) {
+                                respObj = el.getAsJsonObject();
+                            }
+                        }
+                    } catch (Exception parseEx) {
+                        operationLogger.logClientRpc("http", safeEndpoint, method, target, rpcId,
+                                "HTTP_" + resp.statusCode(), durationMs, body, rawResp, parseEx);
+                        throw parseEx;
+                    }
+                    String status = resp.statusCode() >= 400
+                            ? "HTTP_" + resp.statusCode()
+                            : McpOperationFileLogger.resolveResponseStatus(respObj);
+                    operationLogger.logClientRpc("http", safeEndpoint, method, target, rpcId,
+                            status, durationMs, body, rawResp, null);
+                    return respObj;
                 });
     }
 
     private CompletableFuture<JsonObject> sendStdioRequest(long reqId, JsonObject requestJson) {
+        long startNanos = System.nanoTime();
+        String body = JsonRpcMessage.gson().toJson(requestJson);
+        String method = requestJson.has("method") ? requestJson.get("method").getAsString() : "-";
+        JsonObject params = requestJson.has("params") && requestJson.get("params").isJsonObject()
+                ? requestJson.getAsJsonObject("params")
+                : null;
+        String target = McpOperationFileLogger.extractTarget(method, params);
+        String rpcId = String.valueOf(reqId);
+
         CompletableFuture<JsonObject> future = new CompletableFuture<>();
+        future.whenComplete((respObj, err) -> {
+            long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
+            if (err != null) {
+                operationLogger.logClientRpc("stdio", stdioCommandSummary, method, target, rpcId,
+                        "ERROR", durationMs, body, null, err);
+            } else {
+                String rawResp = respObj != null ? JsonRpcMessage.gson().toJson(respObj) : null;
+                String status = McpOperationFileLogger.resolveResponseStatus(respObj);
+                operationLogger.logClientRpc("stdio", stdioCommandSummary, method, target, rpcId,
+                        status, durationMs, body, rawResp, null);
+            }
+        });
+
         pendingStdioRequests.put(reqId, future);
         try {
             stdioWriteLock.lock();
             try {
-                stdioWriter.write(JsonRpcMessage.gson().toJson(requestJson));
+                stdioWriter.write(body);
                 stdioWriter.newLine();
                 stdioWriter.flush();
             } finally {
