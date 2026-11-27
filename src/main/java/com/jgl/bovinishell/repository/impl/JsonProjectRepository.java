@@ -25,7 +25,9 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -46,6 +48,8 @@ public class JsonProjectRepository implements ProjectRepository {
     private final Gson gson;
     private final List<String> cache = new CopyOnWriteArrayList<>();
     private final ReentrantLock ioLock = new ReentrantLock();
+    private final Object persistChainLock = new Object();
+    private CompletableFuture<Void> pendingPersist = CompletableFuture.completedFuture(null);
     private final AtomicLong version = new AtomicLong(0);
     private long lastPersistedVersion = 0;
     private volatile boolean loaded = false;
@@ -313,10 +317,27 @@ public class JsonProjectRepository implements ProjectRepository {
     }
 
     private void persistAsync(List<String> list, long v) {
+        synchronized (persistChainLock) {
+            try {
+                pendingPersist = pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io());
+            } catch (Throwable t) {
+                persistSync(list, v);
+            }
+        }
+    }
+
+    /**
+     * 等待当前所有已入队的异步落盘任务完成，防止后台 IO 线程在目录清理期间并发写入临时文件。
+     */
+    public void awaitPendingWrites(long timeout, TimeUnit unit) {
+        CompletableFuture<Void> tail;
+        synchronized (persistChainLock) {
+            tail = pendingPersist;
+        }
         try {
-            AppExecutors.io().execute(() -> persistSync(list, v));
-        } catch (Throwable t) {
-            persistSync(list, v);
+            tail.get(timeout, unit);
+        } catch (Exception e) {
+            log.debug("等待项目列表异步落盘完成时发生中断或超时: {}", e.getMessage());
         }
     }
 

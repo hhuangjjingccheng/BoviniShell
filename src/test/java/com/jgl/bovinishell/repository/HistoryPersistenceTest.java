@@ -53,6 +53,7 @@ public class HistoryPersistenceTest {
     @AfterEach
     void tearDown() {
         if (repository != null) {
+            repository.awaitPendingWrites(5, java.util.concurrent.TimeUnit.SECONDS);
             repository.setDevFileForTesting(null);
         }
         AppContext.shutdown();

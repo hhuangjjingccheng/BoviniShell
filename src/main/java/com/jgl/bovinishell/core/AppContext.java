@@ -5,8 +5,14 @@ import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Module;
+import com.jgl.bovinishell.repository.HistoryRepository;
+import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.repository.NotificationRepository;
+import com.jgl.bovinishell.repository.ProjectRepository;
+import com.jgl.bovinishell.repository.impl.JsonHistoryRepository;
+import com.jgl.bovinishell.repository.impl.JsonKeyRepository;
 import com.jgl.bovinishell.repository.impl.JsonNotificationRepository;
+import com.jgl.bovinishell.repository.impl.JsonProjectRepository;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
@@ -63,14 +69,37 @@ public class AppContext {
             INIT_LOCK.unlock();
         }
         if (previous != null) {
-            try {
-                Binding<NotificationRepository> binding = previous.getExistingBinding(Key.get(NotificationRepository.class));
-                if (binding != null && binding.getProvider().get() instanceof JsonNotificationRepository jsonRepo) {
+            drainAsyncRepository(previous, NotificationRepository.class, repo -> {
+                if (repo instanceof JsonNotificationRepository jsonRepo) {
                     jsonRepo.shutdown(5, TimeUnit.SECONDS);
                 }
-            } catch (Throwable ignored) {
-                // 停机清理阶段忽略非关键依赖解析异常
+            });
+            drainAsyncRepository(previous, HistoryRepository.class, repo -> {
+                if (repo instanceof JsonHistoryRepository jsonRepo) {
+                    jsonRepo.awaitPendingWrites(5, TimeUnit.SECONDS);
+                }
+            });
+            drainAsyncRepository(previous, ProjectRepository.class, repo -> {
+                if (repo instanceof JsonProjectRepository jsonRepo) {
+                    jsonRepo.awaitPendingWrites(5, TimeUnit.SECONDS);
+                }
+            });
+            drainAsyncRepository(previous, KeyRepository.class, repo -> {
+                if (repo instanceof JsonKeyRepository jsonRepo) {
+                    jsonRepo.awaitPendingWrites(5, TimeUnit.SECONDS);
+                }
+            });
+        }
+    }
+
+    private static <T> void drainAsyncRepository(Injector injector, Class<T> type, java.util.function.Consumer<T> drainer) {
+        try {
+            Binding<T> binding = injector.getExistingBinding(Key.get(type));
+            if (binding != null) {
+                drainer.accept(binding.getProvider().get());
             }
+        } catch (Throwable ignored) {
+            // 停机清理阶段忽略非关键依赖解析异常
         }
     }
 }
