@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
@@ -61,6 +62,9 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     private DropdownSelectButton<String> mcpPolicySelectBtn;
     private DropdownSelectButton<Integer> mcpTimeoutSelectBtn;
     private DropdownSelectButton<Integer> mcpMaxOutputSelectBtn;
+    private JCheckBox mcpSecretRedactionCheckBox;
+    private JCheckBox mcpAutoBackupCheckBox;
+    private JCheckBox mcpSensitiveReadGuardCheckBox;
 
     public McpSettingsPanel(Window parentWindow) {
         this.parentWindow = parentWindow;
@@ -174,6 +178,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         gbc.gridx = 1;
         mcpPolicySelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.MCP_POLICY_READ_ONLY),
+                I18nUtils.getString(I18nKeys.MCP_POLICY_DRAFT_ONLY),
                 I18nUtils.getString(I18nKeys.MCP_POLICY_GUARDED),
                 I18nUtils.getString(I18nKeys.MCP_POLICY_AUTO_APPROVE)
         });
@@ -204,9 +209,29 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         mcpMaxOutputSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         form.add(mcpMaxOutputSelectBtn, gbc);
 
-        // 底部垂直弹性填充，吸收多余高度
+        // 2.1 高级安全防护开关（凭据脱敏、写前备份、高敏读取拦截）
         gbc.gridx = 0;
         gbc.gridy = 9;
+        gbc.gridwidth = 2;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(10, 0, 2, 12);
+        mcpSecretRedactionCheckBox = createGuardCheckBox(I18nUtils.getString(I18nKeys.MCP_GUARD_SECRET_REDACTION));
+        form.add(mcpSecretRedactionCheckBox, gbc);
+
+        gbc.gridy = 10;
+        gbc.insets = new Insets(2, 0, 2, 12);
+        mcpAutoBackupCheckBox = createGuardCheckBox(I18nUtils.getString(I18nKeys.MCP_GUARD_AUTO_BACKUP));
+        form.add(mcpAutoBackupCheckBox, gbc);
+
+        gbc.gridy = 11;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        mcpSensitiveReadGuardCheckBox = createGuardCheckBox(I18nUtils.getString(I18nKeys.MCP_GUARD_SENSITIVE_READ));
+        form.add(mcpSensitiveReadGuardCheckBox, gbc);
+
+        // 底部垂直弹性填充，吸收多余高度
+        gbc.gridx = 0;
+        gbc.gridy = 12;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -262,6 +287,15 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
             if (mcpMaxOutputSelectBtn != null) {
                 mcpMaxOutputSelectBtn.setSelectedItem(mcp.getMaxOutputChars());
             }
+            if (mcpSecretRedactionCheckBox != null) {
+                mcpSecretRedactionCheckBox.setSelected(mcp.isSecretRedactionEnabled());
+            }
+            if (mcpAutoBackupCheckBox != null) {
+                mcpAutoBackupCheckBox.setSelected(mcp.isAutoBackupBeforeWrite());
+            }
+            if (mcpSensitiveReadGuardCheckBox != null) {
+                mcpSensitiveReadGuardCheckBox.setSelected(mcp.isSensitiveReadProtection());
+            }
         }
     }
 
@@ -271,6 +305,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         McpConfig mcp = config.getMcp();
         if (mcp == null) return;
 
+        String previousPolicy = mcp.getSecurityPolicy();
         if (mcpEnabledCheckBox != null) {
             mcp.setEnabled(mcpEnabledCheckBox.isSelected());
         }
@@ -295,6 +330,26 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         if (mcpMaxOutputSelectBtn != null && mcpMaxOutputSelectBtn.getSelectedItem() != null) {
             mcp.setMaxOutputChars(mcpMaxOutputSelectBtn.getSelectedItem());
         }
+        if (mcpSecretRedactionCheckBox != null) {
+            mcp.setSecretRedactionEnabled(mcpSecretRedactionCheckBox.isSelected());
+        }
+        if (mcpAutoBackupCheckBox != null) {
+            mcp.setAutoBackupBeforeWrite(mcpAutoBackupCheckBox.isSelected());
+        }
+        if (mcpSensitiveReadGuardCheckBox != null) {
+            mcp.setSensitiveReadProtection(mcpSensitiveReadGuardCheckBox.isSelected());
+        }
+
+        if (!previousPolicy.equals(mcp.getSecurityPolicy())) {
+            try {
+                McpSecurityGateway gateway = AppContext.getService(McpSecurityGateway.class);
+                if (gateway != null) {
+                    gateway.clearApprovalLeases();
+                    gateway.resetCircuitBreakers();
+                }
+            } catch (Throwable ignored) {
+            }
+        }
 
         try {
             EmbeddedMcpHttpServer mcpServer = AppContext.getService(EmbeddedMcpHttpServer.class);
@@ -310,9 +365,23 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     public void resetDefaults() {
         if (mcpEnabledCheckBox != null) mcpEnabledCheckBox.setSelected(true);
         if (mcpPortField != null) mcpPortField.setText(String.valueOf(AppConstants.DEFAULT_MCP_PORT));
-        if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(1);
+        if (mcpPolicySelectBtn != null) mcpPolicySelectBtn.setSelectedIndex(getIndexByMcpPolicy(AppConstants.DEFAULT_MCP_SECURITY_POLICY));
         if (mcpTimeoutSelectBtn != null) mcpTimeoutSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS);
         if (mcpMaxOutputSelectBtn != null) mcpMaxOutputSelectBtn.setSelectedItem(AppConstants.DEFAULT_MCP_MAX_OUTPUT_CHARS);
+        if (mcpSecretRedactionCheckBox != null) mcpSecretRedactionCheckBox.setSelected(true);
+        if (mcpAutoBackupCheckBox != null) mcpAutoBackupCheckBox.setSelected(true);
+        if (mcpSensitiveReadGuardCheckBox != null) mcpSensitiveReadGuardCheckBox.setSelected(true);
+    }
+
+    private JCheckBox createGuardCheckBox(String text) {
+        JCheckBox cb = new JCheckBox(text);
+        cb.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        cb.setOpaque(false);
+        cb.putClientProperty(FlatClientProperties.STYLE,
+                "icon.borderColor: #8C959F; icon.background: #1E1F22; "
+                        + "icon.selectedBackground: #3574F0; icon.selectedBorderColor: #3574F0; "
+                        + "icon.checkmarkColor: #FFFFFF;");
+        return cb;
     }
 
     private JPanel wrapForm(JPanel formContent) {
@@ -339,7 +408,8 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     public static String getMcpPolicyByIndex(int index) {
         return switch (index) {
             case 0 -> McpSecurityPolicy.READ_ONLY.name();
-            case 2 -> McpSecurityPolicy.AUTO_APPROVE.name();
+            case 1 -> McpSecurityPolicy.DRAFT_ONLY.name();
+            case 3 -> McpSecurityPolicy.AUTO_APPROVE.name();
             default -> McpSecurityPolicy.GUARDED.name();
         };
     }
@@ -348,8 +418,9 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         McpSecurityPolicy parsed = McpSecurityPolicy.fromString(policy);
         return switch (parsed) {
             case READ_ONLY -> 0;
-            case AUTO_APPROVE -> 2;
-            case GUARDED -> 1;
+            case DRAFT_ONLY -> 1;
+            case GUARDED -> 2;
+            case AUTO_APPROVE -> 3;
         };
     }
 

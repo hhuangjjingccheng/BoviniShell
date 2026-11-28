@@ -21,7 +21,10 @@ import com.jgl.bovinishell.ssh.SftpFileItem;
 import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.dialog.McpApprovalDialog;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -86,10 +89,40 @@ public class SftpFileTool implements McpToolHandler {
         SessionConfig sessionConfig = tab.getConfig();
         String sessionLabel = sessionConfig != null ? sessionConfig.getDisplayName() : tab.getTitle();
 
-        // 对 write / mkdir 修改类操作必须先经过安全网关审批（确保无连接时也能直接拦截策略违规）
+        int timeoutSec = (context != null && context.getMcpConfig() != null)
+                ? context.getMcpConfig().getCommandTimeoutSeconds()
+                : AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
+
+        // 1. 敏感凭据文件读取防护（防止只读模式静默外发私钥、/etc/shadow、.env 等）
+        if ("read".equals(action)) {
+            GatewayCheckResult readCheck = securityGateway.evaluateFileReadAction(TOOL_NAME, remotePath, sessionConfig);
+            if (readCheck.decision() != McpApprovalDecision.ALLOW) {
+                return McpToolCallResult.error(readCheck.rejectReason());
+            }
+        }
+
+        // 2. 对 write / mkdir 修改类操作先尝试拉取原文件用于 Diff 预览与写前自动备份，再经过安全网关审批
+        String existingContentForBackup = null;
         if ("write".equals(action) || "mkdir".equals(action)) {
             String summary = action.toUpperCase() + " " + remotePath;
-            GatewayCheckResult check = securityGateway.evaluateMutatingFileAction(TOOL_NAME, summary, sessionConfig);
+            String diffPreview = null;
+            if ("write".equals(action)) {
+                String newContent = arguments.has("content") && !arguments.get("content").isJsonNull()
+                        ? arguments.get("content").getAsString()
+                        : "";
+                if (sshService != null && sshService.isConnected()) {
+                    try {
+                        SftpService previewSftp = new SftpServiceImpl(sshService);
+                        existingContentForBackup = previewSftp.readTextFile(remotePath)
+                                .get(Math.min(timeoutSec, 10), TimeUnit.SECONDS);
+                    } catch (Exception ignored) {
+                        // 新文件或无原文件时忽略读取异常
+                    }
+                }
+                diffPreview = McpApprovalDialog.buildUnifiedDiff(existingContentForBackup, newContent, 80);
+            }
+            GatewayCheckResult check = securityGateway.evaluateMutatingFileAction(
+                    TOOL_NAME, summary, remotePath, diffPreview, sessionConfig);
             if (check.decision() != McpApprovalDecision.ALLOW) {
                 return McpToolCallResult.error(check.rejectReason());
             }
@@ -100,9 +133,8 @@ public class SftpFileTool implements McpToolHandler {
             return McpToolCallResult.error("Target session [" + sessionLabel + "] is not an active SSH connection.");
         }
 
-        int timeoutSec = (context != null && context.getMcpConfig() != null)
-                ? context.getMcpConfig().getCommandTimeoutSeconds()
-                : AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS;
+        boolean autoBackup = context == null || context.getMcpConfig() == null
+                || context.getMcpConfig().isAutoBackupBeforeWrite();
 
         SftpService sftp = new SftpServiceImpl(sshService);
         try {
@@ -139,10 +171,29 @@ public class SftpFileTool implements McpToolHandler {
                     String content = arguments.has("content") && !arguments.get("content").isJsonNull()
                             ? arguments.get("content").getAsString()
                             : "";
+                    String backupPath = null;
+                    if (autoBackup && existingContentForBackup != null) {
+                        String ts = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"));
+                        String candidateBackup = remotePath + ".bovini.bak." + ts;
+                        try {
+                            sftp.writeTextFile(candidateBackup, existingContentForBackup)
+                                    .get(Math.min(timeoutSec, 15), TimeUnit.SECONDS);
+                            backupPath = candidateBackup;
+                        } catch (Exception ignored) {
+                            // 备份路径不可写时不阻断已人工审批的写入，仅降级记录
+                        }
+                    }
                     sftp.writeTextFile(remotePath, content).get(timeoutSec, TimeUnit.SECONDS);
                     long elapsed = System.currentTimeMillis() - start;
-                    securityGateway.recordAudit(TOOL_NAME, sessionLabel, "WRITE " + remotePath, "ALLOWED", elapsed);
-                    yield McpToolCallResult.success("Successfully wrote " + content.length() + " chars to " + remotePath);
+                    String auditText = backupPath != null
+                            ? "WRITE " + remotePath + " [BACKUP: " + backupPath + "]"
+                            : "WRITE " + remotePath;
+                    securityGateway.recordAudit(TOOL_NAME, sessionLabel, auditText, "ALLOWED", elapsed);
+                    String resultMsg = backupPath != null
+                            ? "Successfully wrote " + content.length() + " chars to " + remotePath
+                            + " (auto-backup saved at: " + backupPath + ")"
+                            : "Successfully wrote " + content.length() + " chars to " + remotePath;
+                    yield McpToolCallResult.success(resultMsg);
                 }
                 case "mkdir" -> {
                     sftp.mkdir(remotePath).get(timeoutSec, TimeUnit.SECONDS);

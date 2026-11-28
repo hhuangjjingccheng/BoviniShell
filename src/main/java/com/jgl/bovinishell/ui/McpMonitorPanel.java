@@ -15,6 +15,7 @@ import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.security.McpAuditRecord;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
+import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
@@ -32,7 +33,9 @@ import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneLayout;
@@ -83,6 +86,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
     private JLabel titleLabel;
     private JButton guideBtn;
     private JLabel statusBadgeLabel;
+    private JButton policyQuickBtn;
     private JLabel auditTitleLabel;
     private JButton clearBtn;
     private JPanel listPanel;
@@ -130,17 +134,22 @@ public class McpMonitorPanel extends RoundedCardPanel {
         guideBtnWrapper.add(guideBtn, BorderLayout.CENTER);
         topHeader.add(guideBtnWrapper, BorderLayout.EAST);
 
-        // 2. 标题区域下方独立状态行 (运行状态徽标)
+        // 2. 标题区域下方独立状态行 (左侧: 运行状态徽标, 右侧: 安全策略快捷切换 / 一键只读止血开关)
         JPanel statusHeader = new JPanel(new BorderLayout());
         statusHeader.setOpaque(false);
         statusHeader.setPreferredSize(new Dimension(-1, 28));
-        statusHeader.setBorder(new EmptyBorder(4, 12, 2, 12));
+        statusHeader.setBorder(new EmptyBorder(4, 12, 4, 12));
 
         statusBadgeLabel = new JLabel("○ " + I18nUtils.getString(I18nKeys.MCP_STATUS_STOPPED));
         statusBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         statusBadgeLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         statusHeader.add(statusBadgeLabel, BorderLayout.WEST);
+
+        policyQuickBtn = createToolbarLinkButton(I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_GUARDED) + " ▾");
+        policyQuickBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        policyQuickBtn.setToolTipText(I18nUtils.getString(I18nKeys.MCP_POLICY_QUICK_TOOLTIP));
+        statusHeader.add(policyQuickBtn, BorderLayout.EAST);
 
         // 3. 下方审计日志操作工具栏 (左侧: "MCP 实时调用审计日志", 右侧: "清空日志")
         JPanel subHeader = new JPanel(new BorderLayout());
@@ -240,6 +249,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
      */
     private void initEvents() {
         guideBtn.addActionListener(e -> showUsageGuideDialog());
+        policyQuickBtn.addActionListener(e -> showPolicyQuickMenu());
         clearBtn.addActionListener(e -> clearAuditLogs());
         statusBadgeLabel.addMouseListener(new MouseAdapter() {
             @Override
@@ -310,6 +320,104 @@ public class McpMonitorPanel extends RoundedCardPanel {
             statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
             statusBadgeLabel.setToolTipText(null);
         }
+        refreshPolicyBadge();
+    }
+
+    /**
+     * 刷新状态栏右侧当前 MCP 安全策略快捷切换按钮文案与语义色。
+     */
+    public void refreshPolicyBadge() {
+        if (policyQuickBtn == null) {
+            return;
+        }
+        McpSecurityPolicy policy = McpSecurityPolicy.GUARDED;
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null && cfg.getMcp() != null) {
+                    policy = McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        String shortLabel = switch (policy) {
+            case READ_ONLY -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_READ_ONLY);
+            case DRAFT_ONLY -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY);
+            case GUARDED -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_GUARDED);
+            case AUTO_APPROVE -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_AUTO_APPROVE);
+        };
+        Color color = switch (policy) {
+            case READ_ONLY -> ThemeUtils.getWarningColor();
+            case DRAFT_ONLY -> ThemeUtils.getInfoColor();
+            case GUARDED -> ThemeUtils.getSuccessColor();
+            case AUTO_APPROVE -> ThemeUtils.getDangerColor();
+        };
+        policyQuickBtn.setText(shortLabel + " ▾");
+        policyQuickBtn.setForeground(color);
+    }
+
+    private void showPolicyQuickMenu() {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        McpSecurityPolicy current = McpSecurityPolicy.GUARDED;
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null && cfg.getMcp() != null) {
+                    current = McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        JPopupMenu menu = new JPopupMenu();
+        addPolicyMenuItem(menu, McpSecurityPolicy.READ_ONLY, I18nKeys.MCP_POLICY_SHORT_READ_ONLY, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.DRAFT_ONLY, I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.GUARDED, I18nKeys.MCP_POLICY_SHORT_GUARDED, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.AUTO_APPROVE, I18nKeys.MCP_POLICY_SHORT_AUTO_APPROVE, current);
+        menu.show(policyQuickBtn, 0, policyQuickBtn.getHeight());
+    }
+
+    private void addPolicyMenuItem(JPopupMenu menu, McpSecurityPolicy target, String labelKey, McpSecurityPolicy current) {
+        String prefix = (target == current) ? "✓ " : "   ";
+        JMenuItem item = new JMenuItem(prefix + I18nUtils.getString(labelKey));
+        item.setFont(FontUtils.getUIFont(target == current ? Font.BOLD : Font.PLAIN, 12f));
+        item.addActionListener(e -> switchSecurityPolicy(target));
+        menu.add(item);
+    }
+
+    /**
+     * 立即切换全局 MCP 安全策略并撤销既有临时租约与熔断器状态（支持一键切回只读止血）。
+     */
+    public void switchSecurityPolicy(McpSecurityPolicy newPolicy) {
+        if (newPolicy == null) {
+            return;
+        }
+        try {
+            AppConfig savedCfg = null;
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null && cfg.getMcp() != null) {
+                    cfg.getMcp().setSecurityPolicy(newPolicy.name());
+                    repo.saveConfig(cfg);
+                    savedCfg = cfg;
+                }
+            }
+            McpSecurityGateway gateway = AppContext.getService(McpSecurityGateway.class);
+            if (gateway != null) {
+                gateway.clearApprovalLeases();
+                gateway.resetCircuitBreakers();
+            }
+            if (savedCfg != null) {
+                EventBusManager.post(new AppConfigChangedEvent(savedCfg));
+            }
+        } catch (Throwable t) {
+            log.warn("快捷切换 MCP 安全策略失败: {}", t.getMessage());
+        }
+        refreshPolicyBadge();
     }
 
     /**
@@ -400,6 +508,10 @@ public class McpMonitorPanel extends RoundedCardPanel {
 
     public JButton getGuideBtn() {
         return guideBtn;
+    }
+
+    public JButton getPolicyQuickBtn() {
+        return policyQuickBtn;
     }
 
     /**

@@ -20,6 +20,16 @@ public class McpConfig {
     private String aiApiKey = "";
     private String aiModel = "gpt-4o-mini";
 
+    // 高级运维安全围栏开关与限流参数（向后兼容旧 config.json）
+    private boolean secretRedactionEnabled = true;
+    private boolean autoBackupBeforeWrite = true;
+    private boolean sensitiveReadProtection = true;
+    private int approvalTimeoutSeconds = 60;
+    private int approvalLeaseMinutes = 15;
+    private int maxMutationsPerMinute = 15;
+    private int consecutiveBlockCircuitLimit = 3;
+    private String customProdPatterns = "";
+
     /**
      * 构造默认 MCP 配置实例。
      */
@@ -233,5 +243,109 @@ public class McpConfig {
      */
     public void setAiModel(String aiModel) {
         this.aiModel = (aiModel != null && !aiModel.isBlank()) ? aiModel.trim() : "gpt-4o-mini";
+    }
+
+    /**
+     * 是否在 MCP 返回输出中自动脱敏私钥、AK、Bearer Token 与明文密码（默认开启）。
+     */
+    public boolean isSecretRedactionEnabled() {
+        return secretRedactionEnabled;
+    }
+
+    public void setSecretRedactionEnabled(boolean secretRedactionEnabled) {
+        this.secretRedactionEnabled = secretRedactionEnabled;
+    }
+
+    /**
+     * 是否在通过 SFTP 覆写已有远端文件前自动保留时间戳备份（{@code .bovini.bak.<ts>}，默认开启）。
+     */
+    public boolean isAutoBackupBeforeWrite() {
+        return autoBackupBeforeWrite;
+    }
+
+    public void setAutoBackupBeforeWrite(boolean autoBackupBeforeWrite) {
+        this.autoBackupBeforeWrite = autoBackupBeforeWrite;
+    }
+
+    /**
+     * 是否开启高敏凭据文件读取防护（防止只读模式静默外发私钥、/etc/shadow、.env 等，默认开启）。
+     */
+    public boolean isSensitiveReadProtection() {
+        return sensitiveReadProtection;
+    }
+
+    public void setSensitiveReadProtection(boolean sensitiveReadProtection) {
+        this.sensitiveReadProtection = sensitiveReadProtection;
+    }
+
+    /**
+     * 审批弹窗无人操作自动拒绝超时（秒，默认 60s，范围 10~300）。
+     */
+    public int getApprovalTimeoutSeconds() {
+        if (approvalTimeoutSeconds <= 0) {
+            return 60;
+        }
+        return Math.clamp(approvalTimeoutSeconds, 10, 300);
+    }
+
+    public void setApprovalTimeoutSeconds(int approvalTimeoutSeconds) {
+        this.approvalTimeoutSeconds = approvalTimeoutSeconds > 0
+                ? Math.clamp(approvalTimeoutSeconds, 10, 300)
+                : 60;
+    }
+
+    /**
+     * 临时会话同类授权租约有效期（分钟，默认 15 分钟，范围 1~60）。
+     */
+    public int getApprovalLeaseMinutes() {
+        if (approvalLeaseMinutes <= 0) {
+            return 15;
+        }
+        return Math.clamp(approvalLeaseMinutes, 1, 60);
+    }
+
+    public void setApprovalLeaseMinutes(int approvalLeaseMinutes) {
+        this.approvalLeaseMinutes = approvalLeaseMinutes > 0
+                ? Math.clamp(approvalLeaseMinutes, 1, 60)
+                : 15;
+    }
+
+    /**
+     * 单会话每分钟最大状态变更操作次数（默认 15，设为 0 表示不限制）。
+     */
+    public int getMaxMutationsPerMinute() {
+        if (maxMutationsPerMinute < 0) {
+            return 15;
+        }
+        return Math.min(maxMutationsPerMinute, 300);
+    }
+
+    public void setMaxMutationsPerMinute(int maxMutationsPerMinute) {
+        this.maxMutationsPerMinute = Math.clamp(maxMutationsPerMinute, 0, 300);
+    }
+
+    /**
+     * 单会话连续拦截次数触发熔断阈值（默认 3，设为 0 表示不熔断）。
+     */
+    public int getConsecutiveBlockCircuitLimit() {
+        if (consecutiveBlockCircuitLimit < 0) {
+            return 3;
+        }
+        return Math.min(consecutiveBlockCircuitLimit, 20);
+    }
+
+    public void setConsecutiveBlockCircuitLimit(int consecutiveBlockCircuitLimit) {
+        this.consecutiveBlockCircuitLimit = Math.clamp(consecutiveBlockCircuitLimit, 0, 20);
+    }
+
+    /**
+     * 自定义生产环境识别关键字或主机 IP 前缀（逗号分隔，例如 {@code 10.100.,pay-,core-}）。
+     */
+    public String getCustomProdPatterns() {
+        return customProdPatterns != null ? customProdPatterns.trim() : "";
+    }
+
+    public void setCustomProdPatterns(String customProdPatterns) {
+        this.customProdPatterns = customProdPatterns != null ? customProdPatterns.trim() : "";
     }
 }

@@ -102,6 +102,10 @@ public class SessionConfig {
      * 会话自定义标签列表（例如 ["prod", "db", "k8s"]）
      */
     private List<String> tags = new ArrayList<>();
+    /**
+     * 可选的会话级 MCP 安全策略覆盖（为空表示跟随全局策略；可设为 READ_ONLY / DRAFT_ONLY / GUARDED / AUTO_APPROVE）
+     */
+    private String mcpSecurityPolicy = "";
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -557,6 +561,20 @@ public class SessionConfig {
         this.setPortForwardRules(source.portForwardRules);
         this.environment = source.environment;
         this.setTags(source.tags);
+    }
+
+    /**
+     * 获取会话级 MCP 安全策略覆盖值（为空表示继承全局 MCP 安全策略）。
+     */
+    public String getMcpSecurityPolicy() {
+        return mcpSecurityPolicy != null ? mcpSecurityPolicy.trim() : "";
+    }
+
+    /**
+     * 设置会话级 MCP 安全策略覆盖值（READ_ONLY / DRAFT_ONLY / GUARDED / AUTO_APPROVE，空字符串表示继承全局）。
+     */
+    public void setMcpSecurityPolicy(String mcpSecurityPolicy) {
+        this.mcpSecurityPolicy = mcpSecurityPolicy != null ? mcpSecurityPolicy.trim().toUpperCase() : "";
     }
 
     /**
