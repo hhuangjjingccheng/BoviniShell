@@ -674,6 +674,109 @@ class McpServerAndSecurityTest {
         assertTrue(diffData.has("diff"), "diff 数据应包含 unified diff 文本");
     }
 
+    @Test
+    @DisplayName("10. 验证 MCP 监控面板顶部对称「使用说明」按钮与使用说明弹窗内容完整性")
+    void testMcpUsageGuideButtonAndDialogContent() {
+        McpMonitorPanel panel = new McpMonitorPanel();
+        panel.setSize(340, 620);
+        layoutRecursively(panel);
+
+        javax.swing.JButton guideBtn = panel.getGuideBtn();
+        javax.swing.JButton clearBtn = panel.getClearBtn();
+        assertNotNull(guideBtn, "MCP 监控面板顶部标题栏右侧应存在「使用说明」按钮");
+        assertNotNull(clearBtn, "MCP 监控面板应存在「清空日志」按钮");
+        assertEquals(I18nUtils.getString(I18nKeys.MCP_GUIDE_BTN), guideBtn.getText());
+        assertTrue(guideBtn.getActionListeners().length > 0, "「使用说明」按钮必须绑定点击事件");
+        assertTrue(guideBtn.getParent() instanceof javax.swing.JPanel, "按钮应挂载在居中包装容器内");
+        java.awt.Container topHeader = guideBtn.getParent().getParent();
+        assertTrue(topHeader instanceof javax.swing.JPanel, "包装容器应挂载在顶部标题栏内");
+        java.awt.LayoutManager headerLayout = topHeader.getLayout();
+        assertTrue(headerLayout instanceof java.awt.BorderLayout, "顶部标题栏应使用 BorderLayout 布局");
+        assertEquals(java.awt.BorderLayout.EAST,
+                ((java.awt.BorderLayout) headerLayout).getConstraints(guideBtn.getParent()),
+                "「使用说明」按钮必须位于顶部标题栏最右侧（BorderLayout.EAST），与左侧 MCP 服务标题对称");
+        assertEquals(clearBtn.getHeight(), guideBtn.getHeight(),
+                "「使用说明」按钮高度必须与「清空日志」完全一致，确保鼠标悬停效果完全对齐");
+        // 校验 topHeader 边框上下对称留白（1px 顶部高光 + 1px 底部分割线）且「使用说明」在净内容区严格垂直居中
+        java.awt.Insets headerInsets = ((javax.swing.JComponent) topHeader).getInsets();
+        assertEquals(1, headerInsets.top, "顶栏边框顶部应预留 1px 与卡片顶部高光对齐");
+        assertEquals(1, headerInsets.bottom, "顶栏边框底部应保留 1px 分割线");
+        int guideTopInHeader = guideBtn.getParent().getY() + guideBtn.getY();
+        int guideTopGapFromInnerEdge = guideTopInHeader - headerInsets.top;
+        int guideBottomGapToDivider = (topHeader.getHeight() - headerInsets.bottom) - (guideTopInHeader + guideBtn.getHeight());
+        assertEquals(guideTopGapFromInnerEdge, guideBottomGapToDivider,
+                "「使用说明」按钮距顶部卡片内边与底部分割线的留白必须相等，确保视觉严格居中");
+        assertEquals(clearBtn.getClientProperty("JButton.buttonType"),
+                guideBtn.getClientProperty("JButton.buttonType"),
+                "「使用说明」与「清空日志」应共享一致的 toolBarButton 类型");
+        assertEquals(clearBtn.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+                guideBtn.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+                "「使用说明」与「清空日志」应共享一致的圆角与内边距样式");
+
+        // 校验中英文说明内容与全部核心模板/能力速查完整覆盖
+        for (boolean eng : new boolean[]{false, true}) {
+            assertFalse(com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildAgentsMdRule(eng).isBlank());
+            assertFalse(com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildUniversalTemplate(eng).isBlank());
+            assertEquals(5, com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.getScenarioTemplates(eng).size(),
+                    "应包含 5 个实战场景提问模板");
+            assertEquals(7, com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.getCapabilityRows(eng).size(),
+                    "能力速查表应覆盖 7 类已注册 MCP 能力");
+            String fullMd = com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildFullGuideMarkdown(eng);
+            assertTrue(fullMd.contains("bovini_ssh_exec") && fullMd.contains("bovini_sftp_operation")
+                    && fullMd.contains("bovini_terminal_send") && fullMd.contains("bovini://sessions/active")
+                    && fullMd.contains("diagnose_active_server"));
+        }
+
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            // Headless CI 环境下调用弹窗不应抛出 HeadlessException
+            org.junit.jupiter.api.Assertions.assertDoesNotThrow(panel::showUsageGuideDialog);
+        } else {
+            com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog dialog =
+                    new com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog(null);
+            try {
+                assertEquals(3, dialog.getTabbedPane().getTabCount(), "使用说明弹窗应包含 3 个结构化选项卡");
+                for (int i = 0; i < 3; i++) {
+                    assertNotNull(dialog.getTabbedPane().getTabComponentAt(i),
+                            "每个选项卡均应安装圆角胶囊切换组件以直观区分选中/未选中状态");
+                    javax.swing.JComponent tabContent = (javax.swing.JComponent) dialog.getTabbedPane().getComponentAt(i);
+                    assertTrue(tabContent.getInsets().top >= 1,
+                            "第 " + (i + 1) + " 个选项卡内容区顶部必须保留 1px 全宽分割线");
+                }
+                dialog.getTabbedPane().setSelectedIndex(1);
+                assertEquals(1, dialog.getTabbedPane().getSelectedIndex(), "切换至第 2 个选项卡应正常生效");
+                dialog.getTabbedPane().setSelectedIndex(0);
+                layoutRecursively(dialog);
+                java.awt.Component firstTabChip = dialog.getTabbedPane().getTabComponentAt(0);
+                javax.swing.JScrollPane firstScroll = (javax.swing.JScrollPane) dialog.getTabbedPane().getComponentAt(0);
+                javax.swing.JComponent firstContent = (javax.swing.JComponent) firstScroll.getViewport().getView();
+                java.awt.Insets contentInsets = firstContent.getInsets();
+                assertEquals(contentInsets.left, contentInsets.right,
+                        "卡片内容区左右外扩留白必须完全对称");
+                assertEquals(22, contentInsets.left,
+                        "卡片左侧应与首张选项卡选中框（22px 网格）精准齐平");
+                assertEquals(firstScroll.getWidth(), firstScroll.getViewport().getWidth(),
+                        "滚动视口应铺满弹窗全宽，由贴边悬浮滚动条承载滚动而不挤压卡片");
+                assertNotNull(firstTabChip);
+                assertNotNull(dialog.getCopyAllBtn());
+                assertNotNull(dialog.getCloseBtn());
+                org.junit.jupiter.api.Assertions.assertNull(dialog.getRootPane().getDefaultButton(),
+                        "关闭按钮样式应与设置弹窗保持一致，不应设为蓝色默认按钮");
+                org.junit.jupiter.api.Assertions.assertNull(
+                        dialog.getCloseBtn().getClientProperty("JButton.buttonType"),
+                        "关闭按钮不应标记 JButton.buttonType=default，避免被渲染为蓝色按钮");
+                assertEquals("borderWidth: 1; default.borderWidth: 1; arc: 8; margin: 2,14,2,14;",
+                        dialog.getCloseBtn().getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+                        "关闭按钮应采用与 SettingsDialog 一致的圆角与边框样式");
+                java.awt.Container bottomBar = dialog.getCloseBtn().getParent().getParent();
+                assertTrue(bottomBar instanceof javax.swing.JComponent, "底部操作栏应存在");
+                assertTrue(((javax.swing.JComponent) bottomBar).getBorder() instanceof javax.swing.border.CompoundBorder,
+                        "底部操作栏应包含与 SettingsDialog 一致的顶部分割线复合边框");
+            } finally {
+                dialog.dispose();
+            }
+        }
+    }
+
     private static void layoutRecursively(Container c) {
         c.doLayout();
         for (Component child : c.getComponents()) {

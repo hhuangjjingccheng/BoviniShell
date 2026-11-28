@@ -133,20 +133,18 @@ public class PlaybookPanel extends RoundedCardPanel {
         topHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, ThemeUtils.getHeaderHeight()));
         topHeader.setBorder(ThemeUtils.createHeaderBorder());
 
-        JPanel leftTitleGroup = new JPanel();
-        leftTitleGroup.setLayout(new BoxLayout(leftTitleGroup, BoxLayout.X_AXIS));
+        JPanel leftTitleGroup = new JPanel(new BorderLayout(6, 0));
         leftTitleGroup.setOpaque(false);
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_HEADER_TITLE));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
-        leftTitleGroup.add(titleLabel);
+        leftTitleGroup.add(titleLabel, BorderLayout.WEST);
 
         countBadgeLabel = new JLabel("0");
         countBadgeLabel.setFont(FontUtils.getUIFont(Font.BOLD, 11f));
         countBadgeLabel.setForeground(new Color(99, 102, 241));
-        countBadgeLabel.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
-        leftTitleGroup.add(countBadgeLabel);
+        leftTitleGroup.add(countBadgeLabel, BorderLayout.EAST);
 
         topHeader.add(leftTitleGroup, BorderLayout.WEST);
 

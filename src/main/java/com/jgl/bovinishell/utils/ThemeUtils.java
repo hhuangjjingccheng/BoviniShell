@@ -157,12 +157,12 @@ public class ThemeUtils {
     }
 
     /**
-     * 创建统一对齐基准高度的标题栏复合边框（含底部分割线与左右内边距）。
+     * 创建统一对齐基准高度的标题栏复合边框（含底部分割线、顶部 1px 卡片高光对称留白与左右 8px 内边距）。
      */
     public static javax.swing.border.Border createHeaderBorder() {
         return BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, getHeaderSeparatorColor()),
-                BorderFactory.createEmptyBorder(0, 8, 0, 8)
+                BorderFactory.createEmptyBorder(1, 8, 0, 8)
         );
     }
 

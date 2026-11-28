@@ -108,22 +108,16 @@ public class SystemInfoPanel extends RoundedCardPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        JPanel headerLeft = new JPanel();
-        headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
-        headerLeft.setOpaque(false);
-
         JLabel title = new JLabel(I18nUtils.getString(I18nKeys.SYSINFO_SYNC_STATUS));
         title.setForeground(UIManager.getColor("Label.foreground"));
-        title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
-        title.setAlignmentY(Component.CENTER_ALIGNMENT);
+        title.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
 
         statusDot = new JLabel("\u25CF");
         statusDot.setForeground(new Color(0x86, 0x8A, 0x91));
         statusDot.setFont(statusDot.getFont().deriveFont(10f));
         statusDot.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        headerLeft.add(title);
-        headerPanel.add(headerLeft, BorderLayout.WEST);
+        headerPanel.add(title, BorderLayout.WEST);
         add(headerPanel, BorderLayout.NORTH);
 
         // 2. 中间卡片主容器

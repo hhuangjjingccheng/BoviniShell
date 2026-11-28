@@ -582,6 +582,19 @@ public interface I18nKeys {
     String MCP_APPROVAL_BTN_ALLOW = "mcp.approval.btn.allow";
     String MCP_APPROVAL_BTN_DRAFT = "mcp.approval.btn.draft";
     String MCP_APPROVAL_BTN_REJECT = "mcp.approval.btn.reject";
+    String MCP_GUIDE_BTN = "mcp.guide.btn";
+    String MCP_GUIDE_BTN_TOOLTIP = "mcp.guide.btn.tooltip";
+    String MCP_GUIDE_DIALOG_TITLE = "mcp.guide.dialog.title";
+    String MCP_GUIDE_DIALOG_SUBTITLE = "mcp.guide.dialog.subtitle";
+    String MCP_GUIDE_TAB_QUICKSTART = "mcp.guide.tab.quickstart";
+    String MCP_GUIDE_TAB_SCENARIOS = "mcp.guide.tab.scenarios";
+    String MCP_GUIDE_TAB_CAPABILITIES = "mcp.guide.tab.capabilities";
+    String MCP_GUIDE_BTN_COPY = "mcp.guide.btn.copy";
+    String MCP_GUIDE_BTN_COPY_ALL = "mcp.guide.btn.copy_all";
+    String MCP_GUIDE_COPIED_TOAST = "mcp.guide.copied_toast";
+    String MCP_GUIDE_TABLE_CATEGORY = "mcp.guide.table.category";
+    String MCP_GUIDE_TABLE_NAME = "mcp.guide.table.name";
+    String MCP_GUIDE_TABLE_PURPOSE = "mcp.guide.table.purpose";
 
     // 跳板机与 SSH 端口转发隧道 (ProxyJump & Port Forwarding)
     String INDEX_DIALOG_LABEL_JUMP_HOST = "index.dialog.label.jump_host";

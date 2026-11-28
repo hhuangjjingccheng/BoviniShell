@@ -19,6 +19,7 @@ import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
+import com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -80,6 +81,7 @@ import org.slf4j.LoggerFactory;
 public class McpMonitorPanel extends RoundedCardPanel {
     private static final Logger log = LoggerFactory.getLogger(McpMonitorPanel.class);
     private JLabel titleLabel;
+    private JButton guideBtn;
     private JLabel statusBadgeLabel;
     private JLabel auditTitleLabel;
     private JButton clearBtn;
@@ -118,6 +120,16 @@ public class McpMonitorPanel extends RoundedCardPanel {
         titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
         topHeader.add(titleLabel, BorderLayout.WEST);
 
+        guideBtn = createToolbarLinkButton(I18nUtils.getString(I18nKeys.MCP_GUIDE_BTN));
+        guideBtn.setToolTipText(I18nUtils.getString(I18nKeys.MCP_GUIDE_BTN_TOOLTIP));
+        // topHeader 净内容高 28px（ThemeUtils.createHeaderBorder 已对称预留顶部 1px 高光与底部 1px 分割线）；
+        // 通过上下对称 4px 留白使按钮高 20px（与下方「清空日志」一致）且在净内容区严格居中
+        JPanel guideBtnWrapper = new JPanel(new BorderLayout());
+        guideBtnWrapper.setOpaque(false);
+        guideBtnWrapper.setBorder(new EmptyBorder(4, 0, 4, 0));
+        guideBtnWrapper.add(guideBtn, BorderLayout.CENTER);
+        topHeader.add(guideBtnWrapper, BorderLayout.EAST);
+
         // 2. 标题区域下方独立状态行 (运行状态徽标)
         JPanel statusHeader = new JPanel(new BorderLayout());
         statusHeader.setOpaque(false);
@@ -141,13 +153,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
         auditTitleLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         subHeader.add(auditTitleLabel, BorderLayout.WEST);
 
-        clearBtn = new JButton(I18nUtils.getString(I18nKeys.MCP_AUDIT_CLEAR));
-        clearBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        clearBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 4; margin: 1,4,1,4;");
-        clearBtn.setFocusable(false);
-        clearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        clearBtn.setForeground(ThemeUtils.getInfoColor());
-        clearBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        clearBtn = createToolbarLinkButton(I18nUtils.getString(I18nKeys.MCP_AUDIT_CLEAR));
         subHeader.add(clearBtn, BorderLayout.EAST);
 
         JPanel headerContainer = new JPanel();
@@ -194,6 +200,20 @@ public class McpMonitorPanel extends RoundedCardPanel {
     }
 
     /**
+     * 创建与「清空日志」完全一致样式的轻量级蓝色文字工具栏按钮（含统一圆角与悬停效果）。
+     */
+    private static JButton createToolbarLinkButton(String text) {
+        JButton btn = new JButton(text);
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 4; margin: 1,4,1,4;");
+        btn.setFocusable(false);
+        btn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        btn.setForeground(ThemeUtils.getInfoColor());
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return btn;
+    }
+
+    /**
      * 初始化运行状态与历史审计记录
      */
     private void initData() {
@@ -219,6 +239,7 @@ public class McpMonitorPanel extends RoundedCardPanel {
      * 绑定运行时按钮与 EventBus 订阅事件
      */
     private void initEvents() {
+        guideBtn.addActionListener(e -> showUsageGuideDialog());
         clearBtn.addActionListener(e -> clearAuditLogs());
         statusBadgeLabel.addMouseListener(new MouseAdapter() {
             @Override
@@ -375,6 +396,22 @@ public class McpMonitorPanel extends RoundedCardPanel {
 
     public JButton getClearBtn() {
         return clearBtn;
+    }
+
+    public JButton getGuideBtn() {
+        return guideBtn;
+    }
+
+    /**
+     * 打开 MCP 使用说明与 Codex 提问模板弹窗。
+     */
+    public void showUsageGuideDialog() {
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        java.awt.Window owner = SwingUtilities.getWindowAncestor(this);
+        McpUsageGuideDialog dialog = new McpUsageGuideDialog(owner);
+        dialog.setVisible(true);
     }
 
     private void rebuildList() {

@@ -126,23 +126,21 @@ public class KeyManagerPanel extends RoundedCardPanel {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        JPanel headerLeft = new JPanel();
-        headerLeft.setLayout(new BoxLayout(headerLeft, BoxLayout.X_AXIS));
+        JPanel headerLeft = new JPanel(new BorderLayout());
         headerLeft.setOpaque(false);
 
         titleLabel = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_TITLE));
         titleLabel.setForeground(UIManager.getColor("Label.foreground"));
-        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        headerLeft.add(titleLabel);
+        titleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+        headerLeft.add(titleLabel, BorderLayout.CENTER);
 
-        JPanel headerRight = new JPanel();
-        headerRight.setLayout(new BoxLayout(headerRight, BoxLayout.X_AXIS));
+        JPanel headerRight = new JPanel(new BorderLayout());
         headerRight.setOpaque(false);
 
         countBadgeLabel = new JLabel();
         countBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        headerRight.add(countBadgeLabel);
+        headerRight.add(countBadgeLabel, BorderLayout.CENTER);
 
         headerPanel.add(headerLeft, BorderLayout.WEST);
         headerPanel.add(headerRight, BorderLayout.EAST);
