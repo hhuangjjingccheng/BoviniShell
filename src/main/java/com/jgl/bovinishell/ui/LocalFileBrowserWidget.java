@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.ui.components.FileBrowserTableSupport;
+import com.jgl.bovinishell.ui.components.FileNameFuzzySearchSupport;
 import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -61,6 +62,7 @@ public class LocalFileBrowserWidget extends JPanel {
 
     private volatile File currentDirectory;
     private final AtomicLong loadGeneration = new AtomicLong();
+    private final List<LocalFileItem> allFileList = new ArrayList<>();
     private final List<LocalFileItem> currentFileList = new ArrayList<>();
     private Consumer<List<File>> uploadToRemoteConsumer;
 
@@ -70,6 +72,7 @@ public class LocalFileBrowserWidget extends JPanel {
     private JTable fileTable;
     private DefaultTableModel tableModel;
     private JScrollPane scrollPane;
+    private FileNameFuzzySearchSupport.InlineHeaderSearchController nameSearchController;
 
     public LocalFileBrowserWidget() {
         this(null);
@@ -157,6 +160,8 @@ public class LocalFileBrowserWidget extends JPanel {
                 int modelRow = table.convertRowIndexToModel(row);
                 if (modelRow >= 0 && modelRow < currentFileList.size()) {
                     LocalFileItem item = currentFileList.get(modelRow);
+                    String activeQuery = nameSearchController != null ? nameSearchController.getActiveQuery() : "";
+                    setText(FileNameFuzzySearchSupport.formatHighlightedText(item.getName(), activeQuery, isSelected));
                     if (item.isUpFolder()) {
                         setIcon(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
                         setToolTipText(I18nUtils.getString(I18nKeys.SFTP_BACK));
@@ -244,6 +249,10 @@ public class LocalFileBrowserWidget extends JPanel {
     }
 
     private void initEventHandlers() {
+        // 双击「名称」表头原位模糊搜索（支持 Cmd/Ctrl+F 快捷唤醒、Esc 清空）
+        nameSearchController = new FileNameFuzzySearchSupport.InlineHeaderSearchController(
+                this, fileTable, this::applyNameFilter);
+
         // 表格双击与右键
         fileTable.addMouseListener(new MouseAdapter() {
             @Override
@@ -461,9 +470,17 @@ public class LocalFileBrowserWidget extends JPanel {
         if (dir == null || !dir.exists() || !dir.isDirectory()) {
             return;
         }
+        final boolean directoryChanged = this.currentDirectory != null && !this.currentDirectory.equals(dir);
         final long generation = loadGeneration.incrementAndGet();
         this.currentDirectory = dir;
         pathField.setText(dir.getAbsolutePath());
+        if (directoryChanged && nameSearchController != null) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                nameSearchController.clearSilentlyOnDirectoryChange();
+            } else {
+                SwingUtilities.invokeLater(nameSearchController::clearSilentlyOnDirectoryChange);
+            }
+        }
 
         AppExecutors.io().execute(() -> {
             if (generation != loadGeneration.get()) {
@@ -526,23 +543,49 @@ public class LocalFileBrowserWidget extends JPanel {
                 if (generation != loadGeneration.get() || !dir.equals(currentDirectory)) {
                     return;
                 }
-                currentFileList.clear();
-                currentFileList.addAll(items);
-
-                tableModel.setRowCount(0);
-                for (LocalFileItem it : items) {
-                    String sizeText = it.isUpFolder() || it.isDirectory() ? "" : formatSize(it.getSize());
-                    String timeText = it.isUpFolder() ? "" : formatTime(it.getModifyTime());
-                    tableModel.addRow(new Object[]{
-                            it.getName(),
-                            sizeText,
-                            it.getType(),
-                            timeText,
-                            it.getPermissions()
-                    });
-                }
+                allFileList.clear();
+                allFileList.addAll(items);
+                applyNameFilter(nameSearchController != null ? nameSearchController.getActiveQuery() : "");
             });
         });
+    }
+
+    /**
+     * 按当前模糊搜索关键词过滤并重排本机文件列表，同时同步表头命中统计。
+     */
+    private void applyNameFilter(String query) {
+        List<LocalFileItem> filtered = FileNameFuzzySearchSupport.filterAndRank(
+                allFileList,
+                LocalFileItem::getName,
+                LocalFileItem::isDirectory,
+                LocalFileItem::isUpFolder,
+                query
+        );
+        currentFileList.clear();
+        currentFileList.addAll(filtered);
+
+        tableModel.setRowCount(0);
+        for (LocalFileItem it : filtered) {
+            String sizeText = it.isUpFolder() || it.isDirectory() ? "" : formatSize(it.getSize());
+            String timeText = it.isUpFolder() ? "" : formatTime(it.getModifyTime());
+            tableModel.addRow(new Object[]{
+                    it.getName(),
+                    sizeText,
+                    it.getType(),
+                    timeText,
+                    it.getPermissions()
+            });
+        }
+
+        if (nameSearchController != null) {
+            int total = (int) allFileList.stream().filter(it -> !it.isUpFolder()).count();
+            int matched = (int) filtered.stream().filter(it -> !it.isUpFolder()).count();
+            nameSearchController.updateMatchStats(matched, total);
+        }
+    }
+
+    public FileNameFuzzySearchSupport.InlineHeaderSearchController getNameSearchController() {
+        return nameSearchController;
     }
 
     private void onItemDoubleClicked(LocalFileItem item) {

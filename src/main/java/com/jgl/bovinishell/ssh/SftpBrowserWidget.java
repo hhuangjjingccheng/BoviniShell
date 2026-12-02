@@ -8,6 +8,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.FileBrowserTableSupport;
+import com.jgl.bovinishell.ui.components.FileNameFuzzySearchSupport;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -59,6 +60,7 @@ public class SftpBrowserWidget extends JPanel {
     private final SshService sshService;
     private final SftpService sftpService;
     private SessionConfig sessionConfig;
+    private final List<SftpFileItem> allFileList = new ArrayList<>();
     private final List<SftpFileItem> currentFileList = new ArrayList<>();
     private final AtomicLong loadGeneration = new AtomicLong(0);
     private String currentPath = ".";
@@ -69,6 +71,7 @@ public class SftpBrowserWidget extends JPanel {
     private JTable fileTable;
     private DefaultTableModel tableModel;
     private JScrollPane scrollPane;
+    private FileNameFuzzySearchSupport.InlineHeaderSearchController nameSearchController;
 
     public SftpBrowserWidget(SshService sshService) {
         this(sshService, null);
@@ -163,6 +166,8 @@ public class SftpBrowserWidget extends JPanel {
                 int modelRow = table.convertRowIndexToModel(row);
                 if (modelRow >= 0 && modelRow < currentFileList.size()) {
                     SftpFileItem item = currentFileList.get(modelRow);
+                    String activeQuery = nameSearchController != null ? nameSearchController.getActiveQuery() : "";
+                    setText(FileNameFuzzySearchSupport.formatHighlightedText(item.getFilename(), activeQuery, isSelected));
                     if (item.isDirectory()) {
                         setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
                         String timeStr = formatTime(item.getModifyTimeMillis());
@@ -288,6 +293,10 @@ public class SftpBrowserWidget extends JPanel {
     }
 
     private void initEventHandlers() {
+        // 双击「名称」表头原位模糊搜索（支持 Cmd/Ctrl+F 快捷唤醒、Esc 清空）
+        nameSearchController = new FileNameFuzzySearchSupport.InlineHeaderSearchController(
+                this, fileTable, this::applyNameFilter);
+
         // 双击进入目录或下载文件
         fileTable.addMouseListener(new MouseAdapter() {
             @Override
@@ -575,6 +584,7 @@ public class SftpBrowserWidget extends JPanel {
         if (sshService == null || !sshService.isConnected()) {
             log.warn("Cannot load directory '{}': SSH session is not active", path);
             SwingUtilities.invokeLater(() -> {
+                allFileList.clear();
                 currentFileList.clear();
                 tableModel.setRowCount(0);
             });
@@ -626,22 +636,19 @@ public class SftpBrowserWidget extends JPanel {
                                 if (generation != loadGeneration.get()) {
                                     return;
                                 }
+                                boolean directoryChanged = currentPath != null && !currentPath.equals(resolvedPath);
                                 currentPath = resolvedPath;
                                 pathField.setText(currentPath);
-                                currentFileList.clear();
-                                currentFileList.addAll(sortedFiles);
-                                tableModel.setRowCount(0);
+                                if (directoryChanged && nameSearchController != null) {
+                                    nameSearchController.clearSilentlyOnDirectoryChange();
+                                }
+                                allFileList.clear();
+                                allFileList.addAll(sortedFiles);
+                                applyNameFilter(nameSearchController != null ? nameSearchController.getActiveQuery() : "");
+
                                 int maxNameWidth = 200;
                                 FontMetrics fm = fileTable.getFontMetrics(fileTable.getFont().deriveFont(12f));
                                 for (SftpFileItem item : sortedFiles) {
-                                    tableModel.addRow(new Object[]{
-                                            item.getFilename(),
-                                            item.isDirectory() ? "" : formatSize(item.getSize()),
-                                            item.isDirectory() ? I18nUtils.getString(I18nKeys.SFTP_TYPE_DIR) : I18nUtils.getString(I18nKeys.SFTP_TYPE_FILE),
-                                            formatTime(item.getModifyTimeMillis()),
-                                            formatPermissions(item.getPermissions()),
-                                            item.getOwner() + ":" + item.getGroup()
-                                    });
                                     int itemWidth = fm.stringWidth(item.getFilename()) + 38;
                                     if (itemWidth > maxNameWidth) {
                                         maxNameWidth = itemWidth;
@@ -653,6 +660,9 @@ public class SftpBrowserWidget extends JPanel {
                                 fileTable.getColumnModel().getColumn(3).setPreferredWidth(135);
                                 fileTable.getColumnModel().getColumn(4).setPreferredWidth(85);
                                 fileTable.getColumnModel().getColumn(5).setPreferredWidth(95);
+                                if (nameSearchController != null) {
+                                    nameSearchController.syncOverlayBounds();
+                                }
                             });
                         }))
                 .exceptionally(e -> {
@@ -665,6 +675,43 @@ public class SftpBrowserWidget extends JPanel {
                             I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage())));
                     return null;
                 });
+    }
+
+    /**
+     * 按当前模糊搜索关键词过滤并重排远程文件列表，同时同步表头命中统计。
+     */
+    private void applyNameFilter(String query) {
+        List<SftpFileItem> filtered = FileNameFuzzySearchSupport.filterAndRank(
+                allFileList,
+                SftpFileItem::getFilename,
+                SftpFileItem::isDirectory,
+                item -> "..".equals(item.getFilename()),
+                query
+        );
+        currentFileList.clear();
+        currentFileList.addAll(filtered);
+
+        tableModel.setRowCount(0);
+        for (SftpFileItem item : filtered) {
+            tableModel.addRow(new Object[]{
+                    item.getFilename(),
+                    item.isDirectory() ? "" : formatSize(item.getSize()),
+                    item.isDirectory() ? I18nUtils.getString(I18nKeys.SFTP_TYPE_DIR) : I18nUtils.getString(I18nKeys.SFTP_TYPE_FILE),
+                    formatTime(item.getModifyTimeMillis()),
+                    formatPermissions(item.getPermissions()),
+                    item.getOwner() + ":" + item.getGroup()
+            });
+        }
+
+        if (nameSearchController != null) {
+            int total = (int) allFileList.stream().filter(it -> !"..".equals(it.getFilename())).count();
+            int matched = (int) filtered.stream().filter(it -> !"..".equals(it.getFilename())).count();
+            nameSearchController.updateMatchStats(matched, total);
+        }
+    }
+
+    public FileNameFuzzySearchSupport.InlineHeaderSearchController getNameSearchController() {
+        return nameSearchController;
     }
 
     public SftpFileItem getFileItem(int modelRow) {

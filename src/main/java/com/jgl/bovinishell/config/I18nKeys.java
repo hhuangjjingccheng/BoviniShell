@@ -380,6 +380,9 @@ public interface I18nKeys {
     String SFTP_TABLE_PERMISSIONS = "sftp.table.permissions";
     String SFTP_TABLE_SIZE = "sftp.table.size";
     String SFTP_TABLE_TYPE = "sftp.table.type";
+    String SFTP_SEARCH_PLACEHOLDER = "sftp.search.placeholder";
+    String SFTP_SEARCH_HEADER_TOOLTIP = "sftp.search.header.tooltip";
+    String SFTP_SEARCH_CLEAR_TOOLTIP = "sftp.search.clear.tooltip";
     String SFTP_TITLE = "sftp.title";
     String SFTP_LOCAL_TITLE = "sftp.local_title";
     String SFTP_REMOTE_TITLE = "sftp.remote_title";
