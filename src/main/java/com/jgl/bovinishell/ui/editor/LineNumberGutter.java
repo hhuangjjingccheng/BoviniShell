@@ -137,14 +137,13 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         if (chunk == null) return null;
         try {
             Element root = textArea.getDocument().getDefaultRootElement();
-            int total = root.getElementCount();
+            int maxIdx = Math.max(0, root.getElementCount() - 1);
+            int startIdx = Math.clamp(chunk.startLine() - 1, 0, maxIdx);
             if (chunk.type() == GutterChangeType.DELETE) {
-                int lineIdx = Math.clamp(chunk.startLine() - 1, 0, Math.max(0, total - 1));
-                Rectangle r = textArea.modelToView2D(root.getElement(lineIdx).getStartOffset()).getBounds();
+                Rectangle r = textArea.modelToView2D(root.getElement(startIdx).getStartOffset()).getBounds();
                 return new Rectangle(0, r.y + r.height - 4, getWidth(), 8);
             } else {
-                int startIdx = Math.clamp(chunk.startLine() - 1, 0, Math.max(0, total - 1));
-                int endIdx = Math.clamp(chunk.endLine() - 1, 0, Math.max(0, total - 1));
+                int endIdx = Math.clamp(chunk.endLine() - 1, 0, maxIdx);
                 Rectangle r1 = textArea.modelToView2D(root.getElement(startIdx).getStartOffset()).getBounds();
                 Rectangle r2 = textArea.modelToView2D(root.getElement(endIdx).getStartOffset()).getBounds();
                 int y1 = r1.y;
