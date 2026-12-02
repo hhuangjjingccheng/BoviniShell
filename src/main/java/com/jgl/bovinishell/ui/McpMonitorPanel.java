@@ -81,7 +81,7 @@ import org.slf4j.LoggerFactory;
  * 并流式呈现 AI 工具调用的实时安全审计流水卡片（包含只读放行、人工授权、草稿注入与高危拦截）。
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class McpMonitorPanel extends RoundedCardPanel {
+public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(McpMonitorPanel.class);
     private JLabel titleLabel;
     private JButton guideBtn;
@@ -290,6 +290,22 @@ public class McpMonitorPanel extends RoundedCardPanel {
     /**
      * 刷新顶部 MCP Server 运行状态徽标
      */
+    @Override
+    public void refreshTheme() {
+        if (titleLabel != null) {
+            titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        if (guideBtn != null) {
+            guideBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        if (clearBtn != null) {
+            clearBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        refreshServerStatus();
+        refreshPolicyBadge();
+        repaint();
+    }
+
     public void refreshServerStatus() {
         boolean running = false;
         int port = AppConstants.DEFAULT_MCP_PORT;

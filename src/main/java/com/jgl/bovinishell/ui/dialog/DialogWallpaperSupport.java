@@ -540,8 +540,25 @@ public final class DialogWallpaperSupport {
             comp.putClientProperty(CLIENT_PROP_GLASS_MANAGED, Boolean.TRUE);
             Object style = comp.getClientProperty(FlatClientProperties.STYLE);
             comp.putClientProperty(CLIENT_PROP_ORIG_STYLE, style != null ? style.toString() : NULL_STYLE_SENTINEL);
-            comp.putClientProperty(CLIENT_PROP_ORIG_BG, comp.getBackground());
+            Color bg = comp.getBackground();
+            // 仅记录业务代码显式设置的非 UIResource 自定义背景色；
+            // Swing LAF 默认 UIResource 背景色不得固化缓存，避免 Light <-> Dark 实时热切换后回写旧主题底色
+            if (bg != null && !(bg instanceof javax.swing.plaf.UIResource)) {
+                comp.putClientProperty(CLIENT_PROP_ORIG_BG, bg);
+            }
             comp.putClientProperty(CLIENT_PROP_ORIG_OPAQUE, comp.isOpaque());
+        }
+    }
+
+    private static void restoreOriginalOrThemeBackground(JComponent comp, String origPropKey, String uiManagerBgKey) {
+        Color origBg = (Color) comp.getClientProperty(origPropKey);
+        if (origBg != null && !(origBg instanceof javax.swing.plaf.UIResource)) {
+            comp.setBackground(origBg);
+        } else {
+            Color themeBg = UIManager.getColor(uiManagerBgKey);
+            if (themeBg != null) {
+                comp.setBackground(themeBg);
+            }
         }
     }
 
@@ -578,11 +595,8 @@ public final class DialogWallpaperSupport {
             textField.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassInputStyle()));
         } else {
             Boolean origOpaque = (Boolean) textField.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
-            Color origBg = (Color) textField.getClientProperty(CLIENT_PROP_ORIG_BG);
             textField.setOpaque(origOpaque != null ? origOpaque : true);
-            if (origBg != null) {
-                textField.setBackground(origBg);
-            }
+            restoreOriginalOrThemeBackground(textField, CLIENT_PROP_ORIG_BG, "TextField.background");
             textField.putClientProperty(FlatClientProperties.STYLE, origStyle);
         }
     }
@@ -599,11 +613,8 @@ public final class DialogWallpaperSupport {
             comboBox.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassComboBoxStyle()));
         } else {
             Boolean origOpaque = (Boolean) comboBox.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
-            Color origBg = (Color) comboBox.getClientProperty(CLIENT_PROP_ORIG_BG);
             comboBox.setOpaque(origOpaque != null ? origOpaque : true);
-            if (origBg != null) {
-                comboBox.setBackground(origBg);
-            }
+            restoreOriginalOrThemeBackground(comboBox, CLIENT_PROP_ORIG_BG, "ComboBox.background");
             comboBox.putClientProperty(FlatClientProperties.STYLE, origStyle);
         }
     }
@@ -621,8 +632,9 @@ public final class DialogWallpaperSupport {
             }
         }
 
-        // 跳过纯图标工具栏按钮、无边框链接按钮（如「测试连接」「恢复默认设置」）及非 FlatLaf 可样式化边框按钮
+        // 跳过纯图标工具栏按钮、无边框链接按钮（如「+」「测试连接」「恢复默认设置」）及非 FlatLaf 可样式化边框按钮
         if ("toolbar".equals(btnType)
+                || "toolBarButton".equals(btnType)
                 || "borderless".equals(btnType)
                 || !button.isContentAreaFilled()
                 || !(button.getBorder() instanceof FlatStylingSupport.StyleableObject)) {
@@ -639,11 +651,8 @@ public final class DialogWallpaperSupport {
             button.putClientProperty(FlatClientProperties.STYLE, mergeStyle(origStyle, ThemeUtils.getGlassSecondaryButtonStyle()));
         } else {
             Boolean origOpaque = (Boolean) button.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
-            Color origBg = (Color) button.getClientProperty(CLIENT_PROP_ORIG_BG);
             button.setOpaque(origOpaque != null ? origOpaque : true);
-            if (origBg != null) {
-                button.setBackground(origBg);
-            }
+            restoreOriginalOrThemeBackground(button, CLIENT_PROP_ORIG_BG, "Button.background");
             button.putClientProperty(FlatClientProperties.STYLE, origStyle);
         }
     }
@@ -651,8 +660,11 @@ public final class DialogWallpaperSupport {
     private static void applyTableGlassStyle(JTable table, boolean hasWallpaper) {
         saveOriginalComponentState(table);
         JTableHeader header = table.getTableHeader();
-        if (header != null && header.getClientProperty(CLIENT_PROP_ORIG_HEADER_BG) == null) {
-            header.putClientProperty(CLIENT_PROP_ORIG_HEADER_BG, header.getBackground());
+        if (header != null && header.getClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE) == null) {
+            Color headerBg = header.getBackground();
+            if (headerBg != null && !(headerBg instanceof javax.swing.plaf.UIResource)) {
+                header.putClientProperty(CLIENT_PROP_ORIG_HEADER_BG, headerBg);
+            }
             header.putClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE, header.isOpaque());
         }
         if (hasWallpaper) {
@@ -667,18 +679,12 @@ public final class DialogWallpaperSupport {
             }
         } else {
             Boolean origOpaque = (Boolean) table.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
-            Color origBg = (Color) table.getClientProperty(CLIENT_PROP_ORIG_BG);
             table.setOpaque(origOpaque != null ? origOpaque : true);
-            if (origBg != null) {
-                table.setBackground(origBg);
-            }
+            restoreOriginalOrThemeBackground(table, CLIENT_PROP_ORIG_BG, "Table.background");
             if (header != null) {
                 Boolean origHeaderOpaque = (Boolean) header.getClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE);
-                Color origHeaderBg = (Color) header.getClientProperty(CLIENT_PROP_ORIG_HEADER_BG);
                 header.setOpaque(origHeaderOpaque != null ? origHeaderOpaque : true);
-                if (origHeaderBg != null) {
-                    header.setBackground(origHeaderBg);
-                }
+                restoreOriginalOrThemeBackground(header, CLIENT_PROP_ORIG_HEADER_BG, "TableHeader.background");
             }
         }
     }
@@ -698,11 +704,8 @@ public final class DialogWallpaperSupport {
             list.setBackground(new Color(0, 0, 0, 0));
         } else {
             Boolean origOpaque = (Boolean) list.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
-            Color origBg = (Color) list.getClientProperty(CLIENT_PROP_ORIG_BG);
             list.setOpaque(origOpaque != null ? origOpaque : true);
-            if (origBg != null) {
-                list.setBackground(origBg);
-            }
+            restoreOriginalOrThemeBackground(list, CLIENT_PROP_ORIG_BG, "List.background");
         }
     }
 

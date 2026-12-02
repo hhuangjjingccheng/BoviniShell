@@ -14,6 +14,7 @@ import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
@@ -60,7 +61,7 @@ import java.util.function.Consumer;
  *   <li>撤销/重做支持 (UndoManager: Ctrl+Z / ⌘+Z)</li>
  * </ul>
  */
-public class SftpFileEditorPanel extends JPanel {
+public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SftpFileEditorPanel.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss");
 
@@ -281,7 +282,7 @@ public class SftpFileEditorPanel extends JPanel {
         bottomBar.setOpaque(false);
         bottomBar.setPreferredSize(new Dimension(-1, 24));
         bottomBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(1, 0, 0, 0, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(0, 10, 0, 10)
         ));
 
@@ -323,11 +324,45 @@ public class SftpFileEditorPanel extends JPanel {
         });
     }
 
+    @Override
+    public void refreshTheme() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        Color fg = UIManager.getColor("Label.foreground");
+        Color muted = UIManager.getColor("Label.disabledForeground");
+        if (textArea != null) {
+            textArea.setBackground(cardBg);
+            if (fg != null) {
+                textArea.setForeground(fg);
+                textArea.setCaretColor(fg);
+            }
+        }
+        if (scrollPane != null) {
+            scrollPane.setBackground(cardBg);
+            scrollPane.getViewport().setBackground(cardBg);
+        }
+        if (searchBar != null) {
+            searchBar.setBackground(cardBg);
+        }
+        if (dirtyBadgeLabel != null) {
+            dirtyBadgeLabel.setForeground(ThemeUtils.getDangerColor());
+        }
+        if (statusLabel != null && muted != null) {
+            statusLabel.setForeground(muted);
+        }
+        if (lineColLabel != null && muted != null) {
+            lineColLabel.setForeground(muted);
+        }
+        if (gutter != null) {
+            gutter.repaint();
+        }
+        repaint();
+    }
+
     private void initSearchBar() {
         searchBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
         searchBar.setBackground(ThemeUtils.getCardBackgroundColor());
         searchBar.setOpaque(false);
-        searchBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+        searchBar.setBorder(ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor));
         searchBar.setVisible(false);
 
         JLabel searchIcon = new JLabel(AppIcons.SEARCH.get(AppIcons.SIZE_TINY));

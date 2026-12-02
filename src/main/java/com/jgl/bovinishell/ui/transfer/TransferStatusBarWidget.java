@@ -6,6 +6,7 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.transfer.TransferManager;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
@@ -25,7 +26,7 @@ import java.awt.geom.RoundRectangle2D;
  * 2. 鼠标悬停（Hover）阴影严格为正方形 (20x20)；
  * 3. 闲置状态不显示文字，有传输任务时展示进度与微型进度条。
  */
-public class TransferStatusBarWidget extends JPanel {
+public class TransferStatusBarWidget extends JPanel implements ThemeRefreshable {
     private StatusIconButton uploadIconLabel;
     private StatusIconButton downloadIconLabel;
     private JLabel iconLabel; // 兼容旧接口引用，指向 downloadIconLabel
@@ -231,6 +232,11 @@ public class TransferStatusBarWidget extends JPanel {
 
         revalidate();
         repaint();
+    }
+
+    @Override
+    public void refreshTheme() {
+        updateDisplay(TransferManager.getInstance().calculateOverallProgress());
     }
 
     public void togglePopup() {

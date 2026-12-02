@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit;
  * 2. 中间卡片：IP 行、系统信息操作、基本信息（系统/运行/负载 与下方 CPU/内存 绝对左对齐）、指标胶囊条以及全量磁盘挂载点自适应高度表格。
  * 3. 底部固定区域：实时双向网络吞吐与 Ping / 本机状态，严格与上方 IP/复制 左右端点对齐。
  */
-public class SystemInfoPanel extends RoundedCardPanel {
+public class SystemInfoPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SystemInfoPanel.class);
     private static final String[] TABLE_COLUMNS = {
             I18nUtils.getString(I18nKeys.SYSINFO_TABLE_FILESYSTEM),
@@ -364,7 +364,7 @@ public class SystemInfoPanel extends RoundedCardPanel {
         tableScroll.setMinimumSize(new Dimension(0, 180));
         tableScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
         tableScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
-        tableScroll.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        tableScroll.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
 
         // 表头右上角角落面板：将“可用”列的下边框线向右延伸贴边，垂直滚动条起始于下边框正下方
         JPanel headerCorner = new JPanel() {
@@ -661,6 +661,22 @@ public class SystemInfoPanel extends RoundedCardPanel {
 
         upVal.setText(formatSpeed(metrics.getNetTxSpeed()));
         dnVal.setText(formatSpeed(metrics.getNetRxSpeed()));
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (diskTable != null) {
+            diskTable.setBackground(ThemeUtils.getCardBackgroundColor());
+            diskTable.setGridColor(ThemeUtils.getHeaderSeparatorColor());
+            diskTable.repaint();
+            if (diskTable.getTableHeader() != null) {
+                diskTable.getTableHeader().repaint();
+            }
+        }
+        if (pingVal != null) {
+            pingVal.setForeground(ThemeUtils.getPingColor());
+        }
+        repaint();
     }
 
     private String formatSpeed(long bytesPerSec) {

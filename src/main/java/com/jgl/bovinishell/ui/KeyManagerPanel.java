@@ -60,7 +60,7 @@ import java.util.List;
  * 3. 紧凑适配 260~320px 窄宽侧边栏空间，支持即时过滤搜索、密钥列表管理、公钥即时预览、一键生成/导入/复制/删除及全量透明防遮挡渲染。
  */
 @SuppressWarnings("DuplicatedCode")
-public class KeyManagerPanel extends RoundedCardPanel {
+public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(KeyManagerPanel.class);
     private static final int TABLE_ROW_HEIGHT = 24;
     private static final int PUB_SCROLL_HEIGHT = 80;
@@ -310,7 +310,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         if (tableScrollPane.getColumnHeader() != null) {
             tableScrollPane.getColumnHeader().setOpaque(false);
         }
-        tableScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        tableScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
         centerWrap.add(tableScrollPane, BorderLayout.CENTER);
 
@@ -353,7 +353,7 @@ public class KeyManagerPanel extends RoundedCardPanel {
         pubScrollPane.setOpaque(false);
         pubScrollPane.getViewport().setOpaque(false);
         pubScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
-        pubScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        pubScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(pubScrollPane);
         pubPanel.add(pubScrollPane, BorderLayout.CENTER);
 
@@ -896,6 +896,23 @@ public class KeyManagerPanel extends RoundedCardPanel {
 
     public JTextField getSearchField() {
         return searchField;
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (countBadgeLabel != null) {
+            countBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        if (publicKeyArea != null) {
+            publicKeyArea.setForeground(UIManager.getColor("TextField.foreground"));
+        }
+        if (keyTable != null) {
+            keyTable.repaint();
+            if (keyTable.getTableHeader() != null) {
+                keyTable.getTableHeader().repaint();
+            }
+        }
+        repaint();
     }
 
     public JTable getKeyTable() {

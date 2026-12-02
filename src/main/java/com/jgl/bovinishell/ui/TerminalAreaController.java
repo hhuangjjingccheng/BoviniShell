@@ -56,7 +56,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 对应原 JavaFX 的 TerminalAreaController。
  */
 
-public class TerminalAreaController {
+public class TerminalAreaController implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(TerminalAreaController.class);
     // UI 组件
     private final JPanel rootPanel;
@@ -1611,6 +1611,33 @@ public class TerminalAreaController {
         if (mainWindow != null && mainWindow.isShowing()) {
             ToastUtils.showToast(mainWindow, I18nUtils.getString(
                     next ? I18nKeys.TERMINAL_BROADCAST_TOAST_ON : I18nKeys.TERMINAL_BROADCAST_TOAST_OFF));
+        }
+    }
+
+    @Override
+    public void refreshTheme() {
+        updateBroadcastButtonAppearance();
+        if (searchResultLabel != null) {
+            searchResultLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        if (model != null) {
+            for (List<TerminalTab> folderTabs : model.getFolderTabsMap().values()) {
+                if (folderTabs == null) continue;
+                for (TerminalTab tab : folderTabs) {
+                    if (tab != null && tab.getTerminalPanel() != null) {
+                        tab.getTerminalPanel().applyTheme();
+                    }
+                }
+            }
+        }
+        if (terminalTabbedPane != null) {
+            terminalTabbedPane.repaint();
+        }
+        if (welcomeView != null) {
+            welcomeView.repaint();
+        }
+        if (tiledTerminalPanel != null) {
+            tiledTerminalPanel.repaint();
         }
     }
 

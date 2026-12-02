@@ -70,7 +70,7 @@ import java.util.List;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class ExplorerPanel extends RoundedCardPanel {
+public class ExplorerPanel extends RoundedCardPanel implements ThemeRefreshable {
     private MainWindow mainWindow;
     private JLabel titleLabel;
     private JButton addBtn;
@@ -120,6 +120,12 @@ public class ExplorerPanel extends RoundedCardPanel {
                 repaint();
             });
         }
+    }
+
+    @Override
+    public void refreshTheme() {
+        DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.EXPLORER);
+        repaint();
     }
 
     /**

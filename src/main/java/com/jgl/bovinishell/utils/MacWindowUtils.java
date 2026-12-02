@@ -1808,6 +1808,64 @@ public final class MacWindowUtils {
     }
 
     /**
+     * 主题实时热切换后，通过 GCD 主线程队列将当前深浅外观模式安全同步至 macOS NSApplication、所有活跃 NSWindow 及主窗口毛玻璃视图。
+     */
+    public static void syncAllWindowsAppearance() {
+        if (!IS_MAC || !nativeInitialized || GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        final boolean dark = ThemeUtils.isDark();
+        final String appearanceName = dark ? APPEARANCE_DARK_AQUA : APPEARANCE_AQUA;
+        System.setProperty("apple.awt.application.appearance", appearanceName);
+
+        dispatchOnMainQueue(ctx -> {
+            try {
+                Pointer nsStringClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSString"});
+                Pointer sel_stringWithUTF8 = getSelector("stringWithUTF8String:");
+                Pointer appearanceNameStr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsStringClass, sel_stringWithUTF8, appearanceName});
+
+                Pointer nsAppearanceClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSAppearance"});
+                Pointer sel_appearanceNamed = getSelector("appearanceNamed:");
+                Pointer appearance = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppearanceClass, sel_appearanceNamed, appearanceNameStr});
+                if (appearance == null) {
+                    return;
+                }
+                Pointer sel_setAppearance = getSelector("setAppearance:");
+
+                // 1. 同步 NSApplication 全局外观（使菜单栏、系统原生弹框即时响应）
+                Pointer nsAppClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSApplication"});
+                Pointer sel_sharedApp = getSelector("sharedApplication");
+                Pointer nsApp = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppClass, sel_sharedApp});
+                if (nsApp != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{nsApp, sel_setAppearance, appearance});
+
+                    // 2. 遍历 [NSApp windows] 同步全部活跃原生窗口
+                    Pointer sel_windows = getSelector("windows");
+                    Pointer windowsArray = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsApp, sel_windows});
+                    if (windowsArray != null) {
+                        Pointer sel_count = getSelector("count");
+                        Pointer sel_objectAtIndex = getSelector("objectAtIndex:");
+                        long count = ((Number) objc_msgSend.invoke(long.class, new Object[]{windowsArray, sel_count})).longValue();
+                        for (long i = 0; i < count; i++) {
+                            Pointer winPtr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{windowsArray, sel_objectAtIndex, i});
+                            if (winPtr != null) {
+                                objc_msgSend.invoke(void.class, new Object[]{winPtr, sel_setAppearance, appearance});
+                            }
+                        }
+                    }
+                }
+
+                // 3. 同步缓存的主窗口毛玻璃背景视图
+                if (cachedVisualEffectView != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setAppearance, appearance});
+                }
+            } catch (Throwable t) {
+                log.debug("全局同步 macOS NSAppearance 外观模式跳过: {}", t.getMessage());
+            }
+        });
+    }
+
+    /**
      * 将当前应用深色模式同步至底层 NSWindow 的 NSAppearance。
      */
     private static void syncWindowAppearance(Pointer windowPtr) {

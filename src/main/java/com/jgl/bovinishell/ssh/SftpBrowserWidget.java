@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.FileBrowserTableSupport;
 import com.jgl.bovinishell.ui.components.FileNameFuzzySearchSupport;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
@@ -46,7 +47,7 @@ import java.util.stream.Collectors;
  * <p>
  * 支持查看文件全量属性（名称、大小、类型、修改时间、权限、用户/用户组），并提供 IDEA 规范的悬浮横纵滚动条。
  */
-public class SftpBrowserWidget extends JPanel {
+public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SftpBrowserWidget.class);
     private static final String[] COLUMN_NAMES = {
             I18nUtils.getString(I18nKeys.SFTP_TABLE_NAME),
@@ -111,7 +112,7 @@ public class SftpBrowserWidget extends JPanel {
         pathField.setEditable(false);
         pathField.setOpaque(false);
         pathField.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 1, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(0, 1, 0, 0, ThemeUtils::getHeaderSeparatorColor),
                 BorderFactory.createEmptyBorder(0, 6, 0, 6)
         ));
         pathField.putClientProperty("JTextField.Search.placeholderText", I18nUtils.getString(I18nKeys.SFTP_PATH_HINT));
@@ -198,6 +199,22 @@ public class SftpBrowserWidget extends JPanel {
         loadDirectory(currentPath);
     }
 
+    @Override
+    public void refreshTheme() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        if (scrollPane != null) {
+            scrollPane.setBackground(cardBg);
+            scrollPane.getViewport().setBackground(cardBg);
+        }
+        if (fileTable != null) {
+            fileTable.repaint();
+            if (fileTable.getTableHeader() != null) {
+                fileTable.getTableHeader().repaint();
+            }
+        }
+        repaint();
+    }
+
     public void upload() {
         uploadFiles();
     }
@@ -212,7 +229,7 @@ public class SftpBrowserWidget extends JPanel {
         topBar.setBackground(ThemeUtils.getCardBackgroundColor());
         topBar.setOpaque(false);
         topBar.setPreferredSize(new Dimension(-1, 26));
-        topBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+        topBar.setBorder(ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor));
 
         JPanel leftNav = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
         leftNav.setOpaque(false);

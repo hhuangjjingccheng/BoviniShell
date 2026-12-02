@@ -17,7 +17,7 @@ import java.beans.Beans;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class StatusBarPanel extends JPanel {
+public class StatusBarPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(StatusBarPanel.class);
     private MainWindow mainWindow;
     private JLabel statusTextLabel;
@@ -74,6 +74,15 @@ public class StatusBarPanel extends JPanel {
 
         add(rightBox);
         updateRightAlignment();
+    }
+
+    @Override
+    public void refreshTheme() {
+        setBackground(ThemeUtils.getMainBackgroundColor());
+        if (statusTextLabel != null) {
+            statusTextLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        repaint();
     }
 
     /**

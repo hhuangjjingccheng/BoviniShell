@@ -40,7 +40,7 @@ import java.util.Map;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class MainWindow extends JFrame {
+public class MainWindow extends JFrame implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(MainWindow.class);
 
     private TopBarPanel topBarPanel;
@@ -403,6 +403,19 @@ public class MainWindow extends JFrame {
                 }
             });
         });
+    }
+
+    @Override
+    public void refreshTheme() {
+        refreshFrameTranslucency();
+        if (projectTabBarPanel != null) {
+            projectTabBarPanel.refreshProjectTabs();
+        }
+        if (terminalAreaController != null) {
+            terminalAreaController.refreshTheme();
+        }
+        revalidate();
+        repaint();
     }
 
     /**

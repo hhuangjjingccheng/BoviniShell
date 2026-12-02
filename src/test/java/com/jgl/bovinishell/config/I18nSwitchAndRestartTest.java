@@ -85,13 +85,13 @@ public class I18nSwitchAndRestartTest {
     }
 
     @Test
-    @DisplayName("测试主题切换后点击应用触发重启提示，并安全持久化切换的主题配置")
-    void testThemeSwitchTriggersRestartPromptAndPersistsConfig() throws Exception {
+    @DisplayName("测试主题切换后点击应用实时热生效无需重启，并安全持久化切换的主题配置")
+    void testThemeSwitchAppliesLiveWithoutRestartAndPersistsConfig() throws Exception {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return;
         }
         AppLifecycleManager.setExitOnRestart(false);
-        com.jgl.bovinishell.utils.ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_DARK);
+        com.jgl.bovinishell.utils.ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, null);
 
         com.jgl.bovinishell.ui.dialog.SettingsDialog dialog = new com.jgl.bovinishell.ui.dialog.SettingsDialog(null);
         try {
@@ -108,16 +108,18 @@ public class I18nSwitchAndRestartTest {
                     (com.jgl.bovinishell.ui.dialog.SettingsDialog.SettingsSaveResult) resObj;
 
             assertTrue(res.themeChanged(), "切换为 Light 后应识别为主题发生变更");
-            assertTrue(res.restartNeeded(), "主题变更必须标记为需要重启");
+            assertFalse(res.restartNeeded(), "主题变更支持实时热生效，不应再弹出重启应用提示");
+            assertFalse(com.jgl.bovinishell.utils.ThemeUtils.isDark(), "点击应用后当前运行期主题应已实时切换为浅色");
 
-            // 验证已持久化至应用配置，确保重启后应用切换的主题生效
+            // 验证已持久化至应用配置，确保下次启动同样保持新主题
             com.jgl.bovinishell.repository.ConfigRepository repo = com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class);
             if (repo != null) {
                 AppConfig savedCfg = repo.loadConfig();
-                assertEquals(AppConstants.THEME_LIGHT, savedCfg.getTheme(), "持久化配置中的主题必须更新为 Light，重启后生效");
+                assertEquals(AppConstants.THEME_LIGHT, savedCfg.getTheme(), "持久化配置中的主题必须更新为 Light");
             }
         } finally {
             dialog.dispose();
+            com.jgl.bovinishell.utils.ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, null);
             com.jgl.bovinishell.utils.ThemeUtils.resetThemeOverride();
         }
     }

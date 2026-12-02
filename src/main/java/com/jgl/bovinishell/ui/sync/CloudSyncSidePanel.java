@@ -23,6 +23,7 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.sync.git.GitTaskContext;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
 import com.jgl.bovinishell.sync.model.SyncStatus;
@@ -115,7 +116,7 @@ import java.util.concurrent.CompletableFuture;
  *   <li>底部操作区：严格对称排布的 {@code Commit} / {@code Commit and Push…} 双按钮。</li>
  * </ul>
  */
-public class CloudSyncSidePanel extends RoundedCardPanel {
+public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final int SIDE_PADDING = 10;
     private static final int INNER_CARD_ARC = 8;
     private static final int PRIMARY_BTN_HEIGHT = 30;
@@ -214,7 +215,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
         topHeader.setOpaque(false);
         topHeader.setPreferredSize(new Dimension(0, ThemeUtils.getHeaderHeight()));
         topHeader.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor),
                 BorderFactory.createEmptyBorder(0, SIDE_PADDING, 0, SIDE_PADDING)
         ));
 
@@ -620,6 +621,26 @@ public class CloudSyncSidePanel extends RoundedCardPanel {
     /**
      * 刷新面板状态卡片、存储后端摘要与 Git 工作区待提交变更列表。
      */
+    @Override
+    public void refreshTheme() {
+        Color fg = UIManager.getColor("Label.foreground");
+        Color muted = UIManager.getColor("Label.disabledForeground");
+        if (titleLabel != null && fg != null) {
+            titleLabel.setForeground(fg);
+        }
+        if (changesCountLabel != null && muted != null) {
+            changesCountLabel.setForeground(muted);
+        }
+        if (lastCommitBtn != null) {
+            lastCommitBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        if (commitMessageArea != null && fg != null) {
+            commitMessageArea.setForeground(fg);
+            commitMessageArea.setCaretColor(fg);
+        }
+        repaint();
+    }
+
     public void refreshPanelState() {
         if (!SwingUtilities.isEventDispatchThread()) {
             SwingUtilities.invokeLater(this::refreshPanelState);

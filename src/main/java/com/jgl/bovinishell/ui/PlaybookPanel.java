@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
  * 严格遵循 WindowBuilder 三段式架构生命周期与圆角毛玻璃卡片规范，
  * 提供剧本可视化编排、步骤拖拽调整、动态变量配置、本地/远程命令执行与实时控制台日志回显。
  */
-public class PlaybookPanel extends RoundedCardPanel {
+public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(PlaybookPanel.class);
 
     private final PlaybookRepository playbookRepository;
@@ -339,7 +339,7 @@ public class PlaybookPanel extends RoundedCardPanel {
         }
         tableScrollPane.setMinimumSize(new Dimension(0, 60));
         tableScrollPane.setPreferredSize(new Dimension(300, 180));
-        tableScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        tableScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
         stepsPanel.add(tableScrollPane, BorderLayout.CENTER);
         topWorkArea.add(stepsPanel, BorderLayout.CENTER);
@@ -359,7 +359,7 @@ public class PlaybookPanel extends RoundedCardPanel {
 
         JLabel targetLabel = new JLabel("目标环境:");
         targetLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        targetLabel.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
+        targetLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         targetRow.add(targetLabel, BorderLayout.WEST);
 
         targetSelectorComboBox = new JComboBox<>(new String[]{
@@ -411,7 +411,7 @@ public class PlaybookPanel extends RoundedCardPanel {
 
         JLabel consoleTitle = new JLabel("执行日志监视:");
         consoleTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
-        consoleTitle.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
+        consoleTitle.setForeground(UIManager.getColor("Label.disabledForeground"));
         consoleHeader.add(consoleTitle, BorderLayout.WEST);
 
         clearConsoleBtn = new JButton("清空");
@@ -454,7 +454,7 @@ public class PlaybookPanel extends RoundedCardPanel {
         consoleScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         consoleScrollPane.setPreferredSize(new Dimension(300, 130));
         consoleScrollPane.setMinimumSize(new Dimension(0, 50));
-        consoleScrollPane.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
+        consoleScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(consoleScrollPane);
         logConsoleArea.add(consoleScrollPane, BorderLayout.CENTER);
 
@@ -499,6 +499,26 @@ public class PlaybookPanel extends RoundedCardPanel {
     /**
      * 第三阶段：交互事件绑定
      */
+    @Override
+    public void refreshTheme() {
+        if (executionConsole != null) {
+            executionConsole.setForeground(ThemeUtils.isDark() ? new Color(223, 225, 229) : new Color(30, 30, 30));
+        }
+        if (savePlaybookBtn != null) {
+            savePlaybookBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        if (clearConsoleBtn != null) {
+            clearConsoleBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        if (stepsTable != null) {
+            stepsTable.repaint();
+            if (stepsTable.getTableHeader() != null) {
+                stepsTable.getTableHeader().repaint();
+            }
+        }
+        repaint();
+    }
+
     private void initEvents() {
         DialogWallpaperSupport.syncAreaGlassStyle(this, AreaType.SYSTEM_INFO);
         AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(() -> {

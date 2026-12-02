@@ -1,20 +1,24 @@
 package com.jgl.bovinishell.utils;
 
 import com.formdev.flatlaf.FlatLaf;
-import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.formdev.flatlaf.extras.FlatAnimatedLafChange;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 
 import javax.swing.*;
+import javax.swing.border.AbstractBorder;
+import javax.swing.border.Border;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
+import java.util.function.Supplier;
 
 /**
  * 主题工具类，统一管理 FlatLaf 主题、全应用语义化色彩 Token 字典以及全局标准圆角弧度体系。
@@ -157,11 +161,88 @@ public class ThemeUtils {
     }
 
     /**
-     * 创建统一对齐基准高度的标题栏复合边框（含底部分割线、顶部 1px 卡片高光对称留白与左右 8px 内边距）。
+     * 创建随深浅主题实时响应的动态单色描边边框（绘制期动态求值颜色，彻底杜绝静态 MatteBorder 主题切换残留旧色）。
      */
-    public static javax.swing.border.Border createHeaderBorder() {
+    public static Border createDynamicMatteBorder(int top, int left, int bottom, int right, Supplier<Color> colorSupplier) {
+        return new AbstractBorder() {
+            @Override
+            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+                Color color = colorSupplier != null ? colorSupplier.get() : getHeaderSeparatorColor();
+                if (color == null) {
+                    return;
+                }
+                Graphics g2 = g.create();
+                try {
+                    g2.setColor(color);
+                    if (top > 0) g2.fillRect(x, y, width, top);
+                    if (bottom > 0) g2.fillRect(x, y + height - bottom, width, bottom);
+                    if (left > 0) g2.fillRect(x, y, left, height);
+                    if (right > 0) g2.fillRect(x + width - right, y, right, height);
+                } finally {
+                    g2.dispose();
+                }
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c) {
+                return new Insets(top, left, bottom, right);
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c, Insets insets) {
+                insets.set(top, left, bottom, right);
+                return insets;
+            }
+        };
+    }
+
+    /**
+     * 创建随深浅主题实时响应的动态矩形/微圆角描边边框（替代静态 LineBorder）。
+     */
+    public static Border createDynamicLineBorder(int thickness, boolean rounded, Supplier<Color> colorSupplier) {
+        return new AbstractBorder() {
+            @Override
+            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+                Color color = colorSupplier != null ? colorSupplier.get() : getHeaderSeparatorColor();
+                if (color == null || width <= 0 || height <= 0) {
+                    return;
+                }
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(color);
+                    if (rounded) {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = Math.max(4, thickness * 4);
+                        g2.drawRoundRect(x, y, width - 1, height - 1, arc, arc);
+                    } else {
+                        for (int i = 0; i < thickness; i++) {
+                            g2.drawRect(x + i, y + i, width - 1 - i * 2, height - 1 - i * 2);
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c) {
+                return new Insets(thickness, thickness, thickness, thickness);
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c, Insets insets) {
+                insets.set(thickness, thickness, thickness, thickness);
+                return insets;
+            }
+        };
+    }
+
+    /**
+     * 创建统一对齐基准高度的标题栏复合边框（含实时响应式底部分割线、顶部 1px 卡片高光对称留白与左右 8px 内边距）。
+     */
+    public static Border createHeaderBorder() {
         return BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, getHeaderSeparatorColor()),
+                createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor),
                 BorderFactory.createEmptyBorder(1, 8, 0, 8)
         );
     }
@@ -310,6 +391,93 @@ public class ThemeUtils {
             FlatMacLightLaf.setup();
         }
 
+        applyThemeTokens(isDark, getAppConfig());
+
+        // 启用 FlatLaf 的 UI 缩放支持
+        FlatLaf.setUseNativeWindowDecorations(true);
+    }
+
+    /**
+     * 参考 IntelliJ IDEA 实时无重启切换深浅主题：
+     * 1. 捕获当前窗口快照并启用 FlatAnimatedLafChange 平滑淡入淡出过渡；
+     * 2. 切换 FlatMacDarkLaf / FlatMacLightLaf 并全量重注册 UIManager 语义令牌与图标滤镜；
+     * 3. 触发 FlatLaf.updateUI() 刷新全量标准 Swing 组件；
+     * 4. 递归通知所有存活窗口及其 ThemeRefreshable 常驻面板刷新自定义着色与壁纸玻璃质感；
+     * 5. 同步 macOS NSApplication / NSWindow / NSVisualEffectView 原生深浅外观。
+     */
+    public static void switchThemeLive(String targetTheme, AppConfig config) {
+        if (!SwingUtilities.isEventDispatchThread() && !GraphicsEnvironment.isHeadless()) {
+            try {
+                SwingUtilities.invokeAndWait(() -> switchThemeLiveOnEdt(targetTheme, config));
+                return;
+            } catch (Exception e) {
+                log.debug("EDT 切换主题调度异常，降级当前线程执行: {}", e.getMessage());
+            }
+        }
+        switchThemeLiveOnEdt(targetTheme, config);
+    }
+
+    private static void switchThemeLiveOnEdt(String targetTheme, AppConfig config) {
+        boolean isDark = AppConstants.THEME_DARK.equalsIgnoreCase(targetTheme);
+        String normalizedTheme = isDark ? AppConstants.THEME_DARK : AppConstants.THEME_LIGHT;
+        AppConfig effectiveConfig = config != null ? config : getAppConfig();
+
+        boolean useAnimation = false;
+        if (!GraphicsEnvironment.isHeadless()) {
+            for (Window w : Window.getWindows()) {
+                if (w != null && w.isShowing()) {
+                    useAnimation = true;
+                    break;
+                }
+            }
+        }
+
+        if (useAnimation) {
+            try {
+                FlatAnimatedLafChange.showSnapshot();
+            } catch (Throwable t) {
+                log.trace("捕获主题切换过渡快照跳过: {}", t.getMessage());
+                useAnimation = false;
+            }
+        }
+
+        try {
+            currentThemeOverride = normalizedTheme;
+            if (isDark) {
+                FlatMacDarkLaf.setup();
+            } else {
+                FlatMacLightLaf.setup();
+            }
+
+            applyThemeTokens(isDark, effectiveConfig);
+
+            // 刷新所有存活顶层窗口的标准 Swing UI 委托
+            FlatLaf.updateUI();
+
+            // 同步自定义面板、壁纸玻璃样式及顶层窗口标题栏底色
+            for (Window w : Window.getWindows()) {
+                if (w != null && w.isDisplayable()) {
+                    refreshWindowTreeForTheme(w);
+                }
+            }
+
+            // 同步 macOS 原生深浅外观 (NSApplication + NSWindow + NSVisualEffectView)
+            MacWindowUtils.syncAllWindowsAppearance();
+        } finally {
+            if (useAnimation) {
+                try {
+                    FlatAnimatedLafChange.hideSnapshotWithAnimation();
+                } catch (Throwable t) {
+                    log.trace("结束主题切换过渡动画异常: {}", t.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 统一注册当前深浅主题下的所有 UIManager 颜色令牌、选中高亮、语义色彩、SVG 图标滤镜与标准圆角样式。
+     */
+    private static void applyThemeTokens(boolean isDark, AppConfig config) {
         Color mainBg = getMainBackgroundColor();
         Color cardBg = getCardBackgroundColor();
         UIManager.put("Panel.background", cardBg);
@@ -326,19 +494,56 @@ public class ThemeUtils {
         UIManager.put("SplitPaneDivider.draggingColor", mainBg);
 
         // 全局配置统一选中色彩规范（树形、表格、列表及前景色与弧度）
-        applySelectionColors(getAppConfig());
+        applySelectionColors(config);
 
         // 注册 BoviniShell 语义色彩设计令牌字典
         registerSemanticTokens(isDark);
 
         // 全局配置 FlatSVGIcon 颜色过滤器（自动遵循当前深浅主题默认色及用户自定义全局/单图标颜色）
-        IconUtils.applyIconColorConfig(getAppConfig());
+        IconUtils.applyIconColorConfig(config);
 
         // 全局注册基于设计规范的标准圆角弧度
         configureGlobalArcStyles();
+    }
 
-        // 启用 FlatLaf 的 UI 缩放支持
-        FlatLaf.setUseNativeWindowDecorations(true);
+    private static void refreshWindowTreeForTheme(Window window) {
+        if (window instanceof RootPaneContainer rpc) {
+            JRootPane rootPane = rpc.getRootPane();
+            Container contentPane = rpc.getContentPane();
+            if (window instanceof JDialog && contentPane != null) {
+                Color cardBg = getCardBackgroundColor();
+                contentPane.setBackground(cardBg);
+                if (rootPane != null) {
+                    rootPane.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+                }
+            }
+        }
+        invokeThemeRefreshRecursive(window);
+        if (window instanceof RootPaneContainer rpc && rpc.getContentPane() != null) {
+            if (window instanceof JDialog) {
+                DialogWallpaperSupport.syncContainerOpacityForWallpaper(rpc.getContentPane());
+            }
+        }
+        window.revalidate();
+        window.repaint();
+    }
+
+    private static void invokeThemeRefreshRecursive(Component component) {
+        if (component == null) {
+            return;
+        }
+        if (component instanceof ThemeRefreshable refreshable) {
+            try {
+                refreshable.refreshTheme();
+            } catch (Throwable t) {
+                log.debug("组件 [{}] 主题热刷新异常: {}", component.getClass().getSimpleName(), t.getMessage());
+            }
+        }
+        if (component instanceof Container container) {
+            for (Component child : container.getComponents()) {
+                invokeThemeRefreshRecursive(child);
+            }
+        }
     }
 
     /**

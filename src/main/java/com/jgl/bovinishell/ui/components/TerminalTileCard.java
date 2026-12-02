@@ -7,6 +7,7 @@ import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -32,7 +33,7 @@ import java.util.function.Consumer;
  * 2. 顶栏 (Header)：会话序号、系统图标、会话标题、独立关闭按钮；
  * 3. 中心 (Center)：独立的 JediTerm 终端控制台，子组件由卡片容器严格进行圆角裁剪。
  */
-public class TerminalTileCard extends RoundedCardPanel {
+public class TerminalTileCard extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(TerminalTileCard.class);
     private static final Color ACTIVE_ICON_COLOR = Color.decode("#3574F0");
     private static final Color INACTIVE_ICON_DARK = new Color(0x7A, 0x7E, 0x85);
@@ -452,6 +453,36 @@ public class TerminalTileCard extends RoundedCardPanel {
             indexLabel.setVisible(newIndex > 0);
             indexLabel.repaint();
         }
+    }
+
+    @Override
+    public void refreshTheme() {
+        boolean isDark = ThemeUtils.isDark();
+        boolean hasWp = AreaWallpaperRenderer.forArea(AreaType.TERMINAL).hasWallpaper();
+        if (terminalPanel != null) {
+            terminalPanel.setBackground(hasWp ? new Color(0, 0, 0, 0) : ThemeUtils.getCardBackgroundColor());
+            terminalPanel.applyTheme();
+        }
+        if (titleLabel != null) {
+            titleLabel.setForeground(active
+                    ? (isDark ? Color.WHITE : new Color(0x1E, 0x1F, 0x22))
+                    : (isDark ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E)));
+        }
+        if (indexLabel != null) {
+            indexLabel.setForeground(active
+                    ? (isDark ? Color.WHITE : new Color(0x1E, 0x1F, 0x22))
+                    : (isDark ? new Color(0x9D, 0xA0, 0xA8) : new Color(0x6C, 0x70, 0x7E)));
+        }
+        if (iconLabel != null) {
+            Color iconColor = active
+                    ? ACTIVE_ICON_COLOR
+                    : (isDark ? INACTIVE_ICON_DARK : INACTIVE_ICON_LIGHT);
+            iconLabel.setIcon(AppIcons.UBUNTU.get(AppIcons.SIZE_TAB, iconColor));
+        }
+        if (headerPanel != null) {
+            headerPanel.repaint();
+        }
+        repaint();
     }
 
     public boolean isActive() {

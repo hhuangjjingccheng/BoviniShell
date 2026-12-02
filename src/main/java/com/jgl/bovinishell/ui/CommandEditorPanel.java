@@ -324,7 +324,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         searchBarPanel = new JPanel(new BorderLayout(4, 0));
         searchBarPanel.setOpaque(false);
         searchBarPanel.setBorder(new CompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(4, 8, 4, 8)
         ));
         searchBarPanel.setVisible(false);
@@ -406,7 +406,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         commandTextArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
         JScrollPane editorScrollPane = new JScrollPane(commandTextArea);
-        editorScrollPane.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()));
+        editorScrollPane.setBorder(ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor));
         editorScrollPane.setOpaque(false);
         editorScrollPane.getViewport().setOpaque(false);
         editorScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);

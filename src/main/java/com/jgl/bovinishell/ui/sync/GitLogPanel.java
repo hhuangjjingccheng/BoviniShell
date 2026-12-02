@@ -16,6 +16,7 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.MainWindow;
@@ -100,7 +101,7 @@ import java.util.Set;
  *       {@link BranchTreeCellRenderer}、{@link CommitFileListCellRenderer} 与 {@link HoverableList}。</li>
  * </ul>
  */
-public class GitLogPanel extends RoundedCardPanel implements GitLogView {
+public class GitLogPanel extends RoundedCardPanel implements GitLogView, ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(GitLogPanel.class);
 
     private static final String CARD_LOG = "card_log";
@@ -899,6 +900,20 @@ public class GitLogPanel extends RoundedCardPanel implements GitLogView {
         centerCardLayout.show(centerCardsPanel, showLog ? CARD_LOG : CARD_CONSOLE);
         styleTabButton(logTabBtn, showLog);
         styleTabButton(consoleTabBtn, !showLog);
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (commitFilesTitleLabel != null) {
+            commitFilesTitleLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        if (commitTable != null) {
+            commitTable.repaint();
+            if (commitTable.getTableHeader() != null) {
+                commitTable.getTableHeader().repaint();
+            }
+        }
+        repaint();
     }
 
     public void refreshAllAsync() {

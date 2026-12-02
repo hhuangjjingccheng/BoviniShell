@@ -27,7 +27,7 @@ import java.util.List;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class ProjectTabBarPanel extends JPanel {
+public class ProjectTabBarPanel extends JPanel implements ThemeRefreshable {
     private MainWindow mainWindow;
     private TerminalModel model;
     private JTabbedPane terminalTabbedPane;
@@ -84,6 +84,11 @@ public class ProjectTabBarPanel extends JPanel {
         lbl2.setForeground(UIManager.getColor("Label.disabledForeground"));
         mockTab2.add(lbl2, BorderLayout.CENTER);
         add(mockTab2);
+    }
+
+    @Override
+    public void refreshTheme() {
+        refreshProjectTabs();
     }
 
     /**

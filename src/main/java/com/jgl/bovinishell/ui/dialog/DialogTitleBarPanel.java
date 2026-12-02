@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ui.dialog;
 
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -24,7 +25,7 @@ import java.awt.event.MouseMotionAdapter;
  * 4. 内置鼠标拖拽窗口移动 (Window Dragging) 引擎，免除各弹窗重复实现；
  * 5. 灵活支持左侧图标、主标题、角标/计数器以及右侧工具栏槽位（如搜索框、快捷按钮）。
  */
-public class DialogTitleBarPanel extends JPanel {
+public class DialogTitleBarPanel extends JPanel implements ThemeRefreshable {
 
     public static final int DEFAULT_HEIGHT = 34;
     public static final int MAC_LEFT_SPACING = 82;
@@ -64,9 +65,9 @@ public class DialogTitleBarPanel extends JPanel {
         setMinimumSize(new Dimension(-1, DEFAULT_HEIGHT));
 
         int leftPad = MacWindowUtils.isMac() ? MAC_LEFT_SPACING : NON_MAC_LEFT_SPACING;
-        // 顶部与底部留白设为 0，外层底部分割线为 1px，形成标准的 CompoundBorder
+        // 顶部与底部留白设为 0，外层底部分割线为 1px 动态描边，随深浅主题实时响应
         setBorder(new CompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(0, leftPad, 0, RIGHT_SPACING)
         ));
 
@@ -113,6 +114,17 @@ public class DialogTitleBarPanel extends JPanel {
 
         // 注册通用窗口拖拽手势
         initWindowDragging();
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (titleLabel != null) {
+            titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        if (badgeLabel != null) {
+            badgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        repaint();
     }
 
     private void initWindowDragging() {

@@ -109,7 +109,7 @@ import java.util.function.Consumer;
  * 不再通过 JavaFX SwingNode 桥接。
  */
 
-public class SwingTerminalPanel extends JPanel {
+public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SwingTerminalPanel.class);
     public static final int MIN_TERMINAL_FONT_SIZE = 8;
     public static final int MAX_TERMINAL_FONT_SIZE = 36;
@@ -1047,6 +1047,11 @@ public class SwingTerminalPanel extends JPanel {
             p = p.getParent();
         }
         return false;
+    }
+
+    @Override
+    public void refreshTheme() {
+        applyTheme();
     }
 
     /**

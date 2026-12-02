@@ -17,6 +17,7 @@ import com.jgl.bovinishell.core.AppLifecycleManager;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.AlignedSliderUI;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.ImageHoverPreviewSupport;
@@ -85,7 +86,7 @@ import java.util.List;
  *   <li>底部：恢复默认、取消、应用与确定操作栏。</li>
  * </ul>
  */
-public class SettingsDialog extends JDialog {
+public class SettingsDialog extends JDialog implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SettingsDialog.class);
 
     private static final int DEFAULT_WIDTH = 860;
@@ -451,7 +452,7 @@ public class SettingsDialog extends JDialog {
         // 1. 左侧侧边栏面板 (搜索框 + 分类导航树，改为主体深色保持 100% 视觉统合，支持底层弹框壁纸透出)
         leftSidebarPanel = new JPanel(new BorderLayout());
         leftSidebarPanel.setPreferredSize(new Dimension(SIDEBAR_WIDTH, -1));
-        leftSidebarPanel.setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()));
+        leftSidebarPanel.setBorder(ThemeUtils.createDynamicMatteBorder(0, 0, 0, 1, ThemeUtils::getHeaderSeparatorColor));
         leftSidebarPanel.setOpaque(false);
         leftSidebarPanel.setBackground(cardBg);
 
@@ -657,7 +658,7 @@ public class SettingsDialog extends JDialog {
         // 3. 底部操作栏
         JPanel bottomBar = new JPanel(new BorderLayout());
         bottomBar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(1, 0, 0, 0, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(10, 16, 10, 16)
         ));
         bottomBar.setOpaque(false);
@@ -4582,8 +4583,45 @@ public class SettingsDialog extends JDialog {
 
     public record SettingsSaveResult(boolean themeChanged, boolean langChanged) {
         public boolean restartNeeded() {
-            return themeChanged || langChanged;
+            // 主题切换已支持类似 IDEA 的实时无重启热生效；仅界面语言变更仍需重启应用
+            return langChanged;
         }
+    }
+
+    @Override
+    public void refreshTheme() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+        if (leftSidebarPanel != null) {
+            leftSidebarPanel.setBackground(cardBg);
+        }
+        if (breadcrumbLabel != null) {
+            breadcrumbLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        if (titleLabel != null) {
+            titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        if (navTree != null) {
+            navTree.repaint();
+        }
+        if (iconColorSettingsSection != null) {
+            iconColorSettingsSection.refreshPreviewForTheme();
+        }
+        syncFrameTranslucencyControls();
+        if (selectionPreviewCard != null) {
+            selectionPreviewCard.repaint();
+        }
+        if (globalSelectionPreviewCard != null) {
+            globalSelectionPreviewCard.repaint();
+        }
+        if (areaWpPreviewCard != null) {
+            areaWpPreviewCard.repaint();
+        }
+        if (dialogWpPreviewCard != null) {
+            dialogWpPreviewCard.repaint();
+        }
+        repaint();
     }
 
     private SettingsSaveResult saveSettings() {
@@ -4604,12 +4642,17 @@ public class SettingsDialog extends JDialog {
         boolean langChanged = !newLang.equalsIgnoreCase(currentRunningLang);
 
         populateConfigFromForm(config, true);
-        ThemeUtils.applySelectionColors(config);
-        IconUtils.applyIconColorConfig(config);
-        repaintAllOpenWindows();
-
         saveConfig(config);
         refreshBaselineSnapshot();
+
+        if (themeChanged) {
+            // 类似 IDEA 实时热切换深浅主题（含平滑过渡动画、全窗口 UI 刷新与 macOS NSAppearance 同步）
+            ThemeUtils.switchThemeLive(newTheme, config);
+        } else {
+            ThemeUtils.applySelectionColors(config);
+            IconUtils.applyIconColorConfig(config);
+            repaintAllOpenWindows();
+        }
 
         // 实时同步全局 SshClient 的心跳保活与客户端空闲超时策略（新建立会话即时生效）
         SshClientManager.syncConnectionProperties(config);

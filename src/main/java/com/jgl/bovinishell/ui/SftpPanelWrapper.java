@@ -43,7 +43,7 @@ import java.util.Map;
  *   <li>两栏协同：支持跨栏拖拽互传、一键上传下载、双向实时同步刷新。</li>
  * </ul>
  */
-public class SftpPanelWrapper extends RoundedCardPanel {
+public class SftpPanelWrapper extends RoundedCardPanel implements ThemeRefreshable {
     private final TerminalAreaController terminalAreaController;
     private final Map<String, SftpBrowserWidget> widgetCache = new HashMap<>();
 
@@ -56,6 +56,18 @@ public class SftpPanelWrapper extends RoundedCardPanel {
     // 顶栏控制组件
     private JLabel titleLabel;
     private SftpBrowserWidget currentRemoteWidget;
+
+    @Override
+    public void refreshTheme() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        if (remoteContainerPanel != null) {
+            remoteContainerPanel.setBackground(cardBg);
+        }
+        if (remoteNoSessionPanel != null) {
+            remoteNoSessionPanel.setBackground(cardBg);
+        }
+        repaint();
+    }
 
     public SftpPanelWrapper() {
         this(null);

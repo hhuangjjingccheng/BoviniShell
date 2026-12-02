@@ -62,7 +62,7 @@ import java.util.List;
  * <p>
  * 完全适配 Eclipse WindowBuilder 可视化设计器。
  */
-public class NotificationPanel extends RoundedCardPanel {
+public class NotificationPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(NotificationPanel.class);
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
 
@@ -86,6 +86,20 @@ public class NotificationPanel extends RoundedCardPanel {
             initEvents();
             AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).addChangeListener(this::repaint);
         }
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (titleLabel != null) {
+            titleLabel.setForeground(UIManager.getColor("Label.foreground"));
+        }
+        if (timelineLabel != null) {
+            timelineLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        if (clearBtn != null) {
+            clearBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        repaint();
     }
 
     /**
