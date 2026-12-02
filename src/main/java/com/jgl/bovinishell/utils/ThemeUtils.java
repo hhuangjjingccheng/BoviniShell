@@ -612,7 +612,7 @@ public class ThemeUtils {
             return Color.WHITE;
         }
         Color muted = UIManager.getColor("Label.disabledForeground");
-        return muted != null ? muted : new Color(0x6C, 0x70, 0x7E);
+        return muted != null ? muted : new Color(0x00, 0x00, 0x00);
     }
 
     /**
