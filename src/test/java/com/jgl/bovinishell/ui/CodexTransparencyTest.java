@@ -154,4 +154,62 @@ public class CodexTransparencyTest {
             panel.close();
         }
     }
+
+    @Test
+    @DisplayName("验证 Ubuntu Bash 粘贴高亮 (SGR 7 反色 / Bracketed Paste) 在透明卡片终端下文字清晰可见，不出现实心白条吞字")
+    public void testBracketedPasteInverseVideoTextRemainsVisible() throws Exception {
+        SwingTerminalPanel panel = new SwingTerminalPanel();
+        try {
+            RoundedCardPanel cardContainer = new RoundedCardPanel(new BorderLayout());
+            cardContainer.add(panel, BorderLayout.CENTER);
+            panel.applyTheme();
+
+            Field widgetF = SwingTerminalPanel.class.getDeclaredField("jediTermWidget");
+            widgetF.setAccessible(true);
+            Object widget = widgetF.get(panel);
+            Method getTp = widget.getClass().getMethod("getTerminalPanel");
+            TerminalPanel tp = (TerminalPanel) getTp.invoke(widget);
+
+            Method getBufM = TerminalPanel.class.getDeclaredMethod("getTerminalTextBuffer");
+            getBufM.setAccessible(true);
+            com.jediterm.terminal.model.TerminalTextBuffer textBuffer =
+                    (com.jediterm.terminal.model.TerminalTextBuffer) getBufM.invoke(tp);
+
+            // 模拟 Ubuntu 22.04 Bash Bracketed Paste (\e[7m) 使用默认配色叠加 INVERSE 属性
+            TextStyle inversePasteStyle = new TextStyle().toBuilder()
+                    .setOption(TextStyle.Option.INVERSE, true)
+                    .build();
+            com.jediterm.terminal.model.TerminalLine line = new com.jediterm.terminal.model.TerminalLine();
+            line.writeString(0, new com.jediterm.terminal.model.CharBuffer("sudo apt update && sudo apt install -y tigervnc"), inversePasteStyle);
+            textBuffer.addLine(line);
+
+            BufferedImage canvas = new BufferedImage(600, 120, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g2 = canvas.createGraphics();
+            g2.setColor(new Color(0x1E, 0x1F, 0x22, 255));
+            g2.fillRect(0, 0, 600, 120);
+
+            tp.setSize(600, 120);
+            tp.paint(g2);
+            g2.dispose();
+
+            // 统计第一行区域内同时存在亮色反色背景像素与深色文字字形像素（证明文字未被 Alpha=0 吞掉）
+            int brightBgPixels = 0;
+            int darkGlyphPixels = 0;
+            for (int y = 2; y < 28; y++) {
+                for (int x = 2; x < 360; x++) {
+                    Color px = new Color(canvas.getRGB(x, y), true);
+                    int lum = (px.getRed() + px.getGreen() + px.getBlue()) / 3;
+                    if (lum >= 200) {
+                        brightBgPixels++;
+                    } else if (lum <= 90 && x > 4 && x < 300 && y > 4 && y < 22) {
+                        darkGlyphPixels++;
+                    }
+                }
+            }
+            assertTrue(brightBgPixels > 200, "反色高亮背景条应正常绘制 (brightBgPixels=" + brightBgPixels + ")");
+            assertTrue(darkGlyphPixels > 60, "反色高亮条内必须绘制出可见的深色文字字形，绝不能呈现全白吞字 (darkGlyphPixels=" + darkGlyphPixels + ")");
+        } finally {
+            panel.close();
+        }
+    }
 }

@@ -841,11 +841,33 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                     super.fillRect(x, y, width, height);
                 }
 
+                private Color resolveOpaqueInverseTextColor() {
+                    if (isDarkTheme) {
+                        Color cardBg = ThemeUtils.getCardBackgroundColor();
+                        return cardBg != null
+                                ? new Color(cardBg.getRed(), cardBg.getGreen(), cardBg.getBlue(), 255)
+                                : new Color(0x1E, 0x1F, 0x22, 255);
+                    }
+                    return Color.WHITE;
+                }
+
                 @Override
                 public void drawChars(char[] data, int offset, int length, int x, int y) {
+                    Color currentColor = getColor();
+                    // 当透明默认背景 (Alpha=0) 因反色渲染 (SGR 7 / Bash Bracketed Paste / 块状光标) 被交换为前景色时，
+                    // 若不恢复不透明反色文字色，会导致整段粘贴命令呈现“实心灰白条 + 文字全透明不可见”。
+                    if (currentColor == null || currentColor.getAlpha() == 0) {
+                        super.setColor(resolveOpaqueInverseTextColor());
+                        try {
+                            super.drawChars(data, offset, length, x, y);
+                        } finally {
+                            super.setColor(currentColor);
+                        }
+                        return;
+                    }
                     if (keywordHighlightEnabled && !currentRunHasCustomStyle
                             && data != null && length > 0 && offset >= 0
-                            && TerminalKeywordHighlighter.isDefaultTerminalForeground(getColor(), isDarkTheme)) {
+                            && TerminalKeywordHighlighter.isDefaultTerminalForeground(currentColor, isDarkTheme)) {
                         if (data != cachedHighlightBuf) {
                             cachedHighlightBuf = data;
                             cachedHighlightColors = TerminalKeywordHighlighter.highlightLine(data, isDarkTheme);
@@ -853,12 +875,11 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                         if (cachedHighlightColors != null && offset < cachedHighlightColors.length) {
                             Color hlColor = cachedHighlightColors[offset];
                             if (hlColor != null) {
-                                Color prevColor = getColor();
                                 super.setColor(hlColor);
                                 try {
                                     super.drawChars(data, offset, length, x, y);
                                 } finally {
-                                    super.setColor(prevColor);
+                                    super.setColor(currentColor);
                                 }
                                 return;
                             }
@@ -869,20 +890,31 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
 
                 @Override
                 public void drawString(String str, int x, int y) {
-                    if (str != null && !str.isEmpty()) {
-                        Font currentFont = getFont();
-                        if (currentFont != null && hasNonDisplayableChar(currentFont, str)) {
-                            Font fallbackFont = FontUtils.getUIFont(currentFont.getStyle(), currentFont.getSize2D());
-                            super.setFont(fallbackFont);
-                            try {
-                                super.drawString(str, x, y);
-                            } finally {
-                                super.setFont(currentFont);
+                    Color currentColor = getColor();
+                    boolean replacedTransparentFg = (currentColor == null || currentColor.getAlpha() == 0);
+                    if (replacedTransparentFg) {
+                        super.setColor(resolveOpaqueInverseTextColor());
+                    }
+                    try {
+                        if (str != null && !str.isEmpty()) {
+                            Font currentFont = getFont();
+                            if (currentFont != null && hasNonDisplayableChar(currentFont, str)) {
+                                Font fallbackFont = FontUtils.getUIFont(currentFont.getStyle(), currentFont.getSize2D());
+                                super.setFont(fallbackFont);
+                                try {
+                                    super.drawString(str, x, y);
+                                } finally {
+                                    super.setFont(currentFont);
+                                }
+                                return;
                             }
-                            return;
+                        }
+                        super.drawString(str, x, y);
+                    } finally {
+                        if (replacedTransparentFg) {
+                            super.setColor(currentColor);
                         }
                     }
-                    super.drawString(str, x, y);
                 }
 
                 @Override

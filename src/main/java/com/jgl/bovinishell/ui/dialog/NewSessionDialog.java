@@ -7,12 +7,16 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.model.domain.ValidationResult;
+import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver;
+import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
+import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
@@ -33,10 +37,19 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.beans.Beans;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 新建/编辑会话对话框 (NewSessionDialog)
@@ -924,7 +937,7 @@ public class NewSessionDialog extends JDialog {
         if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(isSsh || isRemoteDesktop);
         if (lblPortForward != null) lblPortForward.setVisible(isSsh);
         if (portForwardBtn != null) portForwardBtn.setVisible(isSsh);
-        if (testBtn != null) testBtn.setVisible(isSsh || isSerial);
+        if (testBtn != null) testBtn.setVisible(true);
 
         // Serial 专属行显隐
         if (lblSerialPort != null) lblSerialPort.setVisible(isSerial);
@@ -1041,13 +1054,44 @@ public class NewSessionDialog extends JDialog {
     }
 
     /**
-     * 测试 SSH 或串口连接可用性
+     * 统一测试当前所选协议（SSH / 本地终端 / Docker / K8s / 串口 / VNC / RDP）的连接可用性
      */
     private void testConnection() {
-        if (protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 4) {
-            testSerialConnection();
-            return;
+        int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
+        switch (idx) {
+            case 1 -> testLocalConnection();
+            case 2 -> testDockerConnection();
+            case 3 -> testK8sConnection();
+            case 4 -> testSerialConnection();
+            case 5 -> testVncConnection();
+            case 6 -> testRdpConnection();
+            default -> testSshConnection();
         }
+    }
+
+    private void beginTestingUiState() {
+        testBtn.setEnabled(false);
+        testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TESTING));
+    }
+
+    private void finishTestConnection(SessionConfig testCfg, boolean ok, String errorDetail) {
+        SwingUtilities.invokeLater(() -> {
+            testBtn.setEnabled(true);
+            testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
+            postTestConnectionNotification(testCfg, ok, errorDetail);
+            if (ok) {
+                ToastUtils.showToast(NewSessionDialog.this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS));
+            } else {
+                String msg = (errorDetail != null && !errorDetail.isBlank()) ? errorDetail : "";
+                JOptionPane.showMessageDialog(NewSessionDialog.this,
+                        I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED) + msg,
+                        I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
+                        JOptionPane.ERROR_MESSAGE);
+            }
+        });
+    }
+
+    private void testSshConnection() {
         String host = hostField.getText().trim();
         if (host.isEmpty()) {
             JOptionPane.showMessageDialog(this,
@@ -1058,7 +1102,7 @@ public class NewSessionDialog extends JDialog {
             return;
         }
 
-        int port = 22;
+        int port;
         try {
             port = Integer.parseInt(portField.getText().trim());
         } catch (NumberFormatException e) {
@@ -1071,6 +1115,7 @@ public class NewSessionDialog extends JDialog {
         }
 
         SessionConfig testConfig = new SessionConfig();
+        testConfig.setProtocol(SessionConfig.PROTOCOL_SSH);
         testConfig.setName(nameField.getText().trim());
         testConfig.setHost(host);
         testConfig.setPort(port);
@@ -1084,39 +1129,133 @@ public class NewSessionDialog extends JDialog {
             testConfig.setPassword(null);
         }
 
-        testBtn.setEnabled(false);
-        testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TESTING));
-
+        beginTestingUiState();
         AppExecutors.io().execute(() -> {
             SshService testService = new SshService();
             try {
                 boolean ok = testService.connect(testConfig);
                 testService.disconnect();
-                SwingUtilities.invokeLater(() -> {
-                    testBtn.setEnabled(true);
-                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
-                    if (ok) {
-                        postTestConnectionNotification(testConfig, true, null);
-                        ToastUtils.showToast(NewSessionDialog.this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS));
-                    } else {
-                        postTestConnectionNotification(testConfig, false, null);
-                        JOptionPane.showMessageDialog(NewSessionDialog.this,
-                                I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED),
-                                I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
-                                JOptionPane.ERROR_MESSAGE);
-                    }
-                });
+                finishTestConnection(testConfig, ok, null);
             } catch (Exception ex) {
-                SwingUtilities.invokeLater(() -> {
-                    testBtn.setEnabled(true);
-                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
-                    String msg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
-                    postTestConnectionNotification(testConfig, false, msg);
-                    JOptionPane.showMessageDialog(NewSessionDialog.this,
-                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED) + msg,
-                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
-                            JOptionPane.ERROR_MESSAGE);
-                });
+                String msg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                finishTestConnection(testConfig, false, msg);
+            }
+        });
+    }
+
+    private void testLocalConnection() {
+        String rawDir = workingDirField.getText().trim();
+        String effectiveDir = rawDir.isEmpty() ? System.getProperty("user.home", ".") : rawDir;
+        SessionConfig testCfg = new SessionConfig();
+        testCfg.setProtocol(SessionConfig.PROTOCOL_LOCAL);
+        testCfg.setName(nameField.getText().trim().isEmpty() ? "Local Terminal" : nameField.getText().trim());
+        testCfg.setWorkingDirectory(effectiveDir);
+
+        beginTestingUiState();
+        AppExecutors.io().execute(() -> {
+            try {
+                File dir = new File(effectiveDir);
+                if (!dir.exists() || !dir.isDirectory()) {
+                    finishTestConnection(testCfg, false, "工作目录不存在或不是目录: " + effectiveDir);
+                    return;
+                }
+                String[] shellCmd = LocalConnectionProvider.resolveShellCommand();
+                if (shellCmd == null || shellCmd.length == 0 || shellCmd[0].isBlank()) {
+                    finishTestConnection(testCfg, false, "未检测到可用的本地 Shell 解释器");
+                    return;
+                }
+                File shellBin = new File(shellCmd[0]);
+                if (shellBin.isAbsolute() && (!shellBin.isFile() || !shellBin.canExecute())) {
+                    finishTestConnection(testCfg, false, "本地 Shell 不可执行: " + shellCmd[0]);
+                    return;
+                }
+                finishTestConnection(testCfg, true, null);
+            } catch (Exception ex) {
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
+            }
+        });
+    }
+
+    private void testDockerConnection() {
+        String container = hostField.getText().trim();
+        if (container.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "请输入目标 Docker 容器名称或 ID",
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+            hostField.requestFocusInWindow();
+            return;
+        }
+        SessionConfig testCfg = new SessionConfig();
+        testCfg.setProtocol(SessionConfig.PROTOCOL_DOCKER);
+        testCfg.setName(nameField.getText().trim());
+        testCfg.setContainerId(container);
+        testCfg.setHost(container);
+
+        beginTestingUiState();
+        AppExecutors.io().execute(() -> {
+            try {
+                String out = runProbeCommand(List.of("docker", "inspect", "--format", "{{.State.Running}}", container), 6);
+                if ("true".equalsIgnoreCase(out.trim())) {
+                    finishTestConnection(testCfg, true, null);
+                } else {
+                    finishTestConnection(testCfg, false, "容器未处于运行状态 (Running=" + out.trim() + ")");
+                }
+            } catch (Exception ex) {
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
+            }
+        });
+    }
+
+    private void testK8sConnection() {
+        String pod = hostField.getText().trim();
+        if (pod.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "请输入目标 Kubernetes Pod 名称",
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+            hostField.requestFocusInWindow();
+            return;
+        }
+        String ns = portField.getText().trim();
+        String namespace = ns.isEmpty() ? "default" : ns;
+        String containerName = usernameField.getText().trim();
+
+        SessionConfig testCfg = new SessionConfig();
+        testCfg.setProtocol(SessionConfig.PROTOCOL_K8S);
+        testCfg.setName(nameField.getText().trim());
+        testCfg.setK8sPodName(pod);
+        testCfg.setK8sNamespace(namespace);
+        testCfg.setContainerId(containerName);
+        testCfg.setHost(pod);
+
+        beginTestingUiState();
+        AppExecutors.io().execute(() -> {
+            try {
+                String phase = runProbeCommand(
+                        List.of("kubectl", "get", "pod", pod, "-n", namespace, "-o", "jsonpath={.status.phase}"),
+                        6
+                ).trim();
+                if (!"Running".equalsIgnoreCase(phase)) {
+                    finishTestConnection(testCfg, false, "Pod 当前状态为: " + (phase.isEmpty() ? "Unknown" : phase));
+                    return;
+                }
+                if (!containerName.isEmpty()) {
+                    String containers = runProbeCommand(
+                            List.of("kubectl", "get", "pod", pod, "-n", namespace, "-o", "jsonpath={.spec.containers[*].name}"),
+                            6
+                    ).trim();
+                    boolean matched = false;
+                    for (String c : containers.split("\\s+")) {
+                        if (containerName.equals(c)) {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched) {
+                        finishTestConnection(testCfg, false, "Pod 中未找到指定容器: " + containerName);
+                        return;
+                    }
+                }
+                finishTestConnection(testCfg, true, null);
+            } catch (Exception ex) {
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
             }
         });
     }
@@ -1133,8 +1272,7 @@ public class NewSessionDialog extends JDialog {
         }
         SessionConfig testCfg = new SessionConfig();
         populateSerialFields(testCfg, serialPort);
-        testBtn.setEnabled(false);
-        testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TESTING));
+        beginTestingUiState();
 
         AppExecutors.io().execute(() -> {
             SerialPortDiscoveryService svc = AppContext.getService(SerialPortDiscoveryService.class);
@@ -1142,28 +1280,164 @@ public class NewSessionDialog extends JDialog {
                 svc = new SerialPortDiscoveryService();
             }
             try (SerialPortChannel ch = svc.openChannel(SerialLineConfig.fromSessionConfig(testCfg))) {
-                boolean ok = ch.isOpen();
-                SwingUtilities.invokeLater(() -> {
-                    testBtn.setEnabled(true);
-                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
-                    postTestConnectionNotification(testCfg, ok, null);
-                    if (ok) {
-                        ToastUtils.showToast(NewSessionDialog.this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS));
-                    }
-                });
+                finishTestConnection(testCfg, ch.isOpen(), null);
             } catch (Exception ex) {
-                SwingUtilities.invokeLater(() -> {
-                    testBtn.setEnabled(true);
-                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
-                    String msg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
-                    postTestConnectionNotification(testCfg, false, msg);
-                    JOptionPane.showMessageDialog(NewSessionDialog.this,
-                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED) + msg,
-                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
-                            JOptionPane.ERROR_MESSAGE);
-                });
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
             }
         });
+    }
+
+    private void testVncConnection() {
+        String host = hostField.getText().trim();
+        if (host.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
+            hostField.requestFocusInWindow();
+            return;
+        }
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().trim());
+            if (port < 1 || port > 65535) {
+                throw new NumberFormatException("Port out of range");
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
+            portField.requestFocusInWindow();
+            return;
+        }
+
+        SessionConfig testCfg = new SessionConfig();
+        testCfg.setProtocol(SessionConfig.PROTOCOL_VNC);
+        testCfg.setName(nameField.getText().trim());
+        testCfg.setHost(host);
+        testCfg.setPort(port);
+        testCfg.setPassword(new String(passwordField.getPassword()));
+        testCfg.setJumpSessionId(getSelectedJumpSessionId());
+        testCfg.setRemoteDesktopColorDepth(getSelectedDesktopColorDepth());
+
+        beginTestingUiState();
+        AppExecutors.io().execute(() -> {
+            try (RfbVncClient vncClient = new RfbVncClient(testCfg)) {
+                vncClient.connect();
+                finishTestConnection(testCfg, vncClient.isConnected(), null);
+            } catch (Exception ex) {
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
+            }
+        });
+    }
+
+    private void testRdpConnection() {
+        String host = hostField.getText().trim();
+        if (host.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
+            hostField.requestFocusInWindow();
+            return;
+        }
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().trim());
+            if (port < 1 || port > 65535) {
+                throw new NumberFormatException("Port out of range");
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
+            portField.requestFocusInWindow();
+            return;
+        }
+
+        SessionConfig testCfg = new SessionConfig();
+        testCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        testCfg.setName(nameField.getText().trim());
+        testCfg.setHost(host);
+        testCfg.setPort(port);
+        testCfg.setUsername(usernameField.getText().trim());
+        testCfg.setRdpDomain(rdpDomainField.getText().trim());
+        testCfg.setJumpSessionId(getSelectedJumpSessionId());
+
+        beginTestingUiState();
+        AppExecutors.io().execute(() -> {
+            try (ResolvedEndpoint ep = new SshTunnelEndpointResolver().resolve(testCfg)) {
+                probeRdpEndpoint(ep.getConnectHost(), ep.getConnectPort(), 5000);
+                finishTestConnection(testCfg, true, null);
+            } catch (Exception ex) {
+                finishTestConnection(testCfg, false, ex.getMessage() != null ? ex.getMessage() : ex.toString());
+            }
+        });
+    }
+
+    /**
+     * 对目标 RDP 端口执行 TCP 连通性与标准 X.224 (TPKT/COTP) 协议握手探活。
+     */
+    public static void probeRdpEndpoint(String host, int port, int timeoutMs) throws IOException {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), timeoutMs);
+            socket.setSoTimeout(timeoutMs);
+            // 标准 RDP X.224 Connection Request (TPKT v3, len=19, COTP CR + RDP_NEG_REQ)
+            byte[] x224NegReq = new byte[]{
+                    0x03, 0x00, 0x00, 0x13,
+                    0x0E, (byte) 0xE0, 0x00, 0x00, 0x00, 0x00, 0x00,
+                    0x01, 0x00, 0x08, 0x00, 0x03, 0x00, 0x00, 0x00
+            };
+            OutputStream out = socket.getOutputStream();
+            out.write(x224NegReq);
+            out.flush();
+
+            InputStream in = socket.getInputStream();
+            byte[] header = in.readNBytes(4);
+            if (header.length < 4 || header[0] != 0x03) {
+                throw new IOException("目标端口未返回有效的 RDP (TPKT/X.224) 握手响应");
+            }
+        }
+    }
+
+    private static String runProbeCommand(List<String> command, int timeoutSeconds) throws IOException {
+        ProcessBuilder pb = new ProcessBuilder(command);
+        pb.redirectErrorStream(true);
+        Process proc = pb.start();
+        CompletableFuture<byte[]> outputFuture = CompletableFuture.supplyAsync(() -> {
+            try (InputStream is = proc.getInputStream()) {
+                return is.readAllBytes();
+            } catch (IOException ex) {
+                return new byte[0];
+            }
+        }, AppExecutors.virtualIo());
+        try {
+            boolean finished = proc.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+            if (!finished) {
+                proc.destroyForcibly();
+                throw new IOException("探测命令超时 (" + timeoutSeconds + "s): " + String.join(" ", command));
+            }
+            byte[] bytes = outputFuture.get(2, TimeUnit.SECONDS);
+            String output = new String(bytes, StandardCharsets.UTF_8).trim();
+            if (proc.exitValue() != 0) {
+                throw new IOException(output.isEmpty() ? ("命令退出码: " + proc.exitValue()) : output);
+            }
+            return output;
+        } catch (InterruptedException ie) {
+            proc.destroyForcibly();
+            Thread.currentThread().interrupt();
+            throw new IOException("探测命令被中断", ie);
+        } catch (IOException ioe) {
+            throw ioe;
+        } catch (Exception ex) {
+            throw new IOException("读取探测命令输出失败: " + ex.getMessage(), ex);
+        } finally {
+            if (proc.isAlive()) {
+                proc.destroyForcibly();
+            }
+        }
     }
 
     private void populateSerialFields(SessionConfig config, String serialPort) {
@@ -1216,11 +1490,11 @@ public class NewSessionDialog extends JDialog {
      */
     public static void postTestConnectionNotification(SessionConfig config, boolean success, String errorDetail) {
         String target;
-        if (config != null && config.isSerial()) {
+        if (config != null && (config.isSerial() || config.isLocal() || config.isDocker() || config.isK8s())) {
             target = config.getDisplayName();
         } else {
             String host = config != null && config.getHost() != null ? config.getHost().trim() : "";
-            int port = config != null && config.getPort() > 0 ? config.getPort() : AppConstants.DEFAULT_SSH_PORT;
+            int port = config != null ? config.getEffectivePort() : AppConstants.DEFAULT_SSH_PORT;
             String user = config != null && config.getUsername() != null ? config.getUsername().trim() : "";
             String name = config != null && config.getName() != null ? config.getName().trim() : "";
             String endpoint = (user.isEmpty() ? "" : user + "@") + host + ":" + port;

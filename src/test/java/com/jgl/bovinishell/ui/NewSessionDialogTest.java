@@ -155,7 +155,7 @@ public class NewSessionDialogTest {
             assertTrue(dialog.getTestBtn().isVisible(), "SSH 模式下左下角测试连接按钮应可见");
             assertFalse(dialog.getWorkingDirField().getParent().isVisible(), "SSH 模式下本地工作目录面板应隐藏");
 
-            // 2. 切换至「本地终端」(index 1)，验证表单立即切换
+            // 2. 切换至「本地终端」(index 1)，验证表单立即切换且保留测试连接按钮
             protocolBtn.setSelectedIndex(1);
             assertTrue(dialog.getWorkingDirField().getParent().isVisible(), "切换至本地终端后，工作目录面板必须立即显示");
             assertFalse(dialog.getHostField().isVisible(), "切换至本地终端后，主机输入框必须立即隐藏");
@@ -164,7 +164,7 @@ public class NewSessionDialogTest {
             assertFalse(dialog.getAuthTypeSelectBtn().isVisible(), "切换至本地终端后，认证方式下拉框必须立即隐藏");
             assertFalse(dialog.getJumpHostSelectBtn().isVisible(), "切换至本地终端后，跳板机下拉框必须立即隐藏");
             assertFalse(dialog.getPortForwardBtn().isVisible(), "切换至本地终端后，端口转发按钮必须立即隐藏");
-            assertFalse(dialog.getTestBtn().isVisible(), "切换至本地终端后，左下角测试连接按钮必须立即隐藏");
+            assertTrue(dialog.getTestBtn().isVisible(), "本地终端模式下左下角测试连接按钮应保持可见");
             assertEquals("Local Terminal", dialog.getNameField().getText(), "切换至本地终端后应自动填充默认名称 Local Terminal");
 
             // 3. 从「本地终端」切换回「SSH 远程连接」(index 0)，验证表单立即恢复为 SSH 模式
@@ -186,7 +186,7 @@ public class NewSessionDialogTest {
             assertFalse(dialog.getPortField().isVisible(), "Docker 模式下端口输入框应隐藏");
             assertTrue(dialog.getUsernameField().isVisible(), "Docker 模式下执行用户输入框应可见");
             assertFalse(dialog.getAuthTypeSelectBtn().isVisible(), "Docker 模式下认证方式应隐藏");
-            assertFalse(dialog.getTestBtn().isVisible(), "Docker 模式下测试连接按钮应隐藏");
+            assertTrue(dialog.getTestBtn().isVisible(), "Docker 模式下左下角测试连接按钮应可见");
             assertEquals("Docker Container", dialog.getNameField().getText());
 
             // 5. 切换至「Kubernetes Pod 直连」(index 3)
@@ -195,7 +195,20 @@ public class NewSessionDialogTest {
             assertTrue(dialog.getPortField().isVisible(), "K8s 模式下命名空间输入框应可见");
             assertEquals("default", dialog.getPortField().getText(), "K8s 模式下命名空间应默认填充 default");
             assertTrue(dialog.getUsernameField().isVisible(), "K8s 模式下容器名输入框应可见");
+            assertTrue(dialog.getTestBtn().isVisible(), "K8s 模式下左下角测试连接按钮应可见");
             assertEquals("Kubernetes Pod", dialog.getNameField().getText());
+
+            // 6. 切换至「串口调试」(index 4)、「VNC」(index 5) 与「RDP」(index 6)，测试连接按钮均应可见
+            protocolBtn.setSelectedIndex(4);
+            assertTrue(dialog.getTestBtn().isVisible(), "串口调试模式下测试连接按钮应可见");
+
+            protocolBtn.setSelectedIndex(5);
+            assertTrue(dialog.getTestBtn().isVisible(), "VNC 模式下测试连接按钮应可见");
+            assertEquals("5900", dialog.getPortField().getText());
+
+            protocolBtn.setSelectedIndex(6);
+            assertTrue(dialog.getTestBtn().isVisible(), "RDP 模式下测试连接按钮应可见");
+            assertEquals("3389", dialog.getPortField().getText());
         } finally {
             dialog.dispose();
         }
@@ -231,5 +244,38 @@ public class NewSessionDialogTest {
         assertTrue(errItem.getTitle().contains("root@47.116.42.175:22"));
         assertTrue(errItem.getSubtitle().contains("Auth failed"));
         assertNotNull(owner);
+    }
+
+    @Test
+    @DisplayName("验证 RDP 测试连接探活：合法 TPKT/X.224 响应通过，非 RDP 协议响应拒绝")
+    void testProbeRdpEndpointHandshake() throws Exception {
+        try (java.net.ServerSocket validRdp = new java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1"));
+             java.net.ServerSocket invalidProto = new java.net.ServerSocket(0, 2, java.net.InetAddress.getByName("127.0.0.1"))) {
+
+            Thread validThread = Thread.ofVirtual().start(() -> {
+                try (java.net.Socket s = validRdp.accept()) {
+                    s.getInputStream().readNBytes(19);
+                    // 标准 TPKT v3 + X.224 Connection Confirm 响应头
+                    s.getOutputStream().write(new byte[]{0x03, 0x00, 0x00, 0x0B, 0x06, (byte) 0xD0, 0x00, 0x00, 0x12, 0x34, 0x00});
+                    s.getOutputStream().flush();
+                } catch (Exception ignored) {
+                }
+            });
+
+            Thread invalidThread = Thread.ofVirtual().start(() -> {
+                try (java.net.Socket s = invalidProto.accept()) {
+                    s.getOutputStream().write("HTTP/1.1 200 OK\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                    s.getOutputStream().flush();
+                } catch (Exception ignored) {
+                }
+            });
+
+            assertDoesNotThrow(() -> NewSessionDialog.probeRdpEndpoint("127.0.0.1", validRdp.getLocalPort(), 3000));
+            assertThrows(java.io.IOException.class,
+                    () -> NewSessionDialog.probeRdpEndpoint("127.0.0.1", invalidProto.getLocalPort(), 3000));
+
+            validThread.join(2000);
+            invalidThread.join(2000);
+        }
     }
 }
