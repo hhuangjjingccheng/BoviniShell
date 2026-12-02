@@ -1,81 +1,125 @@
 package com.jgl.bovinishell.config;
 
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 
 import javax.swing.*;
 import java.awt.Color;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * 全局 SVG 矢量图标强类型枚举 (AppIcons)。
  * <p>
- * 集中管理应用内所有 SVG 资源文件、语义化命名以及全局统一的图标尺寸标准规范。
+ * 集中管理应用内所有 SVG 资源文件、语义化分类/名称、标准化着色键以及全局统一的图标尺寸标准规范。
  */
 public enum AppIcons {
-    // 基础操作与功能图标
-    ADD_ROUNDED("add-rounded.svg"),
-    AI("ai.svg"),
-    APP("app.svg"),
-    ARRANGE("arrange.svg"),
-    ARROW_DOWN("arrow-down.svg"),
-    ARROW_UP("arrow-up.svg"),
-    ARROW("arrow.svg"),
-    COMPUTER("computer.svg"),
-    COMPUTER_BOX("boxicons--computer.svg"),
-    EDIT("edit.svg"),
-    CASE("case.svg"),
-    CHEVRON_DOWN("chevron-down.svg"),
-    CLOUD_SYNC("git-commit.svg"),
-    CLOSE_ROUNDED("close-rounded.svg"),
-    CLOSE_SMALL("close-rounded.svg"),
-    DOWNLOAD("download.svg"),
-    DIFF("diff.svg"),
-    ROLLBACK("rollback.svg"),
-    EYE("eye.svg"),
-    EYE_CLOSE("eye-close.svg"),
-    FILE("file.svg"),
-    FILE_SHELL("file-type-shell.svg"),
-    FLASH("flash.svg"),
-    FOLDER("folder.svg"),
-    FOLDER_SCRIPT("folder-and-script.svg"),
-    FORMAT("format.svg"),
-    GIT("git.svg"),
-    GIT_COMMIT("git-commit.svg"),
-    HOLLOW_CIRCLE("hollow--circle.svg"),
-    JAR("jar.svg"),
-    KEY("key.svg"),
-    TAG_MINUS("mage--tag-minus-fill.svg"),
-    FOLDER_OUTLINE("material-symbols--folder-outline.svg"),
-    FILE_OUTLINE("mdi--file-outline.svg"),
-    MDI_MINIMIZE("mdi--minimize.svg"),
-    MDI_LIGHT_FILE("mdi-light--file.svg"),
-    MINIMIZE("minimize.svg"),
-    MINUS("minus.svg"),
-    MORE_VERTICAL("more-vertical.svg"),
-    NOTICE("notice.svg"),
-    NOTICE_ACTIVE("notice-active.svg"),
-    REFRESH("refresh.svg"),
-    SEARCH("search.svg"),
-    SETTING("setting.svg"),
-    SFTP("sftp.svg"),
-    SHELL_SOLID("shell-solid.svg"),
-    SWITCH_LEFT("switch-left-rounded.svg"),
-    SWITCH_RIGHT("switch-right-rounded.svg"),
-    TERMINAL("terminal.svg"),
-    TRANSMISSION("transmission.svg"),
-    TRANSMISSION_UPLOAD("transmission-upload.svg"),
-    UBUNTU("ubuntu.svg"),
-    UPLOAD("upload.svg"),
-    WINDOW("window.svg"),
-    YAML("yaml.svg"),
-    RECORD("record.svg"),
-    PLAY("play.svg"),
-    PAUSE("pause.svg"),
-    STOP("stop.svg"),
-    PLAYBOOK("playbook.svg"),
-    SHIELD_KEY("shield-key.svg"),
-    CONTAINER("container.svg");
+    // 导航与界面
+    APP("app.svg", IconCategory.NAVIGATION, "应用", "App"),
+    ARRANGE("arrange.svg", IconCategory.NAVIGATION, "平铺排版", "Arrange"),
+    MORE_VERTICAL("more-vertical.svg", IconCategory.NAVIGATION, "更多菜单", "More"),
+    NOTICE("notice.svg", IconCategory.NAVIGATION, "通知", "Notice"),
+    NOTICE_ACTIVE("notice-active.svg", IconCategory.NAVIGATION, "未读通知", "Notice Active"),
+    SETTING("setting.svg", IconCategory.NAVIGATION, "设置", "Settings"),
+    WINDOW("window.svg", IconCategory.NAVIGATION, "窗口", "Window"),
+    MINIMIZE("minimize.svg", IconCategory.NAVIGATION, "最小化", "Minimize"),
+    MDI_MINIMIZE("mdi--minimize.svg", IconCategory.NAVIGATION, "收起窗口", "Collapse"),
+
+    // 终端与运维
+    TERMINAL("terminal.svg", IconCategory.TERMINAL_OPS, "终端", "Terminal"),
+    SHELL_SOLID("shell-solid.svg", IconCategory.TERMINAL_OPS, "命令编辑器", "Shell Editor"),
+    FILE_SHELL("file-type-shell.svg", IconCategory.TERMINAL_OPS, "Shell 脚本", "Shell Script"),
+    COMPUTER("computer.svg", IconCategory.TERMINAL_OPS, "服务器/系统信息", "Server / System"),
+    COMPUTER_BOX("boxicons--computer.svg", IconCategory.TERMINAL_OPS, "主机(方框)", "Host Box"),
+    UBUNTU("ubuntu.svg", IconCategory.TERMINAL_OPS, "Linux 会话", "Linux Session"),
+    AI("ai.svg", IconCategory.TERMINAL_OPS, "AI / MCP", "AI / MCP"),
+    KEY("key.svg", IconCategory.TERMINAL_OPS, "密钥管理", "SSH Key"),
+    SHIELD_KEY("shield-key.svg", IconCategory.TERMINAL_OPS, "安全鉴权", "Shield Key"),
+    PLAYBOOK("playbook.svg", IconCategory.TERMINAL_OPS, "运维剧本", "Playbook"),
+    CONTAINER("container.svg", IconCategory.TERMINAL_OPS, "容器", "Container"),
+    FLASH("flash.svg", IconCategory.TERMINAL_OPS, "快速执行", "Quick Run"),
+
+    // 文件与传输
+    FOLDER("folder.svg", IconCategory.FILE_SFTP, "文件夹", "Folder"),
+    FOLDER_OUTLINE("material-symbols--folder-outline.svg", IconCategory.FILE_SFTP, "线框文件夹", "Folder Outline"),
+    FOLDER_SCRIPT("folder-and-script.svg", IconCategory.FILE_SFTP, "脚本目录", "Script Folder"),
+    FILE("file.svg", IconCategory.FILE_SFTP, "文件", "File"),
+    FILE_OUTLINE("mdi--file-outline.svg", IconCategory.FILE_SFTP, "线框文件", "File Outline"),
+    MDI_LIGHT_FILE("mdi-light--file.svg", IconCategory.FILE_SFTP, "轻线文件", "Light File"),
+    JAR("jar.svg", IconCategory.FILE_SFTP, "归档/默认图标", "Archive / Default"),
+    YAML("yaml.svg", IconCategory.FILE_SFTP, "YAML 配置", "YAML"),
+    SFTP("sftp.svg", IconCategory.FILE_SFTP, "SFTP 传输", "SFTP"),
+    UPLOAD("upload.svg", IconCategory.FILE_SFTP, "上传", "Upload"),
+    DOWNLOAD("download.svg", IconCategory.FILE_SFTP, "下载", "Download"),
+    TRANSMISSION("transmission.svg", IconCategory.FILE_SFTP, "下载状态", "Download Status"),
+    TRANSMISSION_UPLOAD("transmission-upload.svg", IconCategory.FILE_SFTP, "上传状态", "Upload Status"),
+
+    // 编辑与操作
+    ADD_ROUNDED("add-rounded.svg", IconCategory.ACTION_EDIT, "新建/添加", "Add"),
+    MINUS("minus.svg", IconCategory.ACTION_EDIT, "删除/折叠", "Minus / Remove"),
+    CLOSE_ROUNDED("close-rounded.svg", IconCategory.ACTION_EDIT, "关闭", "Close"),
+    CLOSE_SMALL("close-rounded.svg", IconCategory.ACTION_EDIT, "关闭(小)", "Close Small"),
+    EDIT("edit.svg", IconCategory.ACTION_EDIT, "编辑/重命名", "Edit"),
+    FORMAT("format.svg", IconCategory.ACTION_EDIT, "代码格式化", "Format"),
+    SEARCH("search.svg", IconCategory.ACTION_EDIT, "搜索", "Search"),
+    CASE("case.svg", IconCategory.ACTION_EDIT, "区分大小写", "Match Case"),
+    REFRESH("refresh.svg", IconCategory.ACTION_EDIT, "刷新", "Refresh"),
+    EYE("eye.svg", IconCategory.ACTION_EDIT, "显示", "Show"),
+    EYE_CLOSE("eye-close.svg", IconCategory.ACTION_EDIT, "隐藏", "Hide"),
+    TAG_MINUS("mage--tag-minus-fill.svg", IconCategory.ACTION_EDIT, "清除标签", "Clear Tag"),
+
+    // Git 与云同步
+    GIT("git.svg", IconCategory.GIT_SYNC, "Git 历史", "Git Log"),
+    CLOUD_SYNC("git-commit.svg", IconCategory.GIT_SYNC, "提交 / 云同步", "Commit / Sync"),
+    GIT_COMMIT("git-commit.svg", IconCategory.GIT_SYNC, "Git 提交", "Git Commit"),
+    DIFF("diff.svg", IconCategory.GIT_SYNC, "差异对比", "Diff"),
+    ROLLBACK("rollback.svg", IconCategory.GIT_SYNC, "回滚", "Rollback"),
+
+    // 控制与方向
+    ARROW("arrow.svg", IconCategory.MEDIA_ARROW, "方向箭头", "Arrow"),
+    ARROW_UP("arrow-up.svg", IconCategory.MEDIA_ARROW, "向上箭头", "Arrow Up"),
+    ARROW_DOWN("arrow-down.svg", IconCategory.MEDIA_ARROW, "向下箭头", "Arrow Down"),
+    CHEVRON_DOWN("chevron-down.svg", IconCategory.MEDIA_ARROW, "下拉尖角", "Chevron Down"),
+    SWITCH_LEFT("switch-left-rounded.svg", IconCategory.MEDIA_ARROW, "向左切换", "Switch Left"),
+    SWITCH_RIGHT("switch-right-rounded.svg", IconCategory.MEDIA_ARROW, "向右切换", "Switch Right"),
+    RECORD("record.svg", IconCategory.MEDIA_ARROW, "录制", "Record"),
+    PLAY("play.svg", IconCategory.MEDIA_ARROW, "播放/运行", "Play"),
+    PAUSE("pause.svg", IconCategory.MEDIA_ARROW, "暂停", "Pause"),
+    STOP("stop.svg", IconCategory.MEDIA_ARROW, "停止", "Stop"),
+    HOLLOW_CIRCLE("hollow--circle.svg", IconCategory.MEDIA_ARROW, "空心圆点", "Circle");
+
+    /**
+     * SVG 图标语义分类
+     */
+    public enum IconCategory {
+        NAVIGATION("导航与界面", "Navigation & UI"),
+        TERMINAL_OPS("终端与运维", "Terminal & Ops"),
+        FILE_SFTP("文件与传输", "Files & SFTP"),
+        ACTION_EDIT("编辑与操作", "Actions & Edit"),
+        GIT_SYNC("Git 与云同步", "Git & Sync"),
+        MEDIA_ARROW("控制与方向", "Controls & Arrows");
+
+        private final String labelZh;
+        private final String labelEn;
+
+        IconCategory(String labelZh, String labelEn) {
+            this.labelZh = labelZh;
+            this.labelEn = labelEn;
+        }
+
+        public String getLabel() {
+            return I18nUtils.isEnglish() ? labelEn : labelZh;
+        }
+
+        public String getLabel(boolean english) {
+            return english ? labelEn : labelZh;
+        }
+    }
 
     /**
      * 图标标准尺寸体系规范
@@ -89,18 +133,74 @@ public enum AppIcons {
     public static final int SIZE_XLARGE = 24;  // 弹窗主视觉、欢迎页特性图标
 
     private final String fileName;
+    private final IconCategory category;
+    private final String labelZh;
+    private final String labelEn;
     private static final Map<String, AppIcons> LOOKUP_MAP = new HashMap<>();
+    private static final List<AppIcons> DISTINCT_SVG_ICONS;
 
     static {
+        Map<String, AppIcons> distinctByFile = new LinkedHashMap<>();
         for (AppIcons icon : values()) {
-            LOOKUP_MAP.put(icon.fileName.toLowerCase(), icon);
-            String nameWithoutExt = icon.fileName.substring(0, icon.fileName.lastIndexOf('.')).toLowerCase();
+            String lower = icon.fileName.toLowerCase(Locale.ROOT);
+            LOOKUP_MAP.put(lower, icon);
+            String nameWithoutExt = lower.substring(0, lower.lastIndexOf('.'));
             LOOKUP_MAP.put(nameWithoutExt, icon);
+            LOOKUP_MAP.put(icon.name().toLowerCase(Locale.ROOT), icon);
+            distinctByFile.putIfAbsent(lower, icon);
         }
+        DISTINCT_SVG_ICONS = Collections.unmodifiableList(new ArrayList<>(distinctByFile.values()));
     }
 
-    AppIcons(String fileName) {
+    AppIcons(String fileName, IconCategory category, String labelZh, String labelEn) {
         this.fileName = fileName;
+        this.category = category;
+        this.labelZh = labelZh;
+        this.labelEn = labelEn;
+    }
+
+    /**
+     * 获取去重后的所有独立 SVG 图标枚举列表（按底层 SVG 文件名去重，共 60 个独立矢量图标）。
+     */
+    public static List<AppIcons> getDistinctSvgIcons() {
+        return DISTINCT_SVG_ICONS;
+    }
+
+    /**
+     * 获取图标用于配置持久化的规范键名（统一使用小写 SVG 文件名，保证同文件别名如 CLOUD_SYNC/GIT_COMMIT 共享配色）。
+     */
+    public String getColorKey() {
+        return fileName.toLowerCase(Locale.ROOT);
+    }
+
+    public IconCategory getCategory() {
+        return category;
+    }
+
+    public String getDisplayLabel() {
+        return I18nUtils.isEnglish() ? labelEn : labelZh;
+    }
+
+    public String getDisplayLabel(boolean english) {
+        return english ? labelEn : labelZh;
+    }
+
+    /**
+     * 将外部传入的图标键（枚举名或文件名）规范化为统一的着色键。
+     */
+    public static String normalizeColorKey(String rawKey) {
+        if (rawKey == null || rawKey.isBlank()) {
+            return "";
+        }
+        String clean = rawKey.trim().toLowerCase(Locale.ROOT);
+        if (clean.startsWith("icon/")) {
+            clean = clean.substring(5);
+        }
+        AppIcons matched = LOOKUP_MAP.get(clean);
+        if (matched != null) {
+            return matched.getColorKey();
+        }
+        return clean.endsWith(".svg") ? clean : clean + ".svg";
     }
 
     /**
@@ -186,6 +286,18 @@ public enum AppIcons {
     }
 
     /**
+     * 获取按指定角度顺时针旋转后的矢量图标（支持自定义着色；color 为 null 时保持默认纯白）
+     *
+     * @param angleDegrees 顺时针旋转角度（如 90 度）
+     * @param size         图标尺寸
+     * @param color        目标颜色
+     * @return 旋转后的 Icon 实例
+     */
+    public Icon getRotated(double angleDegrees, int size, Color color) {
+        return IconUtils.getRotatedIcon(this, angleDegrees, size, color);
+    }
+
+    /**
      * 获取按指定角度顺时针旋转后的纯白矢量图标
      *
      * @param angleDegrees 顺时针旋转角度
@@ -195,6 +307,19 @@ public enum AppIcons {
      */
     public Icon getRotated(double angleDegrees, int width, int height) {
         return IconUtils.getRotatedIcon(this, angleDegrees, width, height);
+    }
+
+    /**
+     * 获取按指定角度顺时针旋转后的矢量图标（支持自定义着色；color 为 null 时保持默认纯白）
+     *
+     * @param angleDegrees 顺时针旋转角度
+     * @param width        宽度
+     * @param height       高度
+     * @param color        目标颜色
+     * @return 旋转后的 Icon 实例
+     */
+    public Icon getRotated(double angleDegrees, int width, int height, Color color) {
+        return IconUtils.getRotatedIcon(this, angleDegrees, width, height, color);
     }
 
     /**

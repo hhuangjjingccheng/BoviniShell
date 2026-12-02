@@ -37,12 +37,15 @@ public class FarRightBarPanel extends JPanel {
     private boolean hasUnreadErrorNotification = false;
 
     public static class RightToolIconButton extends JButton {
+        private final AppIcons appIcon;
+
         public RightToolIconButton() {
             this(AppIcons.COMPUTER, I18nUtils.getString(I18nKeys.COMMON_INFO));
         }
 
         public RightToolIconButton(AppIcons icon, String tooltip) {
-            setIcon(icon.get(AppIcons.SIZE_LARGE));
+            this.appIcon = icon != null ? icon : AppIcons.COMPUTER;
+            refreshThemeIcon();
             setToolTipText(tooltip);
             putClientProperty("JButton.buttonType", "toolBarButton");
             setFocusable(false);
@@ -55,6 +58,18 @@ public class FarRightBarPanel extends JPanel {
 
         public RightToolIconButton(String iconName, String tooltip) {
             this(AppIcons.fromFileName(iconName), tooltip);
+        }
+
+        public void refreshThemeIcon() {
+            if (appIcon != null) {
+                setIcon(appIcon.get(AppIcons.SIZE_LARGE));
+            }
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            refreshThemeIcon();
         }
 
         @Override

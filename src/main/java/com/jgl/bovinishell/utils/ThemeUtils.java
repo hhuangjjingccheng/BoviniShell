@@ -331,12 +331,8 @@ public class ThemeUtils {
         // 注册 BoviniShell 语义色彩设计令牌字典
         registerSemanticTokens(isDark);
 
-        // 全局配置 FlatSVGIcon 颜色过滤器：强制所有 SVG 矢量图标渲染为纯白色
-        FlatSVGIcon.ColorFilter.getInstance().setMapper(color -> {
-            if (color == null) return Color.WHITE;
-            int a = color.getAlpha();
-            return a == 0 ? color : new Color(255, 255, 255, a);
-        });
+        // 全局配置 FlatSVGIcon 颜色过滤器（自动遵循当前深浅主题默认色及用户自定义全局/单图标颜色）
+        IconUtils.applyIconColorConfig(getAppConfig());
 
         // 全局注册基于设计规范的标准圆角弧度
         configureGlobalArcStyles();
@@ -603,5 +599,32 @@ public class ThemeUtils {
     public static Color getPingColor() {
         Color c = UIManager.getColor("Bovini.ping");
         return c != null ? c : (isDark() ? new Color(0x64, 0xD2, 0xFF) : new Color(0x00, 0xBE, 0xBE));
+    }
+
+    /**
+     * 获取当前主题下未自定义时的默认 SVG 图标颜色。
+     * <p>
+     * 深色主题返回纯白 ({@link Color#WHITE})；
+     * 浅色主题返回与底栏传输图标一致的柔和深灰色（{@code Label.disabledForeground}，兜底 {@code #6C707E}）。
+     */
+    public static Color getDefaultIconColor() {
+        if (isDark()) {
+            return Color.WHITE;
+        }
+        Color muted = UIManager.getColor("Label.disabledForeground");
+        return muted != null ? muted : new Color(0x6C, 0x70, 0x7E);
+    }
+
+    /**
+     * 获取外围导航栏（左右侧边栏与顶栏）矢量图标在当前主题下的自适应着色。
+     * <p>
+     * 深色主题返回 {@code null}（沿用全局纯白 SVG 渲染）；
+     * 浅色主题返回与底栏传输图标一致的柔和深灰色（{@code Label.disabledForeground}），确保在浅色玻璃背景下清晰可读。
+     */
+    public static Color getChromeIconColor() {
+        if (isDark()) {
+            return null;
+        }
+        return getDefaultIconColor();
     }
 }

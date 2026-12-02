@@ -312,6 +312,16 @@ public interface I18nKeys {
     String SETTINGS_LABEL_GLOBAL_SELECTION_COLOR = "settings.label.global_selection_color";
     String SETTINGS_DESC_GLOBAL_SELECTION_HINT = "settings.desc.global_selection_hint";
     String SETTINGS_GLOBAL_SELECTION_CHOOSER_TITLE = "settings.global_selection.chooser_title";
+    String SETTINGS_SECTION_ICON_COLOR = "settings.section.icon_color";
+    String SETTINGS_LABEL_ICON_COLOR = "settings.label.icon_color";
+    String SETTINGS_BTN_ICON_COLOR_RESET = "settings.btn.icon_color_reset";
+    String SETTINGS_ICON_COLOR_CHOOSER_TITLE = "settings.icon.color_chooser_title";
+    String SETTINGS_ICON_SINGLE_CHOOSER_TITLE = "settings.icon.single_chooser_title";
+    String SETTINGS_ICON_GALLERY_SEARCH_PLACEHOLDER = "settings.icon.gallery_search_placeholder";
+    String SETTINGS_ICON_GALLERY_ALL_CATEGORIES = "settings.icon.gallery_all_categories";
+    String SETTINGS_ICON_GALLERY_HINT = "settings.icon.gallery_hint";
+    String SETTINGS_ICON_GALLERY_RESET_SINGLE = "settings.icon.gallery_reset_single";
+    String SETTINGS_ICON_GALLERY_FOLLOW_DEFAULT = "settings.icon.gallery_follow_default";
     String SETTINGS_SHFMT_CHOOSER_TITLE = "settings.shfmt.chooser_title";
     String SETTINGS_SHFMT_CUSTOM_AVAILABLE = "settings.shfmt.custom_available";
     String SETTINGS_SHFMT_CUSTOM_UNAVAILABLE = "settings.shfmt.custom_unavailable";

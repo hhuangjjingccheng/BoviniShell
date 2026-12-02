@@ -470,7 +470,7 @@ public final class ImageHoverPreviewSupport {
                         int drawY = imgBoxY + (imgBoxH - drawH) / 2;
 
                         Shape oldClip = g2.getClip();
-                        g2.setClip(new RoundRectangle2D.Float(imgBoxX + 1, imgBoxY + 1, imgBoxW - 2, imgBoxH - 2, 6, 6));
+                        g2.clip(new RoundRectangle2D.Float(imgBoxX + 1, imgBoxY + 1, imgBoxW - 2, imgBoxH - 2, 6, 6));
                         g2.drawImage(thumb, drawX, drawY, drawW, drawH, null);
                         g2.setClip(oldClip);
                     }

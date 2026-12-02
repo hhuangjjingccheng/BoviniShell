@@ -68,7 +68,9 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private JPanel rightCard;
     private JSplitPane splitPane;
     private JButton categoryBtn;
+    private JLabel folderIconLabel;
     private JLabel categoryTitleLabel;
+    private JLabel categoryArrowLabel;
     private JButton searchToggleBtn;
     private JButton addScriptBtn;
     private JPanel searchBarPanel;
@@ -275,21 +277,21 @@ public class CommandEditorPanel extends RoundedCardPanel {
         categoryBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY));
         categoryBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        JLabel folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM));
+        folderIconLabel = new JLabel(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM));
         folderIconLabel.setOpaque(false);
 
         categoryTitleLabel = new JLabel(currentCategory);
         categoryTitleLabel.setFont(categoryTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         categoryTitleLabel.setOpaque(false);
 
-        JLabel arrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 13));
-        arrowLabel.setOpaque(false);
+        categoryArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 13));
+        categoryArrowLabel.setOpaque(false);
 
         categoryBtn.add(folderIconLabel);
         categoryBtn.add(Box.createHorizontalStrut(6));
         categoryBtn.add(categoryTitleLabel);
         categoryBtn.add(Box.createHorizontalStrut(6));
-        categoryBtn.add(arrowLabel);
+        categoryBtn.add(categoryArrowLabel);
 
         JPanel leftActions = new JPanel(new GridBagLayout());
         leftActions.setOpaque(false);
@@ -759,6 +761,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
      */
     private void updateSingleBadgeStyle(JButton btn, boolean isSelected) {
         boolean isDark = ThemeUtils.isDark();
+        btn.setIcon(AppIcons.FILE_SHELL.get(AppIcons.SIZE_SMALL));
         if (isSelected) {
             Color activeFg = isDark ? Color.WHITE : new Color(0x1B, 0x59, 0xD4);
             btn.setForeground(activeFg);
@@ -1109,7 +1112,15 @@ public class CommandEditorPanel extends RoundedCardPanel {
      * 创建标准化工具栏小图标按钮
      */
     private JButton createToolBarBtn(AppIcons icon, String tooltip) {
-        JButton btn = new JButton();
+        JButton btn = new JButton() {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                if (icon != null) {
+                    setIcon(icon.get(AppIcons.SIZE_SMALL));
+                }
+            }
+        };
         btn.setIcon(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
         btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
@@ -1121,6 +1132,87 @@ public class CommandEditorPanel extends RoundedCardPanel {
         btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return btn;
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        refreshThemeIcons();
+    }
+
+    /**
+     * 跟随当前深浅主题同步刷新命令编辑器内所有工具栏、分类、底栏及命令胶囊图标着色。
+     */
+    private void refreshThemeIcons() {
+        if (folderIconLabel != null) {
+            folderIconLabel.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_MEDIUM));
+        }
+        if (categoryArrowLabel != null) {
+            categoryArrowLabel.setIcon(AppIcons.ARROW.getRotated(90, 13));
+        }
+        if (searchToggleBtn != null) {
+            searchToggleBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_SMALL));
+        }
+        if (addScriptBtn != null) {
+            addScriptBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
+        }
+        if (foldBtn != null) {
+            foldBtn.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
+        }
+        if (formatBtn != null) {
+            formatBtn.setIcon(AppIcons.FORMAT.get(AppIcons.SIZE_SMALL));
+        }
+        if (optionsBtn != null) {
+            optionsBtn.setIcon(AppIcons.ARROW.getRotated(90, 12));
+        }
+        if (searchField != null) {
+            searchField.setBackground(ThemeUtils.isDark() ? new Color(0x1E, 0x1F, 0x22) : new Color(0xF2, 0xF3, 0xF5));
+        }
+        if (sendToLabel != null) {
+            sendToLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        }
+        if (commandTextArea != null) {
+            Color fg = UIManager.getColor("Label.foreground");
+            if (fg != null) {
+                commandTextArea.setForeground(fg);
+                commandTextArea.setCaretColor(fg);
+            }
+        }
+        if (displayedCommands != null && badgeButtonList != null && !badgeButtonList.isEmpty()) {
+            updateBadgeSelectionStyles();
+        }
+    }
+
+    public JLabel getFolderIconLabel() {
+        return folderIconLabel;
+    }
+
+    public JLabel getCategoryArrowLabel() {
+        return categoryArrowLabel;
+    }
+
+    public JButton getSearchToggleBtn() {
+        return searchToggleBtn;
+    }
+
+    public JButton getAddScriptBtn() {
+        return addScriptBtn;
+    }
+
+    public JButton getFoldBtn() {
+        return foldBtn;
+    }
+
+    public JButton getFormatBtn() {
+        return formatBtn;
+    }
+
+    public JButton getOptionsBtn() {
+        return optionsBtn;
+    }
+
+    public DropdownSelectButton<String> getTargetSelectBtn() {
+        return targetSelectBtn;
     }
 
     /**

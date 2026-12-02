@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.utils;
 
 import com.formdev.flatlaf.extras.FlatSVGIcon;
+import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppIcons;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,13 +10,15 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * 全局统一 SVG 矢量图标加载与缓存管理工具 (IconUtils)。
  * <p>
- * 基于 {@link AppIcons} 强类型枚举，提供线程安全的并发缓存、自动缺失兜底以及全局纯白渲染。
+ * 基于 {@link AppIcons} 强类型枚举，提供线程安全的并发缓存、自动缺失兜底，
+ * 以及动态响应式着色管道（优先级：单图标自定义色 > 全局自定义色 > 当前主题默认色）。
  */
 public final class IconUtils {
     private static final Logger log = LoggerFactory.getLogger(IconUtils.class);
@@ -29,18 +32,118 @@ public final class IconUtils {
             }
     );
 
+    private static volatile Color globalCustomIconColor = null;
+    private static volatile Map<String, Color> perIconCustomColors = Collections.emptyMap();
+
     static {
-        // 全局配置 FlatSVGIcon 管道过滤器：所有 SVG 矢量图标均统一转为纯白色 (#FFFFFF)
-        FlatSVGIcon.ColorFilter.getInstance().setMapper(color -> {
-            if (color == null) {
-                return Color.WHITE;
-            }
-            int alpha = color.getAlpha();
-            return alpha == 0 ? color : new Color(255, 255, 255, alpha);
-        });
+        installGlobalColorFilter();
     }
 
     private IconUtils() {
+    }
+
+    /**
+     * 安装全局动态 FlatSVGIcon 颜色过滤器（兜底所有直接构造且未设独立滤镜的 FlatSVGIcon）。
+     */
+    public static void installGlobalColorFilter() {
+        FlatSVGIcon.ColorFilter.getInstance().setMapper(color -> mapDynamicIconColor(null, color));
+    }
+
+    /**
+     * 从 {@link AppConfig} 加载并立即生效全局与单图标自定义 SVG 颜色配置。
+     */
+    public static void applyIconColorConfig(AppConfig config) {
+        if (config == null) {
+            resetCustomIconColors();
+            return;
+        }
+        Color parsedGlobal = ThemeUtils.parseHexColor(config.getIconColor(), null);
+        Map<String, Color> parsedMap = new HashMap<>();
+        Map<String, String> rawMap = config.getCustomIconColors();
+        if (rawMap != null) {
+            for (Map.Entry<String, String> entry : rawMap.entrySet()) {
+                String key = AppIcons.normalizeColorKey(entry.getKey());
+                Color c = ThemeUtils.parseHexColor(entry.getValue(), null);
+                if (!key.isEmpty() && c != null) {
+                    parsedMap.put(key, c);
+                }
+            }
+        }
+        setCustomIconColors(parsedGlobal, parsedMap);
+    }
+
+    /**
+     * 直接设置运行时全局及单图标自定义颜色（支持所见即所得实时预览与单元测试）。
+     */
+    public static void setCustomIconColors(Color globalColor, Map<String, Color> perIconColors) {
+        globalCustomIconColor = globalColor;
+        if (perIconColors == null || perIconColors.isEmpty()) {
+            perIconCustomColors = Collections.emptyMap();
+        } else {
+            Map<String, Color> normalized = new HashMap<>();
+            for (Map.Entry<String, Color> entry : perIconColors.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    String key = AppIcons.normalizeColorKey(entry.getKey());
+                    if (!key.isEmpty()) {
+                        normalized.put(key, entry.getValue());
+                    }
+                }
+            }
+            perIconCustomColors = Collections.unmodifiableMap(normalized);
+        }
+        installGlobalColorFilter();
+    }
+
+    /**
+     * 重置所有运行时自定义图标颜色，恢复为跟随当前深浅主题默认色。
+     */
+    public static void resetCustomIconColors() {
+        globalCustomIconColor = null;
+        perIconCustomColors = Collections.emptyMap();
+        installGlobalColorFilter();
+    }
+
+    /**
+     * 获取当前全局自定义图标颜色（未自定义时返回 null）。
+     */
+    public static Color getGlobalCustomIconColor() {
+        return globalCustomIconColor;
+    }
+
+    /**
+     * 获取指定图标的用户自定义颜色（单图标自定义优先，其次全局自定义；均未自定义时返回 null）。
+     */
+    public static Color getCustomIconColor(AppIcons icon) {
+        if (icon != null) {
+            Color perIcon = perIconCustomColors.get(icon.getColorKey());
+            if (perIcon != null) {
+                return perIcon;
+            }
+        }
+        return globalCustomIconColor;
+    }
+
+    /**
+     * 解析指定图标在当前时刻的最终生效颜色（单图标自定义 > 全局自定义 > 当前主题默认色）。
+     */
+    public static Color resolveEffectiveIconColor(AppIcons icon) {
+        Color custom = getCustomIconColor(icon);
+        if (custom != null) {
+            return custom;
+        }
+        return ThemeUtils.getDefaultIconColor();
+    }
+
+    /**
+     * 动态映射 SVG 源码颜色至目标生效颜色，保留原始 Alpha 透明通道以保证矢量边缘抗锯齿平滑。
+     */
+    public static Color mapDynamicIconColor(AppIcons icon, Color sourceColor) {
+        Color target = resolveEffectiveIconColor(icon);
+        if (sourceColor == null) {
+            return target;
+        }
+        int alpha = sourceColor.getAlpha();
+        return alpha == 0 ? sourceColor : new Color(target.getRed(), target.getGreen(), target.getBlue(), alpha);
     }
 
     /**
@@ -76,7 +179,7 @@ public final class IconUtils {
         if (icon == null) {
             icon = AppIcons.JAR;
         }
-        return getIconByPath(icon.getResourcePath(), width, height);
+        return getIconByPath(icon, width, height);
     }
 
     /**
@@ -111,7 +214,14 @@ public final class IconUtils {
      * @return 旋转后的 Icon 实例
      */
     public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int size) {
-        return getRotatedIcon(icon, angleDegrees, size, size);
+        return getRotatedIcon(icon, angleDegrees, size, size, null);
+    }
+
+    /**
+     * 获取指定枚举、指定尺寸和指定颜色并按角度顺时针旋转后的图标
+     */
+    public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int size, Color color) {
+        return getRotatedIcon(icon, angleDegrees, size, size, color);
     }
 
     /**
@@ -124,6 +234,10 @@ public final class IconUtils {
      * @return 旋转后的 Icon 实例
      */
     public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int width, int height) {
+        return getRotatedIcon(icon, angleDegrees, width, height, null);
+    }
+
+    public static Icon getRotatedIcon(AppIcons icon, double angleDegrees, int width, int height, Color color) {
         int srcWidth = width;
         int srcHeight = height;
         if (icon == AppIcons.ARROW) {
@@ -140,12 +254,13 @@ public final class IconUtils {
             }
         }
         int fixedSize = (width == height) ? width : 0;
-        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + width + "x" + height + "_rot" + (int) angleDegrees;
+        String colorSuffix = color != null ? "_c" + Integer.toHexString(color.getRGB()) : "";
+        String cacheKey = (icon != null ? icon.getResourcePath() : "null") + "_" + width + "x" + height + "_rot" + (int) angleDegrees + colorSuffix;
         Icon existing = ICON_CACHE.get(cacheKey);
         if (existing != null) {
             return existing;
         }
-        Icon baseIcon = getIcon(icon, srcWidth, srcHeight);
+        Icon baseIcon = color != null ? getColoredIcon(icon, srcWidth, srcHeight, color) : getIcon(icon, srcWidth, srcHeight);
         return ICON_CACHE.computeIfAbsent(cacheKey, k -> new RotatedIcon(baseIcon, angleDegrees, fixedSize));
     }
 
@@ -206,26 +321,29 @@ public final class IconUtils {
     }
 
     /**
-     * 内部通用图标缓存加载实现
+     * 内部通用图标缓存加载实现（自动绑定单图标/全局/主题三层动态响应式颜色过滤器）
      *
-     * @param resourcePath classpath 路径（如 "icon/terminal.svg"）
-     * @param width        宽度
-     * @param height       高度
+     * @param icon   图标枚举
+     * @param width  宽度
+     * @param height 高度
      * @return Icon 实例
      */
-    private static Icon getIconByPath(String resourcePath, int width, int height) {
+    private static Icon getIconByPath(AppIcons icon, int width, int height) {
+        final AppIcons finalIcon = icon != null ? icon : AppIcons.JAR;
+        String resourcePath = finalIcon.getResourcePath();
         String cacheKey = resourcePath + "_" + width + "x" + height;
         Icon cached = ICON_CACHE.get(cacheKey);
         if (cached != null) {
             return cached;
         }
-        Icon created;
+        FlatSVGIcon created;
         try {
             created = new FlatSVGIcon(resourcePath, width, height);
         } catch (Exception e) {
             log.warn("无法加载 SVG 图标: {}, 降级使用 jar.svg", resourcePath, e);
             created = new FlatSVGIcon(AppIcons.JAR.getResourcePath(), width, height);
         }
+        created.setColorFilter(new FlatSVGIcon.ColorFilter(c -> mapDynamicIconColor(finalIcon, c)));
         ICON_CACHE.put(cacheKey, created);
         return created;
     }

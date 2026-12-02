@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.formdev.flatlaf.themes.FlatMacLightLaf;
 import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
@@ -14,6 +16,7 @@ import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -304,5 +307,97 @@ class CommandEditorPanelTest {
         out.getParentFile().mkdirs();
         ImageIO.write(img, "png", out);
         assertTrue(out.exists() && out.length() > 0);
+    }
+
+    @Test
+    @DisplayName("验证浅色主题下命令编辑器所有图标（胶囊、顶栏、底栏、下拉与菜单）采用底栏同款柔和灰色，深色主题保持纯白且支持热切换")
+    void testLightThemeIconsUseMutedGrayAndDarkThemeUsesWhite() {
+        try {
+            // 1. 切换至浅色主题
+            FlatMacLightLaf.setup();
+            ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_LIGHT);
+            Color expectedGray = ThemeUtils.getChromeIconColor();
+            assertNotNull(expectedGray, "浅色主题下图标着色不应为 null");
+            assertEquals(UIManager.getColor("Label.disabledForeground"), expectedGray,
+                    "浅色主题下图标应严格对齐底栏传输图标的 Label.disabledForeground 灰色");
+
+            CommandEditorPanel lightPanel = new CommandEditorPanel();
+            lightPanel.setRepository(repository);
+            lightPanel.reloadData();
+
+            assertFalse(lightPanel.getBadgeButtonList().isEmpty(), "默认分类应渲染命令胶囊按钮");
+            for (JButton badgeBtn : lightPanel.getBadgeButtonList()) {
+                assertIconColorMatches(badgeBtn.getIcon(), expectedGray,
+                        "浅色主题下命令胶囊 [" + badgeBtn.getText() + "] 图标应渲染为灰色");
+            }
+            assertIconColorMatches(lightPanel.getFolderIconLabel().getIcon(), expectedGray, "浅色主题下分类目录图标应渲染为灰色");
+            assertIconColorMatches(lightPanel.getCategoryArrowLabel().getIcon(), expectedGray, "浅色主题下分类下拉箭头应渲染为灰色");
+            assertIconColorMatches(lightPanel.getSearchToggleBtn().getIcon(), expectedGray, "浅色主题下搜索按钮图标应渲染为灰色");
+            assertIconColorMatches(lightPanel.getAddScriptBtn().getIcon(), expectedGray, "浅色主题下新建脚本按钮图标应渲染为灰色");
+            assertIconColorMatches(lightPanel.getFoldBtn().getIcon(), expectedGray, "浅色主题下折叠按钮图标应渲染为灰色");
+            assertIconColorMatches(lightPanel.getFormatBtn().getIcon(), expectedGray, "浅色主题下格式化按钮图标应渲染为灰色");
+            assertIconColorMatches(lightPanel.getOptionsBtn().getIcon(), expectedGray, "浅色主题下选项按钮箭头应渲染为灰色");
+            assertIconColorMatches(lightPanel.getTargetSelectBtn().getIcon(), expectedGray, "浅色主题下发送目标下拉箭头应渲染为灰色");
+
+            JMenuItem menuItem = PopupMenuUtils.createMenuItem("新建分类", AppIcons.ADD_ROUNDED, null);
+            assertIconColorMatches(menuItem.getIcon(), expectedGray, "浅色主题下弹出菜单项图标应渲染为灰色");
+
+            // 2. 热切换回深色主题并触发 updateComponentTreeUI，所有图标应自动切回纯白
+            FlatMacDarkLaf.setup();
+            ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_DARK);
+            assertNull(ThemeUtils.getChromeIconColor(), "深色主题下图标着色应返回 null 以沿用纯白渲染");
+
+            SwingUtilities.updateComponentTreeUI(lightPanel);
+
+            for (JButton badgeBtn : lightPanel.getBadgeButtonList()) {
+                assertIconColorMatches(badgeBtn.getIcon(), Color.WHITE,
+                        "深色主题下命令胶囊 [" + badgeBtn.getText() + "] 图标应保持纯白");
+            }
+            assertIconColorMatches(lightPanel.getFolderIconLabel().getIcon(), Color.WHITE, "深色主题下分类目录图标应保持纯白");
+            assertIconColorMatches(lightPanel.getCategoryArrowLabel().getIcon(), Color.WHITE, "深色主题下分类下拉箭头应保持纯白");
+            assertIconColorMatches(lightPanel.getSearchToggleBtn().getIcon(), Color.WHITE, "深色主题下搜索按钮图标应保持纯白");
+            assertIconColorMatches(lightPanel.getAddScriptBtn().getIcon(), Color.WHITE, "深色主题下新建脚本按钮图标应保持纯白");
+            assertIconColorMatches(lightPanel.getFoldBtn().getIcon(), Color.WHITE, "深色主题下折叠按钮图标应保持纯白");
+            assertIconColorMatches(lightPanel.getFormatBtn().getIcon(), Color.WHITE, "深色主题下格式化按钮图标应保持纯白");
+            assertIconColorMatches(lightPanel.getOptionsBtn().getIcon(), Color.WHITE, "深色主题下选项按钮箭头应保持纯白");
+            assertIconColorMatches(lightPanel.getTargetSelectBtn().getIcon(), Color.WHITE, "深色主题下发送目标下拉箭头应保持纯白");
+
+            JMenuItem darkMenuItem = PopupMenuUtils.createMenuItem("新建分类", AppIcons.ADD_ROUNDED, null);
+            assertIconColorMatches(darkMenuItem.getIcon(), Color.WHITE, "深色主题下弹出菜单项图标应保持纯白");
+        } finally {
+            ThemeUtils.resetThemeOverride();
+            FlatDarkLaf.setup();
+        }
+    }
+
+    private static void assertIconColorMatches(Icon icon, Color expected, String message) {
+        assertNotNull(icon, message + " (icon 为空)");
+        int w = Math.max(icon.getIconWidth(), 16);
+        int h = Math.max(icon.getIconHeight(), 16);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        try {
+            icon.paintIcon(new JLabel(), g2, 0, 0);
+        } finally {
+            g2.dispose();
+        }
+        int bestAlpha = 0;
+        Color sample = null;
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int argb = img.getRGB(x, y);
+                int a = (argb >>> 24) & 0xFF;
+                if (a > bestAlpha) {
+                    bestAlpha = a;
+                    sample = new Color((argb >>> 16) & 0xFF, (argb >>> 8) & 0xFF, argb & 0xFF);
+                }
+            }
+        }
+        assertNotNull(sample, message + " (未渲染出不透明像素)");
+        assertTrue(bestAlpha >= 120, message + " (像素透明度过低: " + bestAlpha + ")");
+        assertTrue(Math.abs(sample.getRed() - expected.getRed()) <= 3
+                        && Math.abs(sample.getGreen() - expected.getGreen()) <= 3
+                        && Math.abs(sample.getBlue() - expected.getBlue()) <= 3,
+                message + " (expected=" + expected + ", actual=" + sample + ")");
     }
 }

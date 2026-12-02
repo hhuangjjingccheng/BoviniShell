@@ -3,9 +3,12 @@ package com.jgl.bovinishell.ui.transfer;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -159,6 +162,8 @@ public class TransferStatusBarWidget extends JPanel {
                 updateDisplay(progress);
             }
         });
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event ->
+                updateDisplay(TransferManager.getInstance().calculateOverallProgress()));
     }
 
     private void updateDisplay(TransferManager.OverallProgress progress) {
@@ -168,6 +173,10 @@ public class TransferStatusBarWidget extends JPanel {
         }
 
         Color defaultColor = UIManager.getColor("Label.disabledForeground");
+        Color uploadIdleColor = IconUtils.getCustomIconColor(AppIcons.TRANSMISSION_UPLOAD);
+        Color downloadIdleColor = IconUtils.getCustomIconColor(AppIcons.TRANSMISSION);
+        Color effectiveUploadIdle = uploadIdleColor != null ? uploadIdleColor : defaultColor;
+        Color effectiveDownloadIdle = downloadIdleColor != null ? downloadIdleColor : defaultColor;
         Color activeColor = ThemeUtils.getInfoColor();
         Color successColor = ThemeUtils.getSuccessColor();
 
@@ -179,9 +188,9 @@ public class TransferStatusBarWidget extends JPanel {
 
         if (progress.hasActive()) {
             uploadIconLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(
-                    AppIcons.SIZE_SMALL, hasActiveUpload ? activeColor : defaultColor));
+                    AppIcons.SIZE_SMALL, hasActiveUpload ? activeColor : effectiveUploadIdle));
             downloadIconLabel.setIcon(AppIcons.TRANSMISSION.get(
-                    AppIcons.SIZE_SMALL, hasActiveDownload ? activeColor : defaultColor));
+                    AppIcons.SIZE_SMALL, hasActiveDownload ? activeColor : effectiveDownloadIdle));
 
             String text = I18nUtils.getString(I18nKeys.SFTP_TRANSFER_ACTIVE_HINT,
                     progress.getCompletedCount(), progress.getTotalCount(), progress.getPercent());
@@ -193,9 +202,9 @@ public class TransferStatusBarWidget extends JPanel {
             miniProgressBar.setForeground(activeColor);
         } else if (progress.getTotalCount() > 0 && progress.getCompletedCount() == progress.getTotalCount()) {
             uploadIconLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(
-                    AppIcons.SIZE_SMALL, hasCompletedUpload ? successColor : defaultColor));
+                    AppIcons.SIZE_SMALL, hasCompletedUpload ? successColor : effectiveUploadIdle));
             downloadIconLabel.setIcon(AppIcons.TRANSMISSION.get(
-                    AppIcons.SIZE_SMALL, hasCompletedDownload ? successColor : defaultColor));
+                    AppIcons.SIZE_SMALL, hasCompletedDownload ? successColor : effectiveDownloadIdle));
 
             String text = I18nUtils.getString(I18nKeys.SFTP_TRANSFER_COMPLETED_HINT,
                     progress.getCompletedCount(), progress.getTotalCount());
@@ -204,9 +213,9 @@ public class TransferStatusBarWidget extends JPanel {
             summaryLabel.setForeground(successColor);
             miniProgressBar.setVisible(false);
         } else {
-            // 闲置状态：上传与下载两个图标均为灰色，不显示文字与进度条
-            uploadIconLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, defaultColor));
-            downloadIconLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, defaultColor));
+            // 闲置状态：未自定义时沿用默认灰色，若用户配置了自定义图标色则实时响应
+            uploadIconLabel.setIcon(AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, effectiveUploadIdle));
+            downloadIconLabel.setIcon(AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, effectiveDownloadIdle));
             summaryLabel.setText("");
             summaryLabel.setVisible(false);
             miniProgressBar.setVisible(false);

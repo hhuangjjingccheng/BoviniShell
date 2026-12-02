@@ -24,6 +24,7 @@ import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.KeymapSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.AboutSettingsPanel;
+import com.jgl.bovinishell.ui.dialog.settings.IconColorSettingsSection;
 import com.jgl.bovinishell.ui.dialog.settings.ImportExportSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.JavaRuntimeSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
@@ -33,6 +34,7 @@ import com.jgl.bovinishell.ui.dialog.settings.TerminalConnectionSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ThemePackageImporter;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -165,6 +167,7 @@ public class SettingsDialog extends JDialog {
     private JSpinner globalSelectionGSpinner;
     private JSpinner globalSelectionBSpinner;
     private JPanel globalSelectionPreviewCard;
+    private IconColorSettingsSection iconColorSettingsSection;
 
     // 1.1 主体多区域背景壁纸组件与状态（按 左 -> 中 -> 右 -> 下 空间直觉顺序排列）
     private static final AreaType[] ORDERED_AREA_TYPES = {
@@ -692,9 +695,9 @@ public class SettingsDialog extends JDialog {
         // 1. 外观与行为
         String appearanceBehaviorTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE_BEHAVIOR);
         DefaultMutableTreeNode appearanceCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(appearanceBehaviorTitle, null, CARD_APPEARANCE, "theme language appearance ui font translucency transparency rgb color 透明度 颜色 四边 毛玻璃"));
+                new NavNodeUserObject(appearanceBehaviorTitle, null, CARD_APPEARANCE, "theme language appearance ui font translucency transparency rgb color icon svg 透明度 颜色 四边 毛玻璃 图标 图标颜色"));
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), appearanceBehaviorTitle, CARD_APPEARANCE, "theme language dark light translucency transparency rgb color 透明度 颜色 四边 毛玻璃")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_APPEARANCE), appearanceBehaviorTitle, CARD_APPEARANCE, "theme language dark light translucency transparency rgb color icon svg 透明度 颜色 四边 毛玻璃 图标 图标颜色")));
 
         // 1.1 区域背景（下设「主体」与「弹框」两个子节点）
         String areaBgTitle = I18nUtils.getString(I18nKeys.SETTINGS_TREE_AREA_WALLPAPERS);
@@ -852,6 +855,9 @@ public class SettingsDialog extends JDialog {
             if (selectionPreviewCard != null) {
                 selectionPreviewCard.repaint();
             }
+            if (iconColorSettingsSection != null) {
+                iconColorSettingsSection.refreshPreviewForTheme();
+            }
         });
         form.add(themeSelectBtn, gbc);
 
@@ -921,6 +927,21 @@ public class SettingsDialog extends JDialog {
 
         // 5. 选中效果与 RGB 颜色
         appendGlobalSelectionSection(form, 12);
+
+        // 6. SVG 图标颜色自定义（全局颜色 + 60 个独立 SVG 单图标定制）
+        iconColorSettingsSection = new IconColorSettingsSection(
+                this,
+                () -> themeSelectBtn == null || themeSelectBtn.getSelectedIndex() == 0,
+                this::repaintAllOpenWindows
+        );
+        iconColorSettingsSection.appendToForm(
+                form,
+                16,
+                STANDARD_FIELD_WIDTH,
+                this::createFormLabel,
+                this::createRgbSpinner,
+                new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_ICON_COLOR))
+        );
 
         return createFormWrapper(form);
     }
@@ -1605,7 +1626,7 @@ public class SettingsDialog extends JDialog {
                     int checkSize = 10;
                     Color checker = ThemeUtils.isDark() ? new Color(34, 36, 40) : new Color(225, 228, 232);
                     Shape clip = g2.getClip();
-                    g2.setClip(new RoundRectangle2D.Float(0, 0, w, h, 8, 8));
+                    g2.clip(new RoundRectangle2D.Float(0, 0, w, h, 8, 8));
                     for (int y = 0; y < h; y += checkSize) {
                         for (int x = 0; x < w; x += checkSize) {
                             if (((x / checkSize) + (y / checkSize)) % 2 == 0) {
@@ -3948,6 +3969,9 @@ public class SettingsDialog extends JDialog {
         currentGlobalSelectionColorHex = config.getSelectionColor();
         currentGlobalSelectionOpacity = config.getSelectionOpacity();
         syncGlobalSelectionControls();
+        if (iconColorSettingsSection != null) {
+            iconColorSettingsSection.loadFromConfig(config);
+        }
 
         // 2. 系统
         if (systemGeneralSettingsPanel != null) {
@@ -4188,7 +4212,8 @@ public class SettingsDialog extends JDialog {
                     nonNull(cfg.getUiFontFamily()), cfg.getUiFontSize(),
                     cfg.isCompactMode(), nonNull(cfg.getFrameBackgroundColor()),
                     cfg.getFrameBackgroundTransparency(), nonNull(cfg.getSelectionColor()),
-                    cfg.getSelectionOpacity()
+                    cfg.getSelectionOpacity(), nonNull(cfg.getIconColor()),
+                    cfg.getCustomIconColors()
             ));
             case CARD_AREA_WALLPAPERS -> {
                 java.util.List<Object> vals = new java.util.ArrayList<>();
@@ -4316,7 +4341,11 @@ public class SettingsDialog extends JDialog {
                         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SETTINGS_TOAST_APPLIED));
                     }
                 } else if (choice == UnsavedChangesChoice.DISCARD) {
-                    loadControlsFromConfig(loadConfig());
+                    AppConfig saved = loadConfig();
+                    loadControlsFromConfig(saved);
+                    ThemeUtils.applySelectionColors(saved);
+                    IconUtils.applyIconColorConfig(saved);
+                    repaintAllOpenWindows();
                     refreshBaselineSnapshot();
                 }
             }
@@ -4373,8 +4402,20 @@ public class SettingsDialog extends JDialog {
         restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
 
         // 底部动作按钮
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosing(java.awt.event.WindowEvent e) {
+                AppConfig saved = loadConfig();
+                ThemeUtils.applySelectionColors(saved);
+                IconUtils.applyIconColorConfig(saved);
+                repaintAllOpenWindows();
+            }
+        });
         cancelBtn.addActionListener(e -> {
-            ThemeUtils.applySelectionColors(loadConfig());
+            AppConfig saved = loadConfig();
+            ThemeUtils.applySelectionColors(saved);
+            IconUtils.applyIconColorConfig(saved);
+            repaintAllOpenWindows();
             dispose();
         });
 
@@ -4471,6 +4512,9 @@ public class SettingsDialog extends JDialog {
         currentGlobalSelectionColorHex = "#2F64CA";
         currentGlobalSelectionOpacity = 100;
         syncGlobalSelectionControls();
+        if (iconColorSettingsSection != null) {
+            iconColorSettingsSection.resetDefaults();
+        }
         if (systemGeneralSettingsPanel != null) {
             systemGeneralSettingsPanel.resetDefaults();
         }
@@ -4561,6 +4605,8 @@ public class SettingsDialog extends JDialog {
 
         populateConfigFromForm(config, true);
         ThemeUtils.applySelectionColors(config);
+        IconUtils.applyIconColorConfig(config);
+        repaintAllOpenWindows();
 
         saveConfig(config);
         refreshBaselineSnapshot();
@@ -4621,6 +4667,9 @@ public class SettingsDialog extends JDialog {
         config.setFrameBackgroundTransparency(currentFrameTransparency);
         config.setSelectionColor(currentGlobalSelectionColorHex);
         config.setSelectionOpacity(currentGlobalSelectionOpacity);
+        if (iconColorSettingsSection != null) {
+            iconColorSettingsSection.populateConfig(config);
+        }
 
         // 系统
         if (systemGeneralSettingsPanel != null) {
@@ -4973,6 +5022,18 @@ public class SettingsDialog extends JDialog {
 
     public int getCurrentGlobalSelectionOpacity() {
         return currentGlobalSelectionOpacity;
+    }
+
+    public IconColorSettingsSection getIconColorSettingsSection() {
+        return iconColorSettingsSection;
+    }
+
+    private void repaintAllOpenWindows() {
+        for (Window w : Window.getWindows()) {
+            if (w != null && w.isDisplayable()) {
+                w.repaint();
+            }
+        }
     }
 
     public JCheckBox getAutoCheckUpdateCheckBox() {

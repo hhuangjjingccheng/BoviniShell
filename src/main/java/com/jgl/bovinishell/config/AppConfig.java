@@ -8,7 +8,9 @@ import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 应用程序的全局配置实体类。
@@ -106,6 +108,15 @@ public class AppConfig {
      * 全局统一选中高亮不透明度百分比（0 ~ 100，默认 100 表示 100% 纯色，可按需调节半透明度）。
      */
     private int selectionOpacity = 100;
+    /**
+     * 全局自定义 SVG 图标 RGB 颜色（#RRGGBB 十六进制格式，留空表示跟随当前主题默认：深色纯白、浅色柔和深灰）。
+     */
+    private String iconColor = "";
+    /**
+     * 单个 SVG 图标自定义 RGB 颜色映射表（Key 为规范化后的 SVG 文件名如 folder.svg，Value 为 #RRGGBB）。
+     * 优先级高于全局 {@link #iconColor}。
+     */
+    private Map<String, String> customIconColors = new LinkedHashMap<>();
     /**
      * SSH 连接超时时间（秒）。
      */
@@ -559,6 +570,38 @@ public class AppConfig {
 
     public void setSelectionOpacity(int selectionOpacity) {
         this.selectionOpacity = Math.clamp(selectionOpacity, 0, 100);
+    }
+
+    public String getIconColor() {
+        return iconColor != null ? iconColor.trim() : "";
+    }
+
+    public void setIconColor(String iconColor) {
+        this.iconColor = iconColor != null ? iconColor.trim() : "";
+    }
+
+    public Map<String, String> getCustomIconColors() {
+        if (customIconColors == null) {
+            customIconColors = new LinkedHashMap<>();
+        }
+        return customIconColors;
+    }
+
+    public void setCustomIconColors(Map<String, String> customIconColors) {
+        Map<String, String> normalized = new LinkedHashMap<>();
+        if (customIconColors != null) {
+            for (Map.Entry<String, String> entry : customIconColors.entrySet()) {
+                if (entry.getKey() == null || entry.getValue() == null) {
+                    continue;
+                }
+                String key = AppIcons.normalizeColorKey(entry.getKey());
+                String val = entry.getValue().trim();
+                if (!key.isEmpty() && !val.isEmpty()) {
+                    normalized.put(key, val);
+                }
+            }
+        }
+        this.customIconColors = normalized;
     }
 
     /**

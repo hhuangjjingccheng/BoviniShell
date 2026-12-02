@@ -74,6 +74,7 @@ public class TopBarPanel extends JPanel {
     private JButton projectDropdownBtn;
     private JLabel projectAvatarLabel;
     private JLabel projectTitleLabel;
+    private JLabel projectArrowLabel;
     private JButton arrangeBtn;
     private JButton moreBtn;
     private JButton localTerminalBtn;
@@ -198,7 +199,7 @@ public class TopBarPanel extends JPanel {
         projectTitleLabel.setOpaque(false);
         projectTitleLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        JLabel projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 14));
+        projectArrowLabel = new JLabel(AppIcons.ARROW.getRotated(90, 14));
         projectArrowLabel.setOpaque(false);
         projectArrowLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
 
@@ -248,7 +249,15 @@ public class TopBarPanel extends JPanel {
     }
 
     private JButton createToolbarButton(AppIcons icon, String tooltip) {
-        return new CircularToolbarButton(icon.get(TOOLBAR_ICON_SIZE), tooltip);
+        return new CircularToolbarButton(icon, tooltip);
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        if (projectArrowLabel != null) {
+            projectArrowLabel.setIcon(AppIcons.ARROW.getRotated(90, 14));
+        }
     }
 
     /**
@@ -257,9 +266,13 @@ public class TopBarPanel extends JPanel {
      */
     private static class CircularToolbarButton extends JButton {
         private static final int CIRCLE_DIAMETER = 28;
+        private final AppIcons appIcon;
+        private boolean activeAccent = false;
 
-        public CircularToolbarButton(Icon icon, String tooltip) {
-            super(icon);
+        public CircularToolbarButton(AppIcons appIcon, String tooltip) {
+            super();
+            this.appIcon = appIcon;
+            refreshThemeIcon();
             setToolTipText(tooltip);
             setFocusable(false);
             setContentAreaFilled(false);
@@ -270,6 +283,25 @@ public class TopBarPanel extends JPanel {
             setMaximumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
             setMinimumSize(new Dimension(TOOLBAR_BTN_SIZE, TOOLBAR_BTN_SIZE));
             setAlignmentY(Component.CENTER_ALIGNMENT);
+        }
+
+        public void setActiveAccent(boolean activeAccent) {
+            this.activeAccent = activeAccent;
+            refreshThemeIcon();
+        }
+
+        public void refreshThemeIcon() {
+            if (appIcon == null) {
+                return;
+            }
+            Color iconColor = activeAccent ? Color.decode("#3574F0") : null;
+            setIcon(appIcon.get(TOOLBAR_ICON_SIZE, iconColor));
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            refreshThemeIcon();
         }
 
         @Override
@@ -744,10 +776,18 @@ public class TopBarPanel extends JPanel {
         SwingUtilities.invokeLater(() -> {
             arrangeBtn.setVisible(visible);
             if (active) {
-                arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE, Color.decode("#3574F0")));
+                if (arrangeBtn instanceof CircularToolbarButton circular) {
+                    circular.setActiveAccent(true);
+                } else {
+                    arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE, Color.decode("#3574F0")));
+                }
                 arrangeBtn.setToolTipText("还原标签模式");
             } else {
-                arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE));
+                if (arrangeBtn instanceof CircularToolbarButton circular) {
+                    circular.setActiveAccent(false);
+                } else {
+                    arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE));
+                }
                 arrangeBtn.setToolTipText("平铺排版");
             }
             rightBox.revalidate();

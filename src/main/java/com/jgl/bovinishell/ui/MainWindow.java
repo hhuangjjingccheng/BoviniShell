@@ -21,6 +21,7 @@ import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
 import com.jgl.bovinishell.ui.sync.GitLogPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
@@ -397,6 +398,7 @@ public class MainWindow extends JFrame {
                     applyCompactMode(event.getConfig().isCompactMode());
                     refreshFrameTranslucency();
                     ThemeUtils.applySelectionColors(event.getConfig());
+                    IconUtils.applyIconColorConfig(event.getConfig());
                     repaint();
                 }
             });

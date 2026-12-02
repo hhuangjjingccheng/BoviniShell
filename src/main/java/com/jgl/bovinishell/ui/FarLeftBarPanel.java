@@ -41,12 +41,15 @@ public class FarLeftBarPanel extends JPanel {
     private Color syncBadgeColor;
 
     public static class ToolIconButton extends JButton {
+        private final AppIcons appIcon;
+
         public ToolIconButton() {
             this(AppIcons.FOLDER, I18nUtils.getString(I18nKeys.COMMON_INFO));
         }
 
         public ToolIconButton(AppIcons icon, String tooltip) {
-            setIcon(icon.get(AppIcons.SIZE_LARGE));
+            this.appIcon = icon != null ? icon : AppIcons.FOLDER;
+            refreshThemeIcon();
             setToolTipText(tooltip);
             putClientProperty("JButton.buttonType", "toolBarButton");
             setFocusable(false);
@@ -59,6 +62,18 @@ public class FarLeftBarPanel extends JPanel {
 
         public ToolIconButton(String iconName, String tooltip) {
             this(AppIcons.fromFileName(iconName), tooltip);
+        }
+
+        public void refreshThemeIcon() {
+            if (appIcon != null) {
+                setIcon(appIcon.get(AppIcons.SIZE_LARGE));
+            }
+        }
+
+        @Override
+        public void updateUI() {
+            super.updateUI();
+            refreshThemeIcon();
         }
 
         @Override

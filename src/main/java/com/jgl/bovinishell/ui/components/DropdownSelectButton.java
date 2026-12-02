@@ -66,7 +66,7 @@ public class DropdownSelectButton<T> extends JButton {
         this.textExtractor = textExtractor != null ? textExtractor : (item -> item != null ? item.toString() : "");
         setHorizontalTextPosition(SwingConstants.LEFT);
         setIconTextGap(ICON_TEXT_GAP);
-        setIcon(AppIcons.ARROW.getRotated(90, ARROW_SIZE));
+        refreshThemeIcon();
         setFont(FontUtils.getUIFont(Font.PLAIN, BUTTON_FONT_SIZE));
         setFocusable(false);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -74,6 +74,16 @@ public class DropdownSelectButton<T> extends JButton {
         applyInputFieldStyle();
 
         super.addActionListener(e -> showDropdownMenu());
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        refreshThemeIcon();
+    }
+
+    private void refreshThemeIcon() {
+        setIcon(AppIcons.ARROW.getRotated(90, ARROW_SIZE));
     }
 
     /**
