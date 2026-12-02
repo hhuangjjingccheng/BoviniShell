@@ -21,6 +21,7 @@
         <guice.version>7.0.0</guice.version>
         <guava.version>33.8.0-jre</guava.version>
         <jna.version>5.14.0</jna.version>
+        <jserialcomm.version>2.11.0</jserialcomm.version>
         <pinyin4j.version>2.5.1</pinyin4j.version>
         <junit.version>5.12.1</junit.version>
     </properties>
@@ -139,6 +140,12 @@
                 <artifactId>jna</artifactId>
                 <version>${jna.version}</version>
             </dependency>
+            <!-- jSerialComm 跨平台轻量串口通信驱动（嵌入式板卡与网络交换机 Console 直连） -->
+            <dependency>
+                <groupId>com.fazecast</groupId>
+                <artifactId>jSerialComm</artifactId>
+                <version>${jserialcomm.version}</version>
+            </dependency>
             <!-- Pinyin4j 汉字拼音转换工具库 -->
             <dependency>
                 <groupId>com.belerweb</groupId>
@@ -227,6 +234,11 @@
         <dependency>
             <groupId>net.java.dev.jna</groupId>
             <artifactId>jna</artifactId>
+        </dependency>
+        <!-- jSerialComm 跨平台串口通信驱动 -->
+        <dependency>
+            <groupId>com.fazecast</groupId>
+            <artifactId>jSerialComm</artifactId>
         </dependency>
         <!-- Pinyin4j 拼音工具 -->
         <dependency>

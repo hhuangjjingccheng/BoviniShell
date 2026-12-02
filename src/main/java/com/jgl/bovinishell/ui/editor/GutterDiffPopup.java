@@ -242,15 +242,12 @@ public class GutterDiffPopup extends JPopupMenu {
     private JButton createToolBtn(AppIcons icon, String tooltip) {
         JButton btn = new JButton(icon.get(AppIcons.SIZE_SMALL));
         btn.putClientProperty("JButton.buttonType", "toolBarButton");
-        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 0,0,0,0;");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,2,2,2;");
         btn.setFocusable(false);
         btn.setToolTipText(tooltip);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         btn.setPreferredSize(new Dimension(24, 24));
         btn.setMaximumSize(new Dimension(24, 24));
-        btn.setMargin(new Insets(0, 0, 0, 0));
-        btn.setContentAreaFilled(false);
-        btn.setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
         return btn;
     }
 

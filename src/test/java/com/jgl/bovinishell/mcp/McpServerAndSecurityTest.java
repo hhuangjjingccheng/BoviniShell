@@ -242,11 +242,11 @@ class McpServerAndSecurityTest {
         assertNotNull(registry);
         assertNotNull(dispatcher);
 
-        // 验证 10 个核心与 Git 工具全部完成 Guice Multibinder 注册
+        // 验证 12 个核心、Git 与 Local RAG 工具全部完成 Guice Multibinder 注册
         Set<String> toolNames = registry.listTools().stream()
                 .map(s -> s.name())
                 .collect(Collectors.toSet());
-        assertEquals(10, toolNames.size(), "应注册全部 10 个核心与 Git MCP 工具");
+        assertEquals(12, toolNames.size(), "应注册全部 12 个核心、Git 与 Local RAG MCP 工具");
         assertTrue(toolNames.containsAll(Set.of(
                 "bovini_list_sessions",
                 "bovini_open_session",
@@ -257,7 +257,9 @@ class McpServerAndSecurityTest {
                 "bovini_sftp_operation",
                 "bovini_open_remote_editor",
                 "bovini_git_status",
-                "bovini_git_diff"
+                "bovini_git_diff",
+                "bovini_rag_search",
+                "bovini_rag_save_runbook"
         )));
 
         // 1. 测试 initialize 握手
@@ -301,7 +303,7 @@ class McpServerAndSecurityTest {
                 "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"resources/list\",\"params\":{}}", "test-client");
         JsonObject resListResp = JsonRpcMessage.gson().fromJson(resListRaw, JsonObject.class);
         JsonArray resources = resListResp.getAsJsonObject("result").getAsJsonArray("resources");
-        assertEquals(4, resources.size(), "应暴露 4 类工作区只读资源");
+        assertEquals(5, resources.size(), "应暴露 5 类工作区只读资源（含私有 Runbook 知识库）");
 
         String resReadRaw = dispatcher.handleRawJson(
                 "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"resources/read\","
@@ -364,7 +366,7 @@ class McpServerAndSecurityTest {
 
             JsonObject toolsResult = client.listTools().get(5, TimeUnit.SECONDS);
             JsonArray toolsArray = toolsResult.getAsJsonObject("result").getAsJsonArray("tools");
-            assertEquals(10, toolsArray.size());
+            assertEquals(12, toolsArray.size());
 
             JsonObject callResult = client.callTool("bovini_list_sessions", new JsonObject()).get(5, TimeUnit.SECONDS);
             assertFalse(callResult.getAsJsonObject("result").get("isError").getAsBoolean());

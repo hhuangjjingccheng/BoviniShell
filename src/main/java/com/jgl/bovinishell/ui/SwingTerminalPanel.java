@@ -6,6 +6,8 @@ import com.pty4j.PtyProcess;
 import com.pty4j.PtyProcessBuilder;
 import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
+import com.jgl.bovinishell.connection.impl.SerialConnection;
+import com.jgl.bovinishell.ui.serial.SerialControlStripPanel;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
 import com.jediterm.terminal.TerminalColor;
@@ -140,6 +142,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private final ReentrantLock recordingLock = new ReentrantLock();
     private ScheduledFuture<?> recordingRepaintTask;
     private final TerminalErrorInterceptor errorInterceptor = new TerminalErrorInterceptor();
+    private SerialControlStripPanel serialControlStrip;
     private EventBusManager.Subscription appConfigSubscription = null;
     private Runnable wallpaperChangeListener = null;
 
@@ -161,6 +164,10 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 connection != null && connection.getNativeHandle() instanceof SshService ? (SshService) connection.getNativeHandle() : null,
                 connection != null ? connection.getTtyConnector() : null);
         this.terminalConnection = connection;
+        if (connection != null && connection.getNativeHandle() instanceof SerialConnection serialConn) {
+            this.serialControlStrip = new SerialControlStripPanel(serialConn);
+            add(this.serialControlStrip, BorderLayout.NORTH);
+        }
     }
 
     /**
@@ -1052,6 +1059,9 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     @Override
     public void refreshTheme() {
         applyTheme();
+        if (serialControlStrip != null) {
+            serialControlStrip.refreshTheme();
+        }
     }
 
     /**
@@ -1821,6 +1831,14 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             }
         }
         this.terminalConnection = newConnection;
+        if (newConnection != null && newConnection.getNativeHandle() instanceof SerialConnection serialConn) {
+            if (this.serialControlStrip == null) {
+                this.serialControlStrip = new SerialControlStripPanel(serialConn);
+                add(this.serialControlStrip, BorderLayout.NORTH);
+            } else {
+                this.serialControlStrip.bindConnection(serialConn);
+            }
+        }
         SshService newSsh = (newConnection != null && newConnection.getNativeHandle() instanceof SshService)
                 ? (SshService) newConnection.getNativeHandle()
                 : null;

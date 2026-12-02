@@ -22,6 +22,8 @@ import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.tools.GitDiffTool;
 import com.jgl.bovinishell.mcp.tools.GitStatusTool;
 import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
+import com.jgl.bovinishell.mcp.tools.RagSaveRunbookTool;
+import com.jgl.bovinishell.mcp.tools.RagSearchTool;
 import com.jgl.bovinishell.mcp.tools.ServerMetricsTool;
 import com.jgl.bovinishell.mcp.tools.SessionConnectTool;
 import com.jgl.bovinishell.mcp.tools.SessionListTool;
@@ -30,6 +32,7 @@ import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
 import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
 import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
 import com.jgl.bovinishell.pipeline.impl.DefaultCommandPipeline;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonConfigRepository;
 import com.jgl.bovinishell.repository.impl.JsonScriptRepository;
@@ -73,76 +76,89 @@ public class McpToolsAndProtocolTest {
         McpSessionBridge bridge = new McpSessionBridge();
         McpSecurityGateway gateway = new McpSecurityGateway(new DefaultCommandPipeline(Set.of()), configRepo);
         GitEnvironmentService gitService = new GitEnvironmentService();
+        try (HybridRagQueryEngine ragEngine = new HybridRagQueryEngine(tempDir)) {
+            List<McpToolHandler> tools = List.of(
+                    new SessionListTool(bridge, sessionRepo, gateway),
+                    new SessionConnectTool(bridge, sessionRepo, gateway),
+                    new TerminalReadScreenTool(bridge, gateway),
+                    new TerminalSendCommandTool(bridge, gateway),
+                    new SshBackgroundExecTool(bridge, gateway),
+                    new SftpFileTool(bridge, gateway),
+                    new ServerMetricsTool(bridge, gateway),
+                    new OpenRemoteEditorTool(bridge, gateway),
+                    new GitStatusTool(gitService, gateway, configRepo),
+                    new GitDiffTool(gitService, gateway, configRepo),
+                    new RagSearchTool(ragEngine, gateway),
+                    new RagSaveRunbookTool(ragEngine, gateway)
+            );
 
-        List<McpToolHandler> tools = List.of(
-                new SessionListTool(bridge, sessionRepo, gateway),
-                new SessionConnectTool(bridge, sessionRepo, gateway),
-                new TerminalReadScreenTool(bridge, gateway),
-                new TerminalSendCommandTool(bridge, gateway),
-                new SshBackgroundExecTool(bridge, gateway),
-                new SftpFileTool(bridge, gateway),
-                new ServerMetricsTool(bridge, gateway),
-                new OpenRemoteEditorTool(bridge, gateway),
-                new GitStatusTool(gitService, gateway, configRepo),
-                new GitDiffTool(gitService, gateway, configRepo)
-        );
+            List<McpPromptProvider> prompts = List.of(
+                    new ServerDiagnosePromptProvider(bridge),
+                    new TerminalErrorExplainPromptProvider(bridge)
+            );
 
-        List<McpPromptProvider> prompts = List.of(
-                new ServerDiagnosePromptProvider(bridge),
-                new TerminalErrorExplainPromptProvider(bridge)
-        );
+            McpResourceProvider resourceProvider = new BoviniWorkspaceResourceProvider(bridge, scriptRepo, cmdRepo, ragEngine);
 
-        McpResourceProvider resourceProvider = new BoviniWorkspaceResourceProvider(bridge, scriptRepo, cmdRepo);
+            McpCapabilityRegistry registry = new McpCapabilityRegistry(
+                    Set.copyOf(tools), Set.of(resourceProvider), Set.copyOf(prompts));
 
-        McpCapabilityRegistry registry = new McpCapabilityRegistry(
-                Set.copyOf(tools), Set.of(resourceProvider), Set.copyOf(prompts));
+            assertEquals(12, registry.listTools().size(), "应注册全部 12 个 MCP 工具");
+            assertEquals(2, registry.listPrompts().size(), "应注册全部 2 个 MCP Prompt");
+            assertEquals(5, registry.listResources().size(), "应暴露全部 5 项工作区与知识库 Resource");
 
-        assertEquals(10, registry.listTools().size(), "应注册全部 10 个 MCP 工具");
-        assertEquals(2, registry.listPrompts().size(), "应注册全部 2 个 MCP Prompt");
-        assertFalse(registry.listResources().isEmpty(), "应暴露工作区 Resource 列表");
+            for (McpToolSchema schema : registry.listTools()) {
+                assertNotNull(schema.name());
+                assertFalse(schema.name().isBlank());
+                assertNotNull(schema.description());
+                assertNotNull(schema.toJson());
+            }
 
-        for (McpToolSchema schema : registry.listTools()) {
-            assertNotNull(schema.name());
-            assertFalse(schema.name().isBlank());
-            assertNotNull(schema.description());
-            assertNotNull(schema.toJson());
+            for (McpPromptSchema ps : registry.listPrompts()) {
+                assertNotNull(ps.name());
+                assertNotNull(ps.toJson());
+            }
+
+            for (McpResourceSchema rs : registry.listResources()) {
+                assertNotNull(rs.uri());
+                assertNotNull(rs.toJson());
+            }
+
+            // 执行 SessionListTool 验证返回结果包含测试会话
+            McpExecutionContext ctx = new McpExecutionContext("junit-client", new McpConfig());
+            assertEquals("junit-client", ctx.getClientId());
+            McpToolSchema.McpToolCallResult listRes = tools.get(0).execute(new JsonObject(), ctx);
+            assertFalse(listRes.isError());
+            assertTrue(listRes.text().contains("app-node-1"));
+
+            // 验证 RagSearchTool 查询返回内置种子知识切片
+            JsonObject ragArgs = new JsonObject();
+            ragArgs.addProperty("query", "TIME_WAIT 端口耗尽");
+            McpToolSchema.McpToolCallResult ragRes = tools.get(10).execute(ragArgs, ctx);
+            assertFalse(ragRes.isError());
+            assertTrue(ragRes.text().contains("TIME_WAIT"));
+
+            // 验证 TerminalReadScreenTool / SshBackgroundExecTool 在缺少会话参数时优雅返回错误而非抛 NPE
+            McpToolSchema.McpToolCallResult readMissing = tools.get(2).execute(new JsonObject(), ctx);
+            assertTrue(readMissing.isError());
+
+            // 验证 Prompt 渲染
+            assertNotNull(prompts.get(0).buildPromptResult(new JsonObject(), ctx));
+            JsonObject errArgs = new JsonObject();
+            errArgs.addProperty("error_text", "Permission denied");
+            assertNotNull(prompts.get(1).buildPromptResult(errArgs, ctx));
+
+            // 验证 Resource 读取（含新增 bovini://knowledge/runbooks）
+            String firstUri = registry.listResources().get(0).uri();
+            McpResourceSchema.McpResourceContent content = resourceProvider.readResource(firstUri, ctx);
+            assertNotNull(content);
+            assertNotNull(content.text());
+            McpResourceSchema.McpResourceContent kbContent = resourceProvider.readResource(
+                    BoviniWorkspaceResourceProvider.URI_KNOWLEDGE_RUNBOOKS, ctx);
+            assertTrue(kbContent.text().contains("sre-linux-tcp-and-fd-runbook.md"));
+
+            // 验证 JsonRpcMessage 协议构建
+            assertNotNull(JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "bad"));
+            assertNotNull(new AppConfig());
         }
-
-        for (McpPromptSchema ps : registry.listPrompts()) {
-            assertNotNull(ps.name());
-            assertNotNull(ps.toJson());
-        }
-
-        for (McpResourceSchema rs : registry.listResources()) {
-            assertNotNull(rs.uri());
-            assertNotNull(rs.toJson());
-        }
-
-        // 执行 SessionListTool 验证返回结果包含测试会话
-        McpExecutionContext ctx = new McpExecutionContext("junit-client", new McpConfig());
-        assertEquals("junit-client", ctx.getClientId());
-        McpToolSchema.McpToolCallResult listRes = tools.get(0).execute(new JsonObject(), ctx);
-        assertFalse(listRes.isError());
-        assertTrue(listRes.text().contains("app-node-1"));
-
-        // 验证 TerminalReadScreenTool / SshBackgroundExecTool 在缺少会话参数时优雅返回错误而非抛 NPE
-        McpToolSchema.McpToolCallResult readMissing = tools.get(2).execute(new JsonObject(), ctx);
-        assertTrue(readMissing.isError());
-
-        // 验证 Prompt 渲染
-        assertNotNull(prompts.get(0).buildPromptResult(new JsonObject(), ctx));
-        JsonObject errArgs = new JsonObject();
-        errArgs.addProperty("error_text", "Permission denied");
-        assertNotNull(prompts.get(1).buildPromptResult(errArgs, ctx));
-
-        // 验证 Resource 读取
-        String firstUri = registry.listResources().get(0).uri();
-        McpResourceSchema.McpResourceContent content = resourceProvider.readResource(firstUri, ctx);
-        assertNotNull(content);
-        assertNotNull(content.text());
-
-        // 验证 JsonRpcMessage 协议构建
-        assertNotNull(JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST, "bad"));
-        assertNotNull(new AppConfig());
     }
 }

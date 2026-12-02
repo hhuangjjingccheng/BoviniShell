@@ -30,6 +30,7 @@ public class FarRightBarPanel extends JPanel {
     private RightToolIconButton keyManagerIcon;
     private RightToolIconButton mcpIcon;
     private RightToolIconButton playbookIcon;
+    private RightToolIconButton knowledgeBaseIcon;
     private boolean hasActiveSession = false;
     private JPanel topGroup;
     private GridBagConstraints gbc_sysInfo;
@@ -164,6 +165,15 @@ public class FarRightBarPanel extends JPanel {
         gbc_playbook.insets = new Insets(0, 0, 4, 0);
         topGroup.add(playbookIcon, gbc_playbook);
 
+        knowledgeBaseIcon = new RightToolIconButton(AppIcons.FOLDER_SCRIPT,
+                I18nUtils.getString(I18nKeys.RAG_PANEL_TITLE));
+        GridBagConstraints gbc_kb = new GridBagConstraints();
+        gbc_kb.gridx = 0;
+        gbc_kb.gridy = 5;
+        gbc_kb.anchor = GridBagConstraints.CENTER;
+        gbc_kb.insets = new Insets(0, 0, 4, 0);
+        topGroup.add(knowledgeBaseIcon, gbc_kb);
+
         add(topGroup, BorderLayout.NORTH);
     }
 
@@ -179,6 +189,7 @@ public class FarRightBarPanel extends JPanel {
         keyManagerIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KeyManager")));
         mcpIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("McpMonitor")));
         playbookIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("Playbook")));
+        knowledgeBaseIcon.addActionListener(e -> EventBusManager.post(new ToggleToolWindowEvent("KnowledgeBase")));
 
         EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
@@ -330,5 +341,9 @@ public class FarRightBarPanel extends JPanel {
 
     public RightToolIconButton getPlaybookIcon() {
         return playbookIcon;
+    }
+
+    public RightToolIconButton getKnowledgeBaseIcon() {
+        return knowledgeBaseIcon;
     }
 }

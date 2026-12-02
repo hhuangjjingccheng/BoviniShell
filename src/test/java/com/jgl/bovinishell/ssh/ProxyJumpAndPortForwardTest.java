@@ -8,6 +8,8 @@ import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.PortForwardDialog;
+import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+import org.apache.sshd.client.keyverifier.ServerKeyVerifier;
 import org.apache.sshd.common.util.net.SshdSocketAddress;
 import org.apache.sshd.server.Environment;
 import org.apache.sshd.server.ExitCallback;
@@ -62,6 +64,7 @@ class ProxyJumpAndPortForwardTest {
     private SshServer targetServer;
     private ServerSocket echoServerSocket;
     private ExecutorService echoExecutor;
+    private ServerKeyVerifier previousServerKeyVerifier;
 
     @BeforeAll
     static void setUpLaf() {
@@ -73,6 +76,12 @@ class ProxyJumpAndPortForwardTest {
 
     @BeforeEach
     void setUpServers() throws IOException {
+        // 隔离全局 SshClient 的 known_hosts 文件至 @TempDir，避免污染本机 ~/.ssh/known_hosts 及临时端口复用触发模态弹窗挂起
+        previousServerKeyVerifier = SshClientManager.getClient().getServerKeyVerifier();
+        SshClientManager.getClient().setServerKeyVerifier(
+                new BoviniServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE, false, tempDir.resolve("test-known-hosts"))
+        );
+
         jumpServer = createEmbeddedSshServer("jump-host-key.ser", "jumpuser", "jumppass");
         targetServer = createEmbeddedSshServer("target-host-key.ser", "targetuser", "targetpass");
 
@@ -93,6 +102,13 @@ class ProxyJumpAndPortForwardTest {
 
     @AfterEach
     void tearDownServers() {
+        if (previousServerKeyVerifier != null) {
+            try {
+                SshClientManager.getClient().setServerKeyVerifier(previousServerKeyVerifier);
+            } catch (Throwable ignored) {
+            }
+            previousServerKeyVerifier = null;
+        }
         if (echoServerSocket != null) {
             try {
                 echoServerSocket.close();

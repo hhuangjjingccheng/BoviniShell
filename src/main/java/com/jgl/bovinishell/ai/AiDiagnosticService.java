@@ -7,9 +7,13 @@ import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
+import com.jgl.bovinishell.rag.model.RagSearchHit;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +24,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -38,10 +43,12 @@ public class AiDiagnosticService {
     private final Gson gson = new Gson();
     private final HttpClient httpClient;
     private final ConfigRepository configRepository;
+    private final HybridRagQueryEngine ragQueryEngine;
 
     @Inject
-    public AiDiagnosticService(ConfigRepository configRepository) {
+    public AiDiagnosticService(ConfigRepository configRepository, HybridRagQueryEngine ragQueryEngine) {
         this.configRepository = configRepository;
+        this.ragQueryEngine = ragQueryEngine;
         this.httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_2)
                 .connectTimeout(Duration.ofSeconds(10))
@@ -50,21 +57,41 @@ public class AiDiagnosticService {
                 .build();
     }
 
+    public AiDiagnosticService(ConfigRepository configRepository) {
+        this(configRepository, null);
+    }
+
     public AiDiagnosticService() {
-        this(null);
+        this(null, null);
+    }
+
+    private List<RagSearchHit> queryLocalKnowledge(TerminalErrorMatch match) {
+        if (match == null) {
+            return List.of();
+        }
+        try {
+            HybridRagQueryEngine engine = this.ragQueryEngine;
+            if (engine == null && !AppConstants.isUnitTestEnvironment()) {
+                engine = AppContext.getService(HybridRagQueryEngine.class);
+            }
+            if (engine != null) {
+                String q = match.getCategory() + " " + match.getTitle() + " " + match.getMatchedSnippet();
+                return engine.search(q, 3);
+            }
+        } catch (Exception e) {
+            log.debug("Local RAG lookup skipped during diagnosis: {}", e.getMessage());
+        }
+        return List.of();
     }
 
     /**
-     * 格式化离线专家诊断建议卡片内容（纯 Markdown 格式）。
-     *
-     * @param match 终端错误匹配结果
-     * @return 格式化后的专家诊断报告
+     * 格式化离线专家诊断建议卡片内容（融合离线规则库与本地私有 Runbook / 历史排障案例召回）。
      */
     public String formatOfflineDiagnosis(TerminalErrorMatch match) {
         if (match == null) {
             return "无有效诊断信息。";
         }
-        return """
+        StringBuilder sb = new StringBuilder("""
                 ### 🔍 诊断概览: %s
                 
                 **🎯 核心根因分析**:
@@ -74,14 +101,28 @@ public class AiDiagnosticService {
                 ```bash
                 %s
                 ```
-                
-                > [!TIP]
-                > 提示：可在“全局设置 -> MCP 服务”中配置 OpenAI / DeepSeek API 密钥，点击【深度 AI 分析】获取多维云端大模型综合会诊。
                 """.formatted(
                 match.getTitle(),
                 match.getRootCauseZh(),
                 match.getSuggestedCommand()
-        );
+        ));
+
+        List<RagSearchHit> ragHits = queryLocalKnowledge(match);
+        if (!ragHits.isEmpty()) {
+            sb.append("\n### 📚 本地私有知识库 (Local RAG) 相似命中:\n");
+            for (int i = 0; i < ragHits.size(); i++) {
+                RagSearchHit hit = ragHits.get(i);
+                sb.append(i + 1).append(". **").append(hit.chunk().headingPath()).append("**\n   ")
+                  .append(hit.snippet()).append('\n');
+            }
+        }
+
+        sb.append("""
+                
+                > [!TIP]
+                > 提示：可在“全局设置 -> MCP 服务”中配置 OpenAI / DeepSeek API 密钥，点击【深度 AI 分析】获取融合私有 Runbook 的大模型综合会诊。
+                """);
+        return sb.toString();
     }
 
     /**
@@ -144,10 +185,17 @@ public class AiDiagnosticService {
         sysMsg.addProperty("content", "You are a world-class Linux SRE architect and terminal expert. Analyze terminal errors concisely with Root Cause and Step-by-Step Fix in pure Markdown.");
         messages.add(sysMsg);
 
+        StringBuilder ragContext = new StringBuilder();
+        for (RagSearchHit hit : queryLocalKnowledge(match)) {
+            ragContext.append("- [").append(hit.chunk().headingPath()).append("]: ")
+                      .append(McpSecretRedactor.redact(hit.chunk().content())).append("\n\n");
+        }
+
         JsonObject userMsg = new JsonObject();
         userMsg.addProperty("role", "user");
         userMsg.addProperty("content", "Terminal Error Detection:\nCategory: " + match.getCategory()
-                + "\nContext Snippet:\n" + match.getMatchedSnippet()
+                + "\nContext Snippet:\n" + McpSecretRedactor.redact(match.getMatchedSnippet())
+                + (ragContext.isEmpty() ? "" : "\n\nGrounded Private Runbook References:\n" + ragContext)
                 + "\nPlease diagnose the root cause and provide specific, executable terminal remediation commands.");
         messages.add(userMsg);
 

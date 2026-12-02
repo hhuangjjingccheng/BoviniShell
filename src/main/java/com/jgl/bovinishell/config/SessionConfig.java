@@ -57,6 +57,9 @@ public class SessionConfig {
     public static final String PROTOCOL_SSH = "SSH";
     public static final String PROTOCOL_DOCKER = "DOCKER";
     public static final String PROTOCOL_K8S = "K8S";
+    public static final String PROTOCOL_SERIAL = "SERIAL";
+    public static final String PROTOCOL_VNC = "VNC";
+    public static final String PROTOCOL_RDP = "RDP";
 
     /**
      * 会话所属的文件夹名称，默认值为 AppConstants.DEFAULT_FOLDER
@@ -106,6 +109,28 @@ public class SessionConfig {
      * 可选的会话级 MCP 安全策略覆盖（为空表示跟随全局策略；可设为 READ_ONLY / DRAFT_ONLY / GUARDED / AUTO_APPROVE）
      */
     private String mcpSecurityPolicy = "";
+
+    // ==================== Serial / COM 串口调试配置字段 ====================
+    private String serialPortName = "";
+    private int serialBaudRate = AppConstants.DEFAULT_SERIAL_BAUD_RATE;
+    private int serialDataBits = AppConstants.DEFAULT_SERIAL_DATA_BITS;
+    private String serialStopBits = "1";
+    private String serialParity = "NONE";
+    private String serialFlowControl = "NONE";
+    private boolean serialDtr = true;
+    private boolean serialRts = true;
+    private boolean serialLocalEcho = false;
+    private String serialLineEnding = "CR";
+    private int serialInterCharDelayMs = 0;
+    private int serialInterLineDelayMs = 0;
+
+    // ==================== VNC / RDP 远程图形桌面配置字段 ====================
+    private int remoteDesktopColorDepth = 24;
+    private boolean remoteDesktopScaleFit = true;
+    private boolean remoteDesktopViewOnly = false;
+    private boolean remoteDesktopClipboardSync = true;
+    private String rdpDomain = "";
+    private String rdpResolution = "1920x1080";
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -320,6 +345,171 @@ public class SessionConfig {
         return isDocker() || isK8s();
     }
 
+    public boolean isSerial() {
+        return PROTOCOL_SERIAL.equalsIgnoreCase(protocol);
+    }
+
+    public boolean isVnc() {
+        return PROTOCOL_VNC.equalsIgnoreCase(protocol);
+    }
+
+    public boolean isRdp() {
+        return PROTOCOL_RDP.equalsIgnoreCase(protocol);
+    }
+
+    public boolean isRemoteDesktop() {
+        return isVnc() || isRdp();
+    }
+
+    public String getSerialPortName() {
+        if (serialPortName != null && !serialPortName.isBlank()) {
+            return serialPortName.trim();
+        }
+        return host != null ? getHost().trim() : "";
+    }
+
+    public void setSerialPortName(String serialPortName) {
+        this.serialPortName = serialPortName != null ? serialPortName.trim() : "";
+    }
+
+    public int getSerialBaudRate() {
+        return serialBaudRate > 0 ? serialBaudRate : AppConstants.DEFAULT_SERIAL_BAUD_RATE;
+    }
+
+    public void setSerialBaudRate(int serialBaudRate) {
+        this.serialBaudRate = serialBaudRate > 0 ? serialBaudRate : AppConstants.DEFAULT_SERIAL_BAUD_RATE;
+    }
+
+    public int getSerialDataBits() {
+        return Math.clamp(serialDataBits > 0 ? serialDataBits : AppConstants.DEFAULT_SERIAL_DATA_BITS, 5, 8);
+    }
+
+    public void setSerialDataBits(int serialDataBits) {
+        this.serialDataBits = Math.clamp(serialDataBits, 5, 8);
+    }
+
+    public String getSerialStopBits() {
+        return (serialStopBits != null && !serialStopBits.isBlank()) ? serialStopBits.trim() : "1";
+    }
+
+    public void setSerialStopBits(String serialStopBits) {
+        this.serialStopBits = (serialStopBits != null && !serialStopBits.isBlank()) ? serialStopBits.trim() : "1";
+    }
+
+    public String getSerialParity() {
+        return (serialParity != null && !serialParity.isBlank()) ? serialParity.trim().toUpperCase() : "NONE";
+    }
+
+    public void setSerialParity(String serialParity) {
+        this.serialParity = (serialParity != null && !serialParity.isBlank()) ? serialParity.trim().toUpperCase() : "NONE";
+    }
+
+    public String getSerialFlowControl() {
+        return (serialFlowControl != null && !serialFlowControl.isBlank()) ? serialFlowControl.trim().toUpperCase() : "NONE";
+    }
+
+    public void setSerialFlowControl(String serialFlowControl) {
+        this.serialFlowControl = (serialFlowControl != null && !serialFlowControl.isBlank()) ? serialFlowControl.trim().toUpperCase() : "NONE";
+    }
+
+    public boolean isSerialDtr() {
+        return serialDtr;
+    }
+
+    public void setSerialDtr(boolean serialDtr) {
+        this.serialDtr = serialDtr;
+    }
+
+    public boolean isSerialRts() {
+        return serialRts;
+    }
+
+    public void setSerialRts(boolean serialRts) {
+        this.serialRts = serialRts;
+    }
+
+    public boolean isSerialLocalEcho() {
+        return serialLocalEcho;
+    }
+
+    public void setSerialLocalEcho(boolean serialLocalEcho) {
+        this.serialLocalEcho = serialLocalEcho;
+    }
+
+    public String getSerialLineEnding() {
+        return (serialLineEnding != null && !serialLineEnding.isBlank()) ? serialLineEnding.trim().toUpperCase() : "CR";
+    }
+
+    public void setSerialLineEnding(String serialLineEnding) {
+        this.serialLineEnding = (serialLineEnding != null && !serialLineEnding.isBlank()) ? serialLineEnding.trim().toUpperCase() : "CR";
+    }
+
+    public int getSerialInterCharDelayMs() {
+        return Math.clamp(serialInterCharDelayMs, 0, 1000);
+    }
+
+    public void setSerialInterCharDelayMs(int serialInterCharDelayMs) {
+        this.serialInterCharDelayMs = Math.clamp(serialInterCharDelayMs, 0, 1000);
+    }
+
+    public int getSerialInterLineDelayMs() {
+        return Math.clamp(serialInterLineDelayMs, 0, 5000);
+    }
+
+    public void setSerialInterLineDelayMs(int serialInterLineDelayMs) {
+        this.serialInterLineDelayMs = Math.clamp(serialInterLineDelayMs, 0, 5000);
+    }
+
+    public int getRemoteDesktopColorDepth() {
+        return (remoteDesktopColorDepth == 8 || remoteDesktopColorDepth == 16 || remoteDesktopColorDepth == 24)
+                ? remoteDesktopColorDepth : 24;
+    }
+
+    public void setRemoteDesktopColorDepth(int remoteDesktopColorDepth) {
+        this.remoteDesktopColorDepth = (remoteDesktopColorDepth == 8 || remoteDesktopColorDepth == 16)
+                ? remoteDesktopColorDepth : 24;
+    }
+
+    public boolean isRemoteDesktopScaleFit() {
+        return remoteDesktopScaleFit;
+    }
+
+    public void setRemoteDesktopScaleFit(boolean remoteDesktopScaleFit) {
+        this.remoteDesktopScaleFit = remoteDesktopScaleFit;
+    }
+
+    public boolean isRemoteDesktopViewOnly() {
+        return remoteDesktopViewOnly;
+    }
+
+    public void setRemoteDesktopViewOnly(boolean remoteDesktopViewOnly) {
+        this.remoteDesktopViewOnly = remoteDesktopViewOnly;
+    }
+
+    public boolean isRemoteDesktopClipboardSync() {
+        return remoteDesktopClipboardSync;
+    }
+
+    public void setRemoteDesktopClipboardSync(boolean remoteDesktopClipboardSync) {
+        this.remoteDesktopClipboardSync = remoteDesktopClipboardSync;
+    }
+
+    public String getRdpDomain() {
+        return rdpDomain != null ? rdpDomain.trim() : "";
+    }
+
+    public void setRdpDomain(String rdpDomain) {
+        this.rdpDomain = rdpDomain != null ? rdpDomain.trim() : "";
+    }
+
+    public String getRdpResolution() {
+        return (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1920x1080";
+    }
+
+    public void setRdpResolution(String rdpResolution) {
+        this.rdpResolution = (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1920x1080";
+    }
+
     /**
      * 获取跳板机（ProxyJump）会话 ID
      */
@@ -429,8 +619,14 @@ public class SessionConfig {
         if (name != null && !name.trim().isEmpty()) {
             return name.trim();
         }
+        if (isSerial()) {
+            String sp = getSerialPortName();
+            if (!sp.isEmpty()) {
+                return sp + " @" + getSerialBaudRate();
+            }
+        }
         if (host != null && !host.trim().isEmpty()) {
-            return host.trim();
+            return getHost().trim();
         }
         return isLocal() ? "Local Terminal" : "Unnamed Session";
     }
@@ -456,11 +652,20 @@ public class SessionConfig {
     }
 
     /**
-     * 获取有效端口号（缺省回退至默认 22 端口）
+     * 获取有效端口号（按协议缺省回退至 22 / 5900 / 3389 端口）
      */
     public int getEffectivePort() {
         int p = getPort();
-        return (p > 0 && p <= 65535) ? p : AppConstants.DEFAULT_SSH_PORT;
+        if (p > 0 && p <= 65535) {
+            return p;
+        }
+        if (isVnc()) {
+            return AppConstants.DEFAULT_VNC_PORT;
+        }
+        if (isRdp()) {
+            return AppConstants.DEFAULT_RDP_PORT;
+        }
+        return AppConstants.DEFAULT_SSH_PORT;
     }
 
     /**
@@ -468,7 +673,7 @@ public class SessionConfig {
      */
     public ValidationResult validate() {
         ValidationResult result = new ValidationResult();
-        if (isSsh()) {
+        if (isSsh() || isRemoteDesktop()) {
             if (host == null || host.trim().isEmpty()) {
                 result.addError("Host address cannot be empty");
             }
@@ -479,7 +684,7 @@ public class SessionConfig {
             if (id != null && !id.isBlank() && id.equals(jumpSessionId)) {
                 result.addError("Jump host cannot reference the session itself");
             }
-            if (portForwardRules != null) {
+            if (isSsh() && portForwardRules != null) {
                 for (PortForwardRule rule : portForwardRules) {
                     if (rule != null) {
                         ValidationResult ruleValidation = rule.validate();
@@ -488,6 +693,13 @@ public class SessionConfig {
                         }
                     }
                 }
+            }
+        } else if (isSerial()) {
+            if (getSerialPortName().isEmpty()) {
+                result.addError("Serial port device path cannot be empty");
+            }
+            if (getSerialBaudRate() <= 0) {
+                result.addError("Baud rate must be positive");
             }
         } else if (isDocker()) {
             if (containerId == null || containerId.isBlank()) {
@@ -524,6 +736,25 @@ public class SessionConfig {
         clone.setPortForwardRules(this.portForwardRules);
         clone.environment = this.environment;
         clone.setTags(this.tags);
+        clone.mcpSecurityPolicy = this.mcpSecurityPolicy;
+        clone.serialPortName = this.serialPortName;
+        clone.serialBaudRate = this.serialBaudRate;
+        clone.serialDataBits = this.serialDataBits;
+        clone.serialStopBits = this.serialStopBits;
+        clone.serialParity = this.serialParity;
+        clone.serialFlowControl = this.serialFlowControl;
+        clone.serialDtr = this.serialDtr;
+        clone.serialRts = this.serialRts;
+        clone.serialLocalEcho = this.serialLocalEcho;
+        clone.serialLineEnding = this.serialLineEnding;
+        clone.serialInterCharDelayMs = this.serialInterCharDelayMs;
+        clone.serialInterLineDelayMs = this.serialInterLineDelayMs;
+        clone.remoteDesktopColorDepth = this.remoteDesktopColorDepth;
+        clone.remoteDesktopScaleFit = this.remoteDesktopScaleFit;
+        clone.remoteDesktopViewOnly = this.remoteDesktopViewOnly;
+        clone.remoteDesktopClipboardSync = this.remoteDesktopClipboardSync;
+        clone.rdpDomain = this.rdpDomain;
+        clone.rdpResolution = this.rdpResolution;
         return clone;
     }
 
@@ -561,6 +792,25 @@ public class SessionConfig {
         this.setPortForwardRules(source.portForwardRules);
         this.environment = source.environment;
         this.setTags(source.tags);
+        this.mcpSecurityPolicy = source.mcpSecurityPolicy;
+        this.serialPortName = source.serialPortName;
+        this.serialBaudRate = source.serialBaudRate;
+        this.serialDataBits = source.serialDataBits;
+        this.serialStopBits = source.serialStopBits;
+        this.serialParity = source.serialParity;
+        this.serialFlowControl = source.serialFlowControl;
+        this.serialDtr = source.serialDtr;
+        this.serialRts = source.serialRts;
+        this.serialLocalEcho = source.serialLocalEcho;
+        this.serialLineEnding = source.serialLineEnding;
+        this.serialInterCharDelayMs = source.serialInterCharDelayMs;
+        this.serialInterLineDelayMs = source.serialInterLineDelayMs;
+        this.remoteDesktopColorDepth = source.remoteDesktopColorDepth;
+        this.remoteDesktopScaleFit = source.remoteDesktopScaleFit;
+        this.remoteDesktopViewOnly = source.remoteDesktopViewOnly;
+        this.remoteDesktopClipboardSync = source.remoteDesktopClipboardSync;
+        this.rdpDomain = source.rdpDomain;
+        this.rdpResolution = source.rdpResolution;
     }
 
     /**
@@ -583,6 +833,9 @@ public class SessionConfig {
     public String getMaskedSummary() {
         if (isLocal()) {
             return getDisplayName() + " [LOCAL]";
+        }
+        if (isSerial()) {
+            return getDisplayName() + " [SERIAL: " + getSerialPortName() + " @" + getSerialBaudRate() + "]";
         }
         if (isDocker()) {
             return getDisplayName() + " [DOCKER: " + (containerId.isEmpty() ? "unspecified" : containerId) + "]";

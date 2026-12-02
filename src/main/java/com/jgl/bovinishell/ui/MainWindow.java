@@ -17,6 +17,7 @@ import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.ui.rag.KnowledgeBaseSidePanel;
 import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
 import com.jgl.bovinishell.ui.sync.GitLogPanel;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -57,6 +58,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
     private KeyManagerPanel keyManagerPanel;
     private McpMonitorPanel mcpMonitorPanel;
     private PlaybookPanel playbookPanel;
+    private KnowledgeBaseSidePanel knowledgeBaseSidePanel;
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -218,6 +220,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         keyManagerPanel = new KeyManagerPanel();
         mcpMonitorPanel = new McpMonitorPanel();
         playbookPanel = new PlaybookPanel(this, null, null);
+        knowledgeBaseSidePanel = new KnowledgeBaseSidePanel();
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -284,6 +287,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
         toolWindowManager.registerToolWindow("McpMonitor", "right", mcpMonitorPanel);
         toolWindowManager.registerToolWindow("Playbook", "right", playbookPanel);
+        toolWindowManager.registerToolWindow("KnowledgeBase", "right", knowledgeBaseSidePanel);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示

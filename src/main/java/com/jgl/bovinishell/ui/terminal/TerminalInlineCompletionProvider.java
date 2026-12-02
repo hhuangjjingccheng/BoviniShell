@@ -154,7 +154,15 @@ public final class TerminalInlineCompletionProvider {
             new BuiltinEntry("cat ", "输出文件全部内容"),
             new BuiltinEntry("less +F ", "分页浏览并实时跟随文件"),
             new BuiltinEntry("sudo su -", "切换至 root 用户环境"),
-            new BuiltinEntry("history | grep ", "搜索 Shell 历史命令记录")
+            new BuiltinEntry("history | grep ", "搜索 Shell 历史命令记录"),
+            new BuiltinEntry("show running-config", "Cisco IOS 查看当前运行配置"),
+            new BuiltinEntry("show ip interface brief", "Cisco IOS 查看接口 IP 与链路状态摘要"),
+            new BuiltinEntry("show version", "Cisco IOS 查看设备型号与固件版本"),
+            new BuiltinEntry("configure terminal", "Cisco IOS 进入全局配置模式"),
+            new BuiltinEntry("display current-configuration", "Huawei VRP / H3C 查看当前生效配置"),
+            new BuiltinEntry("display interface brief", "Huawei VRP / H3C 查看端口物理与协议状态"),
+            new BuiltinEntry("display ip routing-table", "Huawei VRP / H3C 查看全局路由表"),
+            new BuiltinEntry("system-view", "Huawei VRP / H3C 进入系统配置视图")
     );
 
     private static volatile List<String> customHistoryOverride = null;

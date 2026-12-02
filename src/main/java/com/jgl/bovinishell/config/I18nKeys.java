@@ -922,4 +922,73 @@ public interface I18nKeys {
     String SERVER_DIAG_STATUS_READY = "server.diag.status.ready";
     String SERVER_DIAG_STATUS_DISCONNECTED = "server.diag.status.disconnected";
     String SERVER_DIAG_STATUS_COLLECTING = "server.diag.status.collecting";
+
+    // Error Codes for Serial & Remote Desktop
+    String ERROR_SERVER_SERIAL_CONNECT = "error.server.serial.connect";
+    String ERROR_SERVER_SERIAL_PERMISSION = "error.server.serial.permission";
+    String ERROR_SERVER_REMOTE_DESKTOP = "error.server.remote.desktop";
+
+    // Serial / COM Debugging Subsystem
+    String INDEX_DIALOG_PROTOCOL_SERIAL = "index.dialog.protocol.serial";
+    String INDEX_DIALOG_PROTOCOL_VNC = "index.dialog.protocol.vnc";
+    String INDEX_DIALOG_PROTOCOL_RDP = "index.dialog.protocol.rdp";
+    String SERIAL_LABEL_PORT = "serial.label.port";
+    String SERIAL_LABEL_PRESET = "serial.label.preset";
+    String SERIAL_LABEL_BAUD = "serial.label.baud";
+    String SERIAL_LABEL_FRAMING = "serial.label.framing";
+    String SERIAL_LABEL_FLOW = "serial.label.flow";
+    String SERIAL_LABEL_PACING = "serial.label.pacing";
+    String SERIAL_PRESET_EMBEDDED = "serial.preset.embedded";
+    String SERIAL_PRESET_SWITCH = "serial.preset.switch";
+    String SERIAL_PRESET_MODBUS = "serial.preset.modbus";
+    String SERIAL_BTN_REFRESH_PORTS = "serial.btn.refresh.ports";
+    String SERIAL_PORT_EMPTY = "serial.port.empty";
+    String SERIAL_STRIP_BAUD = "serial.strip.baud";
+    String SERIAL_STRIP_BREAK = "serial.strip.break";
+    String SERIAL_STRIP_BREAK_TOOLTIP = "serial.strip.break.tooltip";
+    String SERIAL_STRIP_BREAK_SENT = "serial.strip.break.sent";
+    String SERIAL_STRIP_HEX = "serial.strip.hex";
+    String SERIAL_STRIP_HEX_TITLE = "serial.strip.hex.title";
+    String SERIAL_STRIP_HEX_CLEAR = "serial.strip.hex.clear";
+    String SERIAL_ERR_PORT_EMPTY = "serial.err.port.empty";
+
+    // Local RAG & Private Runbook Knowledge Base
+    String RAG_PANEL_TITLE = "rag.panel.title";
+    String RAG_PANEL_TOOLTIP = "rag.panel.tooltip";
+    String RAG_SEARCH_PLACEHOLDER = "rag.search.placeholder";
+    String RAG_BTN_SEARCH = "rag.btn.search";
+    String RAG_BTN_REINDEX = "rag.btn.reindex";
+    String RAG_BTN_OPEN_FOLDER = "rag.btn.open.folder";
+    String RAG_BTN_DRAFT_CMD = "rag.btn.draft.cmd";
+    String RAG_BTN_OPEN_SOURCE = "rag.btn.open.source";
+    String RAG_BTN_NEW_RUNBOOK = "rag.btn.new.runbook";
+    String RAG_STATUS_READY = "rag.status.ready";
+    String RAG_STATUS_INDEXING = "rag.status.indexing";
+    String RAG_STATUS_EMPTY = "rag.status.empty";
+    String RAG_DIAG_SECTION_TITLE = "rag.diag.section.title";
+    String RAG_TOAST_REINDEXED = "rag.toast.reindexed";
+    String RAG_TOAST_DRAFTED = "rag.toast.drafted";
+
+    // VNC / RDP Remote Desktop Subsystem
+    String DESKTOP_LABEL_RESOLUTION = "desktop.label.resolution";
+    String DESKTOP_LABEL_COLOR_DEPTH = "desktop.label.color.depth";
+    String DESKTOP_LABEL_DOMAIN = "desktop.label.domain";
+    String DESKTOP_DEPTH_24 = "desktop.depth.24";
+    String DESKTOP_DEPTH_16 = "desktop.depth.16";
+    String DESKTOP_DEPTH_8 = "desktop.depth.8";
+    String DESKTOP_TOOLBAR_FIT = "desktop.toolbar.fit";
+    String DESKTOP_TOOLBAR_ACTUAL = "desktop.toolbar.actual";
+    String DESKTOP_TOOLBAR_VIEWONLY = "desktop.toolbar.viewonly";
+    String DESKTOP_TOOLBAR_CAD = "desktop.toolbar.cad";
+    String DESKTOP_TOOLBAR_SCREENSHOT = "desktop.toolbar.screenshot";
+    String DESKTOP_TOOLBAR_SFTP = "desktop.toolbar.sftp";
+    String DESKTOP_TOOLBAR_RECONNECT = "desktop.toolbar.reconnect";
+    String DESKTOP_STATUS_CONNECTING = "desktop.status.connecting";
+    String DESKTOP_STATUS_TUNNELING = "desktop.status.tunneling";
+    String DESKTOP_STATUS_CONNECTED = "desktop.status.connected";
+    String DESKTOP_STATUS_DISCONNECTED = "desktop.status.disconnected";
+    String DESKTOP_RDP_EXTERNAL_TITLE = "desktop.rdp.external.title";
+    String DESKTOP_RDP_EXTERNAL_DESC = "desktop.rdp.external.desc";
+    String DESKTOP_RDP_BTN_RELAUNCH = "desktop.rdp.btn.relaunch";
+    String DESKTOP_TOAST_SCREENSHOT = "desktop.toast.screenshot";
 }

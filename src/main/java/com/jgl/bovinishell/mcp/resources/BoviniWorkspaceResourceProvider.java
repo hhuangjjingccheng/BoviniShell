@@ -15,9 +15,11 @@ import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.model.ScriptItem;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.ScriptRepository;
 
+import java.io.File;
 import java.util.List;
 
 /**
@@ -44,27 +46,38 @@ public class BoviniWorkspaceResourceProvider implements McpResourceProvider {
      * 用户保存的快捷命令库资源 URI
      */
     public static final String URI_LIBRARY_COMMANDS = "bovini://library/commands";
+    /**
+     * 本地私有运维 Runbook 知识库目录资源 URI
+     */
+    public static final String URI_KNOWLEDGE_RUNBOOKS = "bovini://knowledge/runbooks";
 
     private final McpSessionBridge sessionBridge;
     private final ScriptRepository scriptRepository;
     private final CommandRepository commandRepository;
+    private final HybridRagQueryEngine ragQueryEngine;
 
     /**
      * 构造工作区资源提供者。
-     *
-     * @param sessionBridge     会话桥接器
-     * @param scriptRepository  脚本库仓储
-     * @param commandRepository 快捷命令仓储
      */
     @Inject
     public BoviniWorkspaceResourceProvider(
             McpSessionBridge sessionBridge,
             ScriptRepository scriptRepository,
-            CommandRepository commandRepository
+            CommandRepository commandRepository,
+            HybridRagQueryEngine ragQueryEngine
     ) {
         this.sessionBridge = sessionBridge;
         this.scriptRepository = scriptRepository;
         this.commandRepository = commandRepository;
+        this.ragQueryEngine = ragQueryEngine;
+    }
+
+    public BoviniWorkspaceResourceProvider(
+            McpSessionBridge sessionBridge,
+            ScriptRepository scriptRepository,
+            CommandRepository commandRepository
+    ) {
+        this(sessionBridge, scriptRepository, commandRepository, null);
     }
 
     @Override
@@ -93,6 +106,12 @@ public class BoviniWorkspaceResourceProvider implements McpResourceProvider {
                         "Quick Commands Library",
                         "Categorized quick shell commands saved in BoviniShell",
                         "application/json"
+                ),
+                new McpResourceSchema(
+                        URI_KNOWLEDGE_RUNBOOKS,
+                        "Private SRE Runbooks & RAG Knowledge Index",
+                        "Catalog of local Markdown troubleshooting runbooks and historical incident files indexed by BoviniShell Local RAG",
+                        "application/json"
                 )
         );
     }
@@ -102,7 +121,8 @@ public class BoviniWorkspaceResourceProvider implements McpResourceProvider {
         return URI_ACTIVE_SESSIONS.equals(uri)
                 || URI_CURRENT_SCREEN.equals(uri)
                 || URI_LIBRARY_SCRIPTS.equals(uri)
-                || URI_LIBRARY_COMMANDS.equals(uri);
+                || URI_LIBRARY_COMMANDS.equals(uri)
+                || URI_KNOWLEDGE_RUNBOOKS.equals(uri);
     }
 
     @Override
@@ -112,6 +132,7 @@ public class BoviniWorkspaceResourceProvider implements McpResourceProvider {
             case URI_CURRENT_SCREEN -> readCurrentScreen();
             case URI_LIBRARY_SCRIPTS -> readLibraryScripts();
             case URI_LIBRARY_COMMANDS -> readLibraryCommands();
+            case URI_KNOWLEDGE_RUNBOOKS -> readKnowledgeRunbooks();
             default -> new McpResourceContent(uri, "text/plain", "Unsupported resource URI: " + uri);
         };
     }
@@ -183,5 +204,26 @@ public class BoviniWorkspaceResourceProvider implements McpResourceProvider {
             }
         }
         return new McpResourceContent(URI_LIBRARY_COMMANDS, "application/json", JsonRpcMessage.gson().toJson(arr));
+    }
+
+    private McpResourceContent readKnowledgeRunbooks() {
+        JsonObject root = new JsonObject();
+        JsonArray filesArr = new JsonArray();
+        if (ragQueryEngine != null) {
+            root.addProperty("indexedChunks", ragQueryEngine.getIndexedChunkCount());
+            root.addProperty("indexedDocs", ragQueryEngine.getIndexedDocCount());
+            for (File f : ragQueryEngine.listRunbookFiles()) {
+                JsonObject item = new JsonObject();
+                item.addProperty("name", f.getName());
+                item.addProperty("path", f.getAbsolutePath());
+                item.addProperty("bytes", f.length());
+                filesArr.add(item);
+            }
+        } else {
+            root.addProperty("indexedChunks", 0);
+            root.addProperty("indexedDocs", 0);
+        }
+        root.add("runbooks", filesArr);
+        return new McpResourceContent(URI_KNOWLEDGE_RUNBOOKS, "application/json", JsonRpcMessage.gson().toJson(root));
     }
 }

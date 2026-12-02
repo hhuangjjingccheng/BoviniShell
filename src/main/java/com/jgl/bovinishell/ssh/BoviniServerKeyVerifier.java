@@ -113,9 +113,9 @@ public class BoviniServerKeyVerifier extends DefaultKnownHostsServerKeyVerifier 
             return testPromptHandler.prompt(hostStr, expectedType, expectedFingerprint, actualType, actualFingerprint);
         }
 
-        // 若处于无头运行环境（如后台进程、自动化脚本、CI环境），拒绝变更公钥
-        if (GraphicsEnvironment.isHeadless()) {
-            log.warn("当前处于无头 (Headless) 运行环境，无法显示公钥变更确认弹窗，按安全策略拒绝连接: {}", remoteAddress);
+        // 若处于无头运行环境或自动化测试模式，禁止弹出阻塞式模态弹窗，直接按安全策略拒绝连接
+        if (GraphicsEnvironment.isHeadless() || Boolean.getBoolean("bovinishell.test.mode")) {
+            log.warn("当前处于无头 (Headless) 或测试运行环境，无法显示公钥变更确认弹窗，按安全策略拒绝连接: {}", remoteAddress);
             return false;
         }
 

@@ -42,6 +42,34 @@ public class AppConstants {
      */
     public static final int DEFAULT_SSH_PORT = 22;
     /**
+     * VNC 远程图形桌面默认端口
+     */
+    public static final int DEFAULT_VNC_PORT = 5900;
+    /**
+     * RDP 远程图形桌面默认端口
+     */
+    public static final int DEFAULT_RDP_PORT = 3389;
+    /**
+     * 串口调试默认波特率（嵌入式 Linux / MCU UART 常用）
+     */
+    public static final int DEFAULT_SERIAL_BAUD_RATE = 115200;
+    /**
+     * 网络交换机 Console 串口标准默认波特率
+     */
+    public static final int SWITCH_SERIAL_BAUD_RATE = 9600;
+    /**
+     * 串口标准数据位（8 bits）
+     */
+    public static final int DEFAULT_SERIAL_DATA_BITS = 8;
+    /**
+     * 串口硬件 Break 中断信号默认持续时间（毫秒）
+     */
+    public static final int DEFAULT_SERIAL_BREAK_DURATION_MS = 250;
+    /**
+     * 网络交换机粘贴防 FIFO 溢出默认行间延时（毫秒）
+     */
+    public static final int DEFAULT_SWITCH_LINE_DELAY_MS = 35;
+    /**
      * SSH 协议默认连接超时时间（秒）
      */
     public static final int DEFAULT_SSH_TIMEOUT_SECONDS = 15;
@@ -166,6 +194,22 @@ public class AppConstants {
      * 自动更新下载缓存与替换脚本目录 (APP_DATA_DIR/updates)
      */
     public static final String UPDATES_DIR = APP_DATA_DIR + File.separator + "updates";
+    /**
+     * 本地轻量混合检索 (Local RAG) 堆外向量与倒排索引目录（本机派生缓存，不纳入云同步）
+     */
+    public static final String RAG_INDEX_DIR = APP_DATA_DIR + File.separator + "rag";
+    /**
+     * 用户私有运维 Runbook 知识库源文档目录（支持纳入 Git / E2EE 云同步跨设备共享）
+     */
+    public static final String RUNBOOKS_DIR = APP_DATA_DIR + File.separator + "runbooks";
+    /**
+     * Local RAG 标量量化稠密向量标准维度
+     */
+    public static final int DEFAULT_RAG_VECTOR_DIM = 512;
+    /**
+     * Local RAG 默认检索召回条数
+     */
+    public static final int DEFAULT_RAG_TOP_K = 5;
     /**
      * 当前应用程序版本号（优先读取 JAR Manifest Implementation-Version，兜底为 1.0.0）
      */

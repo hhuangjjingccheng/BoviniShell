@@ -23,6 +23,7 @@ public class SyncPlainSnapshot {
     private Map<String, String> configFiles = new LinkedHashMap<>();
     private List<SyncedKeyBlob> keyBlobs = new ArrayList<>();
     private Map<String, String> pathToKeyIdMap = new LinkedHashMap<>();
+    private Map<String, String> runbookFiles = new LinkedHashMap<>();
 
     /**
      * 构造空的同步明文快照实例。
@@ -181,6 +182,17 @@ public class SyncPlainSnapshot {
         this.pathToKeyIdMap = pathToKeyIdMap != null ? pathToKeyIdMap : new LinkedHashMap<>();
     }
 
+    public Map<String, String> getRunbookFiles() {
+        if (runbookFiles == null) {
+            runbookFiles = new LinkedHashMap<>();
+        }
+        return runbookFiles;
+    }
+
+    public void setRunbookFiles(Map<String, String> runbookFiles) {
+        this.runbookFiles = runbookFiles != null ? runbookFiles : new LinkedHashMap<>();
+    }
+
     /**
      * 汇总当前快照中各类配置实体的数量，供 UI 变更预览与同步指标统计。
      *
@@ -200,6 +212,7 @@ public class SyncPlainSnapshot {
         result.put("commands", commands);
         result.put("history", history);
         result.put("key_files", keyBlobs != null ? keyBlobs.size() : 0);
+        result.put("runbooks", runbookFiles != null ? runbookFiles.size() : 0);
         return result;
     }
 

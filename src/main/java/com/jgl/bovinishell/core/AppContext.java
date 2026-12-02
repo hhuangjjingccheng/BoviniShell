@@ -5,6 +5,7 @@ import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Key;
 import com.google.inject.Module;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.repository.NotificationRepository;
@@ -89,6 +90,7 @@ public class AppContext {
                     jsonRepo.awaitPendingWrites(5, TimeUnit.SECONDS);
                 }
             });
+            drainAsyncRepository(previous, HybridRagQueryEngine.class, HybridRagQueryEngine::close);
         }
         AppExecutors.awaitPendingIoWrites(5, TimeUnit.SECONDS);
     }

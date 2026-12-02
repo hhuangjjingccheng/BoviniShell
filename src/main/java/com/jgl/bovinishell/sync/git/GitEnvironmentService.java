@@ -814,6 +814,8 @@ public class GitEnvironmentService {
                 "updates/",
                 "recordings/",
                 "scrollback-cache/",
+                "rag/",
+                "*.mmap",
                 "wallpapers/",
                 "themes/",
                 "*.tmp",

@@ -10,9 +10,12 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
 import com.jgl.bovinishell.model.CommandCategory;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.repository.KeyRepository;
@@ -58,6 +61,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -182,10 +186,91 @@ public class SyncSnapshotAssembler {
             files.put(type.getFileName(), json);
         }
         snapshot.setConfigFiles(files);
+        snapshot.setRunbookFiles(collectLocalRunbooks());
 
         // 3. 计算跨平台路径无关的确定性内容指纹
         snapshot.setCanonicalSha256(computeCanonicalSha256(snapshot));
         return snapshot;
+    }
+
+    private Map<String, String> collectLocalRunbooks() {
+        Map<String, String> runbooks = new LinkedHashMap<>();
+        Path runbooksRoot = Path.of(baseDir, "runbooks").toAbsolutePath().normalize();
+        if (!Files.isDirectory(runbooksRoot)) {
+            return runbooks;
+        }
+        try (Stream<Path> walk = Files.walk(runbooksRoot, 3)) {
+            List<Path> mdFiles = walk.filter(Files::isRegularFile)
+                    .filter(p -> {
+                        String fn = p.getFileName().toString().toLowerCase();
+                        return !fn.startsWith(".") && (fn.endsWith(".md") || fn.endsWith(".txt"));
+                    })
+                    .sorted()
+                    .toList();
+            int count = 0;
+            for (Path file : mdFiles) {
+                if (count >= 100) {
+                    break;
+                }
+                long len = Files.size(file);
+                if (len <= 0 || len > 256 * 1024L) {
+                    continue;
+                }
+                String relPath = runbooksRoot.relativize(file).toString().replace('\\', '/');
+                String redacted = McpSecretRedactor.redact(Files.readString(file, StandardCharsets.UTF_8));
+                runbooks.put(relPath, redacted);
+                count++;
+            }
+        } catch (Exception e) {
+            log.debug("Collecting runbooks for Cloud Sync skipped: {}", e.getMessage());
+        }
+        return runbooks;
+    }
+
+    private void materializeRunbooksFromSnapshot(Map<String, String> runbookFiles) {
+        if (runbookFiles == null || runbookFiles.isEmpty()) {
+            return;
+        }
+        Path runbooksRoot = Path.of(baseDir, "runbooks").toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(runbooksRoot);
+            for (Map.Entry<String, String> entry : runbookFiles.entrySet()) {
+                String rawRel = entry.getKey();
+                String content = entry.getValue();
+                if (rawRel == null || rawRel.isBlank() || content == null || rawRel.contains("\0")) {
+                    continue;
+                }
+                String cleanRel = rawRel.replace('\\', '/').replaceAll("^/+", "");
+                if (cleanRel.contains("..") || (!cleanRel.endsWith(".md") && !cleanRel.endsWith(".txt"))) {
+                    log.warn("Rejected unsafe runbook sync entry path: {}", rawRel);
+                    continue;
+                }
+                Path target = runbooksRoot.resolve(cleanRel).normalize();
+                if (!target.startsWith(runbooksRoot)) {
+                    log.warn("Rejected path-traversal runbook sync entry: {}", rawRel);
+                    continue;
+                }
+                Path parent = target.getParent();
+                if (parent != null) {
+                    Files.createDirectories(parent);
+                }
+                Path tmp = target.resolveSibling("." + target.getFileName() + ".sync.tmp");
+                Files.writeString(tmp, McpSecretRedactor.redact(content), StandardCharsets.UTF_8);
+                try {
+                    Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (Exception ex) {
+                    Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+            if (!AppConstants.isUnitTestEnvironment()) {
+                HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
+                if (engine != null) {
+                    engine.rebuildIndexAsync();
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Materializing synced runbooks failed: {}", e.getMessage());
+        }
     }
 
     /**
@@ -354,7 +439,9 @@ public class SyncSnapshotAssembler {
                 }
                 zos.finish();
             }
-            return importExportService.importFromZip(tempZip.toFile(), strategy);
+            ImportResult importResult = importExportService.importFromZip(tempZip.toFile(), strategy);
+            materializeRunbooksFromSnapshot(snapshot.getRunbookFiles());
+            return importResult;
         } catch (Exception e) {
             log.error("应用云端同步快照失败: {}", e.getMessage(), e);
             return ImportResult.fail(e.getMessage());
@@ -466,6 +553,14 @@ public class SyncSnapshotAssembler {
         }
         for (String keyId : sortedKeyIds) {
             canonicalBuilder.append("KEYBLOB:").append(keyId).append('\n');
+        }
+        if (!snapshot.getRunbookFiles().isEmpty()) {
+            TreeMap<String, String> sortedRunbooks = new TreeMap<>(snapshot.getRunbookFiles());
+            for (Map.Entry<String, String> rb : sortedRunbooks.entrySet()) {
+                String normalizedBody = rb.getValue() != null ? rb.getValue().replace("\r\n", "\n").strip() : "";
+                String rbSha = SyncVaultCrypto.sha256Hex(normalizedBody.getBytes(StandardCharsets.UTF_8));
+                canonicalBuilder.append("RUNBOOK:").append(rb.getKey()).append('=').append(rbSha).append('\n');
+            }
         }
         return SyncVaultCrypto.sha256Hex(canonicalBuilder.toString().getBytes(StandardCharsets.UTF_8));
     }

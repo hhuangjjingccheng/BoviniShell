@@ -207,6 +207,26 @@ public class TerminalErrorInterceptor {
                 "Script interpreter encountered an invalid token, unclosed quote, or syntax flaw.",
                 (m, line) -> "bash -n <script.sh> 2>/dev/null || python3 -m py_compile <script.py>"
         ));
+
+        // 13. 嵌入式板卡 / Linux 串口 Kernel Panic 崩溃
+        RULES.add(new Rule(
+                "KERNEL_PANIC",
+                "内核致命恐慌崩溃 (Kernel Panic)",
+                "Kernel panic\\s*-\\s*not syncing:\\s*(.+)",
+                "操作系统或嵌入式板卡发生不可恢复内核异常（如根文件系统挂载失败、驱动空指针或 Watchdog 超时）。",
+                "Unrecoverable Linux/Embedded Kernel Panic (root VFS mount failure, driver fault, or watchdog timeout).",
+                (m, line) -> "dmesg -T | tail -n 50"
+        ));
+
+        // 14. 网络交换机端口物理协议震荡 / 环路告警 (Cisco IOS / Huawei VRP)
+        RULES.add(new Rule(
+                "SWITCH_PORT_FAULT",
+                "网络交换机端口链路震荡或异常关闭 (Switch Interface Fault)",
+                "(?:%LINEPROTO-5-UPDOWN:.*changed state to down|%PM-4-ERR_DISABLE:|%IFNET/\\d+/LINK_STATE:.*DOWN)",
+                "交换机接口物理光模块失锁、BPDU 防环保护（err-disable）或对端设备掉电导致链路中断。",
+                "Switch port link down or err-disabled due to transceiver loss, BPDU guard loop, or peer power loss.",
+                (m, line) -> "show interfaces status err-disabled"
+        ));
     }
 
     private final StringBuilder slidingBuffer = new StringBuilder(4096);

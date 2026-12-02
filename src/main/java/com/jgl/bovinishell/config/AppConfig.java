@@ -892,4 +892,17 @@ public class AppConfig {
     public void setCloudSync(CloudSyncConfig cloudSync) {
         this.cloudSync = cloudSync != null ? cloudSync : new CloudSyncConfig();
     }
+
+    private RagConfig rag = new RagConfig();
+
+    public RagConfig getRag() {
+        if (rag == null) {
+            rag = new RagConfig();
+        }
+        return rag;
+    }
+
+    public void setRag(RagConfig rag) {
+        this.rag = rag != null ? rag : new RagConfig();
+    }
 }

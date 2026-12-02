@@ -246,6 +246,12 @@ public class TerminalTab implements AutoCloseable {
             } catch (Exception e) {
                 log.debug("关闭 SFTP 编辑面板异常: {}", e.getMessage());
             }
+        } else if (customContent instanceof AutoCloseable closeableContent) {
+            try {
+                closeableContent.close();
+            } catch (Exception e) {
+                log.debug("关闭远程桌面或自定义内容面板异常: {}", e.getMessage());
+            }
         }
         if (terminalPanel != null) {
             try {

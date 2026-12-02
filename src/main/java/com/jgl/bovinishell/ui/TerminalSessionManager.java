@@ -22,6 +22,7 @@ import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.ui.dialog.PortForwardDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
+import com.jgl.bovinishell.ui.remotedesktop.RemoteDesktopPanel;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -110,6 +111,12 @@ public class TerminalSessionManager {
         placeholderTab.setOnClose(() -> closeTab(placeholderTab));
         addTabToUI(folderName, placeholderTab);
 
+        // VNC / RDP 远程图形桌面会话统一路由至 RemoteDesktopPanel（嵌入式 RFB 画布或自动 SSH 隧道托管原生 RDP）
+        if (config.isRemoteDesktop()) {
+            openRemoteDesktopTab(config, folderName, tabTitle, placeholderTab);
+            return;
+        }
+
         // 通过连接管理器路由对应协议策略并异步建立连接（连接完成后直接投递 Swing EDT，避免二次进入 IO 线程池排队）
         CompletableFuture<TerminalConnection> connectFuture;
         try {
@@ -177,6 +184,58 @@ public class TerminalSessionManager {
                 }
             });
         }).exceptionally(ex -> {
+            SwingUtilities.invokeLater(() -> handleConnectFailure(placeholderTab, config, ex));
+            return null;
+        });
+    }
+
+    private void openRemoteDesktopTab(SessionConfig config, String folderName, String tabTitle, TerminalTab placeholderTab) {
+        RemoteDesktopPanel desktopPanel = new RemoteDesktopPanel(config);
+        desktopPanel.setConnectionStateListener(placeholderTab::setConnected);
+        desktopPanel.setOnReconnectRequested(() -> reconnectTab(placeholderTab));
+
+        desktopPanel.connectAsync().thenRun(() -> SwingUtilities.invokeLater(() -> {
+            try {
+                List<TerminalTab> tabs = model.getFolderTabsMap().get(folderName);
+                if (tabs == null || !tabs.contains(placeholderTab)) {
+                    desktopPanel.close();
+                    return;
+                }
+                placeholderTab.setTitle(tabTitle);
+                placeholderTab.setCustomContent(desktopPanel);
+                placeholderTab.setSshService(desktopPanel.getTunnelSshService());
+                placeholderTab.setConnected(desktopPanel.isConnected());
+
+                if (folderName.equals(model.getCurrentFolder())) {
+                    int index = placeholderTab.getTabComponent() != null
+                            ? terminalTabbedPane.indexOfTabComponent(placeholderTab.getTabComponent())
+                            : terminalTabbedPane.indexOfTab(placeholderTab.getTitle());
+                    if (index >= 0) {
+                        terminalTabbedPane.setTitleAt(index, tabTitle);
+                        terminalTabbedPane.setComponentAt(
+                                index,
+                                model.isFolderTiled(folderName) ? createPlaceholderPanel() : desktopPanel
+                        );
+                        terminalTabbedPane.setTabComponentAt(index, placeholderTab.getTabComponent());
+                        int currentIndex = terminalTabbedPane.getSelectedIndex();
+                        if (currentIndex < 0 || currentIndex == index) {
+                            terminalTabbedPane.setSelectedIndex(index);
+                            if (!model.isFolderTiled(folderName)) {
+                                desktopPanel.requestFocusInDesktop();
+                            }
+                        }
+                        notifyTabsCountChanged();
+                    }
+                    EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
+                    SshService tunnelSsh = desktopPanel.getTunnelSshService();
+                    EventBusManager.post(new SessionSwitchedEvent(tunnelSsh, tunnelSsh != null ? config.getHost() : null));
+                }
+            } catch (Throwable e) {
+                desktopPanel.close();
+                handleConnectFailure(placeholderTab, config, e);
+            }
+        })).exceptionally(ex -> {
+            desktopPanel.close();
             SwingUtilities.invokeLater(() -> handleConnectFailure(placeholderTab, config, ex));
             return null;
         });
@@ -960,6 +1019,20 @@ public class TerminalSessionManager {
             return;
         }
         SessionConfig config = tab.getConfig();
+        if (tab.getCustomContent() instanceof RemoteDesktopPanel desktopPanel) {
+            tab.setConnected(false);
+            desktopPanel.reconnectAsync().thenRun(() -> SwingUtilities.invokeLater(() -> {
+                tab.setConnected(desktopPanel.isConnected());
+                tab.setSshService(desktopPanel.getTunnelSshService());
+                EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
+                SshService tunnelSsh = desktopPanel.getTunnelSshService();
+                EventBusManager.post(new SessionSwitchedEvent(tunnelSsh, tunnelSsh != null ? config.getHost() : null));
+            })).exceptionally(ex -> {
+                SwingUtilities.invokeLater(() -> notifyReconnectFailure(tab, config, ex));
+                return null;
+            });
+            return;
+        }
         SwingTerminalPanel terminalPanel = tab.getTerminalPanel();
         if (terminalPanel == null) {
             return;

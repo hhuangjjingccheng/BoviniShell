@@ -16,6 +16,10 @@ import com.jgl.bovinishell.model.domain.ValidationResult;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
+import com.jgl.bovinishell.serial.SerialLineConfig;
+import com.jgl.bovinishell.serial.SerialPortChannel;
+import com.jgl.bovinishell.serial.SerialPortDescriptor;
+import com.jgl.bovinishell.serial.SerialPortDiscoveryService;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -70,6 +74,33 @@ public class NewSessionDialog extends JDialog {
     private JLabel lblPortForward;
     private JButton portForwardBtn;
     private List<PortForwardRule> pendingPortForwardRules = new ArrayList<>();
+
+    // Serial / COM 专属表单控件
+    private JLabel lblSerialPort;
+    private JPanel serialPortPanel;
+    private JTextField serialPortField;
+    private DropdownSelectButton<String> serialPortPickBtn;
+    private JButton serialRefreshBtn;
+    private final List<SerialPortDescriptor> discoveredSerialPorts = new ArrayList<>();
+    private JLabel lblSerialPreset;
+    private DropdownSelectButton<String> serialPresetSelectBtn;
+    private JLabel lblSerialBaud;
+    private DropdownSelectButton<Integer> serialBaudSelectBtn;
+    private JLabel lblSerialFraming;
+    private DropdownSelectButton<String> serialFramingSelectBtn;
+    private JLabel lblSerialFlow;
+    private DropdownSelectButton<String> serialFlowSelectBtn;
+    private JLabel lblSerialPacing;
+    private JSpinner serialLineDelaySpinner;
+
+    // VNC / RDP 远程桌面专属表单控件
+    private JLabel lblDesktopColorDepth;
+    private DropdownSelectButton<String> desktopColorDepthSelectBtn;
+    private JLabel lblDesktopResolution;
+    private DropdownSelectButton<String> desktopResolutionSelectBtn;
+    private JLabel lblRdpDomain;
+    private JTextField rdpDomainField;
+
     private JButton testBtn;
     private JButton cancelBtn;
     private JButton saveBtn;
@@ -139,7 +170,10 @@ public class NewSessionDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_SSH),
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_LOCAL),
                 "Docker 容器直连",
-                "Kubernetes Pod 直连"
+                "Kubernetes Pod 直连",
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_SERIAL),
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_VNC),
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_PROTOCOL_RDP)
         });
         protocolSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         protocolSelectBtn.applyInputFieldStyle();
@@ -371,10 +405,207 @@ public class NewSessionDialog extends JDialog {
         portForwardBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         formPanel.add(portForwardBtn, gbc_portForwardBtn);
 
-        // 11. 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
+        // 11. Serial / COM 专属表单行（默认隐藏，仅在选中串口调试协议时展示）
+        GridBagConstraints gbc_lblSerialPort = new GridBagConstraints();
+        gbc_lblSerialPort.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialPort.gridx = 0;
+        gbc_lblSerialPort.gridy = 11;
+        gbc_lblSerialPort.anchor = GridBagConstraints.WEST;
+        lblSerialPort = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PORT));
+        formPanel.add(lblSerialPort, gbc_lblSerialPort);
+
+        GridBagConstraints gbc_serialPortPanel = new GridBagConstraints();
+        gbc_serialPortPanel.insets = new Insets(4, 6, 4, 6);
+        gbc_serialPortPanel.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialPortPanel.weightx = 1.0;
+        gbc_serialPortPanel.gridx = 1;
+        gbc_serialPortPanel.gridy = 11;
+        serialPortPanel = new JPanel(new BorderLayout(4, 0));
+        serialPortPanel.setOpaque(false);
+        serialPortField = new JTextField(15);
+        JPanel serialPortRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        serialPortRight.setOpaque(false);
+        serialPortPickBtn = new DropdownSelectButton<>();
+        serialPortPickBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        serialPortPickBtn.applyInputFieldStyle();
+        serialPortPickBtn.setPreferredSize(new Dimension(135, 28));
+        serialRefreshBtn = new JButton(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+        serialRefreshBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        serialRefreshBtn.setToolTipText(I18nUtils.getString(I18nKeys.SERIAL_BTN_REFRESH_PORTS));
+        serialRefreshBtn.setFocusable(false);
+        serialRefreshBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        serialPortRight.add(serialPortPickBtn);
+        serialPortRight.add(serialRefreshBtn);
+        serialPortPanel.add(serialPortField, BorderLayout.CENTER);
+        serialPortPanel.add(serialPortRight, BorderLayout.EAST);
+        formPanel.add(serialPortPanel, gbc_serialPortPanel);
+
+        GridBagConstraints gbc_lblSerialPreset = new GridBagConstraints();
+        gbc_lblSerialPreset.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialPreset.gridx = 0;
+        gbc_lblSerialPreset.gridy = 12;
+        gbc_lblSerialPreset.anchor = GridBagConstraints.WEST;
+        lblSerialPreset = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PRESET));
+        formPanel.add(lblSerialPreset, gbc_lblSerialPreset);
+
+        GridBagConstraints gbc_serialPresetBox = new GridBagConstraints();
+        gbc_serialPresetBox.insets = new Insets(4, 6, 4, 6);
+        gbc_serialPresetBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialPresetBox.weightx = 1.0;
+        gbc_serialPresetBox.gridx = 1;
+        gbc_serialPresetBox.gridy = 12;
+        serialPresetSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.SERIAL_PRESET_EMBEDDED),
+                I18nUtils.getString(I18nKeys.SERIAL_PRESET_SWITCH),
+                I18nUtils.getString(I18nKeys.SERIAL_PRESET_MODBUS)
+        });
+        serialPresetSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        serialPresetSelectBtn.applyInputFieldStyle();
+        formPanel.add(serialPresetSelectBtn, gbc_serialPresetBox);
+
+        GridBagConstraints gbc_lblSerialBaud = new GridBagConstraints();
+        gbc_lblSerialBaud.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialBaud.gridx = 0;
+        gbc_lblSerialBaud.gridy = 13;
+        gbc_lblSerialBaud.anchor = GridBagConstraints.WEST;
+        lblSerialBaud = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_BAUD));
+        formPanel.add(lblSerialBaud, gbc_lblSerialBaud);
+
+        GridBagConstraints gbc_serialBaudBox = new GridBagConstraints();
+        gbc_serialBaudBox.insets = new Insets(4, 6, 4, 6);
+        gbc_serialBaudBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialBaudBox.weightx = 1.0;
+        gbc_serialBaudBox.gridx = 1;
+        gbc_serialBaudBox.gridy = 13;
+        Integer[] baudItems = new Integer[SerialLineConfig.STANDARD_BAUD_RATES.length];
+        for (int i = 0; i < SerialLineConfig.STANDARD_BAUD_RATES.length; i++) {
+            baudItems[i] = SerialLineConfig.STANDARD_BAUD_RATES[i];
+        }
+        serialBaudSelectBtn = new DropdownSelectButton<>(baudItems);
+        serialBaudSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        serialBaudSelectBtn.applyInputFieldStyle();
+        serialBaudSelectBtn.setSelectedItem(AppConstants.DEFAULT_SERIAL_BAUD_RATE);
+        formPanel.add(serialBaudSelectBtn, gbc_serialBaudBox);
+
+        GridBagConstraints gbc_lblSerialFraming = new GridBagConstraints();
+        gbc_lblSerialFraming.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialFraming.gridx = 0;
+        gbc_lblSerialFraming.gridy = 14;
+        gbc_lblSerialFraming.anchor = GridBagConstraints.WEST;
+        lblSerialFraming = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_FRAMING));
+        formPanel.add(lblSerialFraming, gbc_lblSerialFraming);
+
+        GridBagConstraints gbc_serialFramingBox = new GridBagConstraints();
+        gbc_serialFramingBox.insets = new Insets(4, 6, 4, 6);
+        gbc_serialFramingBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialFramingBox.weightx = 1.0;
+        gbc_serialFramingBox.gridx = 1;
+        gbc_serialFramingBox.gridy = 14;
+        serialFramingSelectBtn = new DropdownSelectButton<>(new String[]{"8N1", "8E1", "8O1", "7E1", "8N2"});
+        serialFramingSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        serialFramingSelectBtn.applyInputFieldStyle();
+        formPanel.add(serialFramingSelectBtn, gbc_serialFramingBox);
+
+        GridBagConstraints gbc_lblSerialFlow = new GridBagConstraints();
+        gbc_lblSerialFlow.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialFlow.gridx = 0;
+        gbc_lblSerialFlow.gridy = 15;
+        gbc_lblSerialFlow.anchor = GridBagConstraints.WEST;
+        lblSerialFlow = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_FLOW));
+        formPanel.add(lblSerialFlow, gbc_lblSerialFlow);
+
+        GridBagConstraints gbc_serialFlowBox = new GridBagConstraints();
+        gbc_serialFlowBox.insets = new Insets(4, 6, 4, 6);
+        gbc_serialFlowBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialFlowBox.weightx = 1.0;
+        gbc_serialFlowBox.gridx = 1;
+        gbc_serialFlowBox.gridy = 15;
+        serialFlowSelectBtn = new DropdownSelectButton<>(new String[]{"NONE", "RTS_CTS", "XON_XOFF", "DSR_DTR"});
+        serialFlowSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        serialFlowSelectBtn.applyInputFieldStyle();
+        formPanel.add(serialFlowSelectBtn, gbc_serialFlowBox);
+
+        GridBagConstraints gbc_lblSerialPacing = new GridBagConstraints();
+        gbc_lblSerialPacing.insets = new Insets(4, 6, 4, 6);
+        gbc_lblSerialPacing.gridx = 0;
+        gbc_lblSerialPacing.gridy = 16;
+        gbc_lblSerialPacing.anchor = GridBagConstraints.WEST;
+        lblSerialPacing = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PACING));
+        formPanel.add(lblSerialPacing, gbc_lblSerialPacing);
+
+        GridBagConstraints gbc_serialPacingSpin = new GridBagConstraints();
+        gbc_serialPacingSpin.insets = new Insets(4, 6, 4, 6);
+        gbc_serialPacingSpin.fill = GridBagConstraints.HORIZONTAL;
+        gbc_serialPacingSpin.weightx = 1.0;
+        gbc_serialPacingSpin.gridx = 1;
+        gbc_serialPacingSpin.gridy = 16;
+        serialLineDelaySpinner = new JSpinner(new SpinnerNumberModel(0, 0, 2000, 5));
+        formPanel.add(serialLineDelaySpinner, gbc_serialPacingSpin);
+
+        // 12. VNC / RDP 远程图形桌面专属表单行（默认隐藏）
+        GridBagConstraints gbc_lblRdpDomain = new GridBagConstraints();
+        gbc_lblRdpDomain.insets = new Insets(4, 6, 4, 6);
+        gbc_lblRdpDomain.gridx = 0;
+        gbc_lblRdpDomain.gridy = 17;
+        gbc_lblRdpDomain.anchor = GridBagConstraints.WEST;
+        lblRdpDomain = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_DOMAIN));
+        formPanel.add(lblRdpDomain, gbc_lblRdpDomain);
+
+        GridBagConstraints gbc_rdpDomainField = new GridBagConstraints();
+        gbc_rdpDomainField.insets = new Insets(4, 6, 4, 6);
+        gbc_rdpDomainField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_rdpDomainField.weightx = 1.0;
+        gbc_rdpDomainField.gridx = 1;
+        gbc_rdpDomainField.gridy = 17;
+        rdpDomainField = new JTextField(15);
+        formPanel.add(rdpDomainField, gbc_rdpDomainField);
+
+        GridBagConstraints gbc_lblDesktopRes = new GridBagConstraints();
+        gbc_lblDesktopRes.insets = new Insets(4, 6, 4, 6);
+        gbc_lblDesktopRes.gridx = 0;
+        gbc_lblDesktopRes.gridy = 18;
+        gbc_lblDesktopRes.anchor = GridBagConstraints.WEST;
+        lblDesktopResolution = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_RESOLUTION));
+        formPanel.add(lblDesktopResolution, gbc_lblDesktopRes);
+
+        GridBagConstraints gbc_desktopResBox = new GridBagConstraints();
+        gbc_desktopResBox.insets = new Insets(4, 6, 4, 6);
+        gbc_desktopResBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_desktopResBox.weightx = 1.0;
+        gbc_desktopResBox.gridx = 1;
+        gbc_desktopResBox.gridy = 18;
+        desktopResolutionSelectBtn = new DropdownSelectButton<>(new String[]{"1920x1080", "1600x900", "1366x768", "2560x1440"});
+        desktopResolutionSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        desktopResolutionSelectBtn.applyInputFieldStyle();
+        formPanel.add(desktopResolutionSelectBtn, gbc_desktopResBox);
+
+        GridBagConstraints gbc_lblDesktopDepth = new GridBagConstraints();
+        gbc_lblDesktopDepth.insets = new Insets(4, 6, 4, 6);
+        gbc_lblDesktopDepth.gridx = 0;
+        gbc_lblDesktopDepth.gridy = 19;
+        gbc_lblDesktopDepth.anchor = GridBagConstraints.WEST;
+        lblDesktopColorDepth = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COLOR_DEPTH));
+        formPanel.add(lblDesktopColorDepth, gbc_lblDesktopDepth);
+
+        GridBagConstraints gbc_desktopDepthBox = new GridBagConstraints();
+        gbc_desktopDepthBox.insets = new Insets(4, 6, 4, 6);
+        gbc_desktopDepthBox.fill = GridBagConstraints.HORIZONTAL;
+        gbc_desktopDepthBox.weightx = 1.0;
+        gbc_desktopDepthBox.gridx = 1;
+        gbc_desktopDepthBox.gridy = 19;
+        desktopColorDepthSelectBtn = new DropdownSelectButton<>(new String[]{
+                I18nUtils.getString(I18nKeys.DESKTOP_DEPTH_24),
+                I18nUtils.getString(I18nKeys.DESKTOP_DEPTH_16),
+                I18nUtils.getString(I18nKeys.DESKTOP_DEPTH_8)
+        });
+        desktopColorDepthSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        desktopColorDepthSelectBtn.applyInputFieldStyle();
+        formPanel.add(desktopColorDepthSelectBtn, gbc_desktopDepthBox);
+
+        // 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
         GridBagConstraints gbc_spacer = new GridBagConstraints();
         gbc_spacer.gridx = 0;
-        gbc_spacer.gridy = 11;
+        gbc_spacer.gridy = 20;
         gbc_spacer.gridwidth = 2;
         gbc_spacer.weighty = 1.0;
         gbc_spacer.fill = GridBagConstraints.VERTICAL;
@@ -472,6 +703,8 @@ public class NewSessionDialog extends JDialog {
                 I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_SAVE) :
                 I18nUtils.getString(I18nKeys.COMMON_SAVE));
 
+        refreshSerialPortsList();
+
         if (existingConfig != null) {
             nameField.setText(existingConfig.getName());
             if (existingConfig.getFolderName() != null) {
@@ -486,6 +719,30 @@ public class NewSessionDialog extends JDialog {
                 hostField.setText(existingConfig.getK8sPodName());
                 portField.setText(existingConfig.getK8sNamespace());
                 usernameField.setText(existingConfig.getContainerId());
+            } else if (existingConfig.isSerial()) {
+                protocolSelectBtn.setSelectedIndex(4);
+                serialPortField.setText(existingConfig.getSerialPortName());
+                serialBaudSelectBtn.setSelectedItem(existingConfig.getSerialBaudRate());
+                SerialLineConfig lineCfg = SerialLineConfig.fromSessionConfig(existingConfig);
+                serialFramingSelectBtn.setSelectedItem(lineCfg.framingSummary());
+                serialFlowSelectBtn.setSelectedItem(existingConfig.getSerialFlowControl());
+                serialLineDelaySpinner.setValue(existingConfig.getSerialInterLineDelayMs());
+            } else if (existingConfig.isVnc()) {
+                protocolSelectBtn.setSelectedIndex(5);
+                hostField.setText(existingConfig.getHost());
+                portField.setText(String.valueOf(existingConfig.getEffectivePort()));
+                usernameField.setText(existingConfig.getUsername());
+                passwordField.setText(existingConfig.getPassword());
+                selectDesktopColorDepth(existingConfig.getRemoteDesktopColorDepth());
+            } else if (existingConfig.isRdp()) {
+                protocolSelectBtn.setSelectedIndex(6);
+                hostField.setText(existingConfig.getHost());
+                portField.setText(String.valueOf(existingConfig.getEffectivePort()));
+                usernameField.setText(existingConfig.getUsername());
+                passwordField.setText(existingConfig.getPassword());
+                rdpDomainField.setText(existingConfig.getRdpDomain());
+                desktopResolutionSelectBtn.setSelectedItem(existingConfig.getRdpResolution());
+                selectDesktopColorDepth(existingConfig.getRemoteDesktopColorDepth());
             } else if (existingConfig.isLocal()) {
                 protocolSelectBtn.setSelectedIndex(1);
                 workingDirField.setText(existingConfig.getWorkingDirectory() != null && !existingConfig.getWorkingDirectory().isBlank()
@@ -512,6 +769,64 @@ public class NewSessionDialog extends JDialog {
         updateProtocolVisibility();
     }
 
+    private void selectDesktopColorDepth(int depth) {
+        if (desktopColorDepthSelectBtn == null) {
+            return;
+        }
+        if (depth == 8) {
+            desktopColorDepthSelectBtn.setSelectedIndex(2);
+        } else if (depth == 16) {
+            desktopColorDepthSelectBtn.setSelectedIndex(1);
+        } else {
+            desktopColorDepthSelectBtn.setSelectedIndex(0);
+        }
+    }
+
+    private int getSelectedDesktopColorDepth() {
+        if (desktopColorDepthSelectBtn == null) {
+            return 24;
+        }
+        return switch (desktopColorDepthSelectBtn.getSelectedIndex()) {
+            case 2 -> 8;
+            case 1 -> 16;
+            default -> 24;
+        };
+    }
+
+    private void refreshSerialPortsList() {
+        if (serialPortPickBtn == null) {
+            return;
+        }
+        discoveredSerialPorts.clear();
+        serialPortPickBtn.removeAllItems();
+        SerialPortDiscoveryService svc = AppContext.getService(SerialPortDiscoveryService.class);
+        List<SerialPortDescriptor> ports = svc != null ? svc.discoverPorts() : List.of();
+        if (ports.isEmpty()) {
+            serialPortPickBtn.addItem(I18nUtils.getString(I18nKeys.SERIAL_PORT_EMPTY));
+        } else {
+            for (SerialPortDescriptor desc : ports) {
+                discoveredSerialPorts.add(desc);
+                serialPortPickBtn.addItem(desc.displayText());
+            }
+            if (serialPortField != null && serialPortField.getText().isBlank()) {
+                serialPortField.setText(ports.get(0).portPath());
+            }
+        }
+    }
+
+    private void applySerialPreset(int presetIdx) {
+        String port = serialPortField != null ? serialPortField.getText().trim() : "";
+        SerialLineConfig preset = switch (presetIdx) {
+            case 1 -> SerialLineConfig.switchConsolePreset(port);
+            case 2 -> SerialLineConfig.modbusPreset(port);
+            default -> SerialLineConfig.embeddedLinuxPreset(port);
+        };
+        serialBaudSelectBtn.setSelectedItem(preset.baudRate());
+        serialFramingSelectBtn.setSelectedItem(preset.framingSummary());
+        serialFlowSelectBtn.setSelectedItem(preset.flowControl());
+        serialLineDelaySpinner.setValue(preset.interLineDelayMs());
+    }
+
     private void updatePortForwardBtnText() {
         if (portForwardBtn != null) {
             portForwardBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_PORT_FORWARD, pendingPortForwardRules.size()));
@@ -535,12 +850,17 @@ public class NewSessionDialog extends JDialog {
         boolean isLocal = idx == 1;
         boolean isDocker = idx == 2;
         boolean isK8s = idx == 3;
+        boolean isSerial = idx == 4;
+        boolean isVnc = idx == 5;
+        boolean isRdp = idx == 6;
+        boolean isRemoteDesktop = isVnc || isRdp;
 
         if (lblWorkingDir != null) lblWorkingDir.setVisible(isLocal);
         if (workingDirPanel != null) workingDirPanel.setVisible(isLocal);
 
+        boolean showHost = !isLocal && !isSerial;
         if (lblHost != null) {
-            lblHost.setVisible(!isLocal);
+            lblHost.setVisible(showHost);
             if (isDocker) {
                 lblHost.setText("容器名称/ID:");
             } else if (isK8s) {
@@ -549,10 +869,11 @@ public class NewSessionDialog extends JDialog {
                 lblHost.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_HOST));
             }
         }
-        if (hostField != null) hostField.setVisible(!isLocal);
+        if (hostField != null) hostField.setVisible(showHost);
 
+        boolean showPort = isSsh || isK8s || isRemoteDesktop;
         if (lblPort != null) {
-            lblPort.setVisible(isSsh || isK8s);
+            lblPort.setVisible(showPort);
             if (isK8s) {
                 lblPort.setText("命名空间:");
             } else {
@@ -560,16 +881,24 @@ public class NewSessionDialog extends JDialog {
             }
         }
         if (portField != null) {
-            portField.setVisible(isSsh || isK8s);
-            if (isK8s && (portField.getText().isBlank() || "22".equals(portField.getText().trim()))) {
+            portField.setVisible(showPort);
+            String curPort = portField.getText().trim();
+            boolean isStandardDefaultPort = curPort.isBlank() || "22".equals(curPort)
+                    || "default".equals(curPort) || "5900".equals(curPort) || "3389".equals(curPort);
+            if (isK8s && isStandardDefaultPort) {
                 portField.setText("default");
-            } else if (isSsh && "default".equals(portField.getText().trim())) {
-                portField.setText("22");
+            } else if (isVnc && isStandardDefaultPort) {
+                portField.setText(String.valueOf(AppConstants.DEFAULT_VNC_PORT));
+            } else if (isRdp && isStandardDefaultPort) {
+                portField.setText(String.valueOf(AppConstants.DEFAULT_RDP_PORT));
+            } else if (isSsh && isStandardDefaultPort && !"22".equals(curPort)) {
+                portField.setText(String.valueOf(AppConstants.DEFAULT_SSH_PORT));
             }
         }
 
+        boolean showUser = !isLocal && !isSerial;
         if (lblUser != null) {
-            lblUser.setVisible(!isLocal);
+            lblUser.setVisible(showUser);
             if (isDocker) {
                 lblUser.setText("执行用户 (可选):");
             } else if (isK8s) {
@@ -578,28 +907,63 @@ public class NewSessionDialog extends JDialog {
                 lblUser.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_USERNAME));
             }
         }
-        if (usernameField != null) usernameField.setVisible(!isLocal);
+        if (usernameField != null) usernameField.setVisible(showUser);
 
         if (lblAuth != null) lblAuth.setVisible(isSsh);
         if (authTypeSelectBtn != null) authTypeSelectBtn.setVisible(isSsh);
-        if (lblCred != null) lblCred.setVisible(isSsh);
-        if (authCardPanel != null) authCardPanel.setVisible(isSsh);
-        if (lblJumpHost != null) lblJumpHost.setVisible(isSsh);
-        if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(isSsh);
+        if (lblCred != null) lblCred.setVisible(isSsh || isRemoteDesktop);
+        if (authCardPanel != null) {
+            authCardPanel.setVisible(isSsh || isRemoteDesktop);
+            if (isRemoteDesktop) {
+                authCardLayout.show(authCardPanel, "Password");
+            } else if (isSsh && authTypeSelectBtn != null) {
+                authCardLayout.show(authCardPanel, authTypeSelectBtn.getSelectedIndex() == 0 ? "Password" : "Key");
+            }
+        }
+        if (lblJumpHost != null) lblJumpHost.setVisible(isSsh || isRemoteDesktop);
+        if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(isSsh || isRemoteDesktop);
         if (lblPortForward != null) lblPortForward.setVisible(isSsh);
         if (portForwardBtn != null) portForwardBtn.setVisible(isSsh);
-        if (testBtn != null) testBtn.setVisible(isSsh);
+        if (testBtn != null) testBtn.setVisible(isSsh || isSerial);
+
+        // Serial 专属行显隐
+        if (lblSerialPort != null) lblSerialPort.setVisible(isSerial);
+        if (serialPortPanel != null) serialPortPanel.setVisible(isSerial);
+        if (lblSerialPreset != null) lblSerialPreset.setVisible(isSerial);
+        if (serialPresetSelectBtn != null) serialPresetSelectBtn.setVisible(isSerial);
+        if (lblSerialBaud != null) lblSerialBaud.setVisible(isSerial);
+        if (serialBaudSelectBtn != null) serialBaudSelectBtn.setVisible(isSerial);
+        if (lblSerialFraming != null) lblSerialFraming.setVisible(isSerial);
+        if (serialFramingSelectBtn != null) serialFramingSelectBtn.setVisible(isSerial);
+        if (lblSerialFlow != null) lblSerialFlow.setVisible(isSerial);
+        if (serialFlowSelectBtn != null) serialFlowSelectBtn.setVisible(isSerial);
+        if (lblSerialPacing != null) lblSerialPacing.setVisible(isSerial);
+        if (serialLineDelaySpinner != null) serialLineDelaySpinner.setVisible(isSerial);
+
+        // VNC / RDP 专属行显隐
+        if (lblRdpDomain != null) lblRdpDomain.setVisible(isRdp);
+        if (rdpDomainField != null) rdpDomainField.setVisible(isRdp);
+        if (lblDesktopResolution != null) lblDesktopResolution.setVisible(isRdp);
+        if (desktopResolutionSelectBtn != null) desktopResolutionSelectBtn.setVisible(isRdp);
+        if (lblDesktopColorDepth != null) lblDesktopColorDepth.setVisible(isRemoteDesktop);
+        if (desktopColorDepthSelectBtn != null) desktopColorDepthSelectBtn.setVisible(isRemoteDesktop);
 
         if (nameField != null) {
             String currentName = nameField.getText().trim();
             boolean isAutoDefaultName = currentName.isEmpty()
                     || "Local Terminal".equals(currentName)
                     || "Docker Container".equals(currentName)
-                    || "Kubernetes Pod".equals(currentName);
+                    || "Kubernetes Pod".equals(currentName)
+                    || "Serial Console".equals(currentName)
+                    || "VNC Desktop".equals(currentName)
+                    || "RDP Desktop".equals(currentName);
             if (isAutoDefaultName) {
                 if (isLocal) nameField.setText("Local Terminal");
                 else if (isDocker) nameField.setText("Docker Container");
                 else if (isK8s) nameField.setText("Kubernetes Pod");
+                else if (isSerial) nameField.setText("Serial Console");
+                else if (isVnc) nameField.setText("VNC Desktop");
+                else if (isRdp) nameField.setText("RDP Desktop");
                 else if (isSsh) nameField.setText("");
             }
         }
@@ -616,6 +980,21 @@ public class NewSessionDialog extends JDialog {
      */
     private void initEvents(SessionConfig existingConfig) {
         protocolSelectBtn.addActionListener(e -> updateProtocolVisibility());
+
+        if (serialRefreshBtn != null) {
+            serialRefreshBtn.addActionListener(e -> refreshSerialPortsList());
+        }
+        if (serialPortPickBtn != null) {
+            serialPortPickBtn.addActionListener(e -> {
+                int idx = serialPortPickBtn.getSelectedIndex();
+                if (idx >= 0 && idx < discoveredSerialPorts.size()) {
+                    serialPortField.setText(discoveredSerialPorts.get(idx).portPath());
+                }
+            });
+        }
+        if (serialPresetSelectBtn != null) {
+            serialPresetSelectBtn.addActionListener(e -> applySerialPreset(serialPresetSelectBtn.getSelectedIndex()));
+        }
 
         workingDirBrowseBtn.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser(workingDirField.getText().trim());
@@ -662,9 +1041,13 @@ public class NewSessionDialog extends JDialog {
     }
 
     /**
-     * 测试 SSH 连接可用性
+     * 测试 SSH 或串口连接可用性
      */
     private void testConnection() {
+        if (protocolSelectBtn != null && protocolSelectBtn.getSelectedIndex() == 4) {
+            testSerialConnection();
+            return;
+        }
         String host = hostField.getText().trim();
         if (host.isEmpty()) {
             JOptionPane.showMessageDialog(this,
@@ -738,18 +1121,111 @@ public class NewSessionDialog extends JDialog {
         });
     }
 
+    private void testSerialConnection() {
+        String serialPort = serialPortField.getText().trim();
+        if (serialPort.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.SERIAL_ERR_PORT_EMPTY),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
+            serialPortField.requestFocusInWindow();
+            return;
+        }
+        SessionConfig testCfg = new SessionConfig();
+        populateSerialFields(testCfg, serialPort);
+        testBtn.setEnabled(false);
+        testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TESTING));
+
+        AppExecutors.io().execute(() -> {
+            SerialPortDiscoveryService svc = AppContext.getService(SerialPortDiscoveryService.class);
+            if (svc == null) {
+                svc = new SerialPortDiscoveryService();
+            }
+            try (SerialPortChannel ch = svc.openChannel(SerialLineConfig.fromSessionConfig(testCfg))) {
+                boolean ok = ch.isOpen();
+                SwingUtilities.invokeLater(() -> {
+                    testBtn.setEnabled(true);
+                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
+                    postTestConnectionNotification(testCfg, ok, null);
+                    if (ok) {
+                        ToastUtils.showToast(NewSessionDialog.this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_SUCCESS));
+                    }
+                });
+            } catch (Exception ex) {
+                SwingUtilities.invokeLater(() -> {
+                    testBtn.setEnabled(true);
+                    testBtn.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST));
+                    String msg = ex.getMessage() != null ? ex.getMessage() : ex.toString();
+                    postTestConnectionNotification(testCfg, false, msg);
+                    JOptionPane.showMessageDialog(NewSessionDialog.this,
+                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_TEST_FAILED) + msg,
+                            I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST),
+                            JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        });
+    }
+
+    private void populateSerialFields(SessionConfig config, String serialPort) {
+        config.setProtocol(SessionConfig.PROTOCOL_SERIAL);
+        config.setSerialPortName(serialPort);
+        config.setHost(serialPort);
+        config.setPort(0);
+        Integer baud = serialBaudSelectBtn != null ? serialBaudSelectBtn.getSelectedItem() : null;
+        config.setSerialBaudRate(baud != null ? baud : AppConstants.DEFAULT_SERIAL_BAUD_RATE);
+        String framing = serialFramingSelectBtn != null && serialFramingSelectBtn.getSelectedItem() != null
+                ? serialFramingSelectBtn.getSelectedItem() : "8N1";
+        applyFramingCode(config, framing);
+        String flow = serialFlowSelectBtn != null && serialFlowSelectBtn.getSelectedItem() != null
+                ? serialFlowSelectBtn.getSelectedItem() : "NONE";
+        config.setSerialFlowControl(flow);
+        int lineDelay = serialLineDelaySpinner != null && serialLineDelaySpinner.getValue() instanceof Number num
+                ? num.intValue() : 0;
+        config.setSerialInterLineDelayMs(lineDelay);
+        config.setSerialInterCharDelayMs(lineDelay >= 20 ? 2 : 0);
+    }
+
+    private static void applyFramingCode(SessionConfig config, String framing) {
+        if ("7E1".equals(framing)) {
+            config.setSerialDataBits(7);
+            config.setSerialParity("EVEN");
+            config.setSerialStopBits("1");
+        } else if ("8E1".equals(framing)) {
+            config.setSerialDataBits(8);
+            config.setSerialParity("EVEN");
+            config.setSerialStopBits("1");
+        } else if ("8O1".equals(framing)) {
+            config.setSerialDataBits(8);
+            config.setSerialParity("ODD");
+            config.setSerialStopBits("1");
+        } else if ("8N2".equals(framing)) {
+            config.setSerialDataBits(8);
+            config.setSerialParity("NONE");
+            config.setSerialStopBits("2");
+        } else {
+            config.setSerialDataBits(8);
+            config.setSerialParity("NONE");
+            config.setSerialStopBits("1");
+        }
+    }
+
     private static final DateTimeFormatter NOTIFICATION_TIME_FMT = DateTimeFormatter.ofPattern("yyyy/M/d HH:mm");
 
     /**
      * 将测试连接结果同步派发至右侧通知面板与通知徽标。
      */
     public static void postTestConnectionNotification(SessionConfig config, boolean success, String errorDetail) {
-        String host = config != null && config.getHost() != null ? config.getHost().trim() : "";
-        int port = config != null && config.getPort() > 0 ? config.getPort() : AppConstants.DEFAULT_SSH_PORT;
-        String user = config != null && config.getUsername() != null ? config.getUsername().trim() : "";
-        String name = config != null && config.getName() != null ? config.getName().trim() : "";
-        String endpoint = (user.isEmpty() ? "" : user + "@") + host + ":" + port;
-        String target = (!name.isEmpty() && !name.equals(host)) ? name + " (" + endpoint + ")" : endpoint;
+        String target;
+        if (config != null && config.isSerial()) {
+            target = config.getDisplayName();
+        } else {
+            String host = config != null && config.getHost() != null ? config.getHost().trim() : "";
+            int port = config != null && config.getPort() > 0 ? config.getPort() : AppConstants.DEFAULT_SSH_PORT;
+            String user = config != null && config.getUsername() != null ? config.getUsername().trim() : "";
+            String name = config != null && config.getName() != null ? config.getName().trim() : "";
+            String endpoint = (user.isEmpty() ? "" : user + "@") + host + ":" + port;
+            target = (!name.isEmpty() && !name.equals(host)) ? name + " (" + endpoint + ")" : endpoint;
+        }
 
         String testLabel = I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_TEST);
         String title;
@@ -787,15 +1263,26 @@ public class NewSessionDialog extends JDialog {
 
     private boolean saveSession(SessionConfig existingConfig) {
         int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
-        boolean isSsh = idx == 0;
         boolean isLocal = idx == 1;
         boolean isDocker = idx == 2;
         boolean isK8s = idx == 3;
+        boolean isSerial = idx == 4;
+        boolean isVnc = idx == 5;
+        boolean isRdp = idx == 6;
         String name = nameField.getText().trim();
         String folder = folderSelectBtn.getSelectedItem();
 
         SessionConfig config = existingConfig != null ? existingConfig : new SessionConfig();
-        config.setName(name.isEmpty() ? (isLocal ? "Local Terminal" : (isDocker ? "Docker Container" : (isK8s ? "Kubernetes Pod" : "Unnamed Session"))) : name);
+        if (name.isEmpty()) {
+            if (isLocal) name = "Local Terminal";
+            else if (isDocker) name = "Docker Container";
+            else if (isK8s) name = "Kubernetes Pod";
+            else if (isSerial) name = "Serial Console";
+            else if (isVnc) name = "VNC Desktop";
+            else if (isRdp) name = "RDP Desktop";
+            else name = "Unnamed Session";
+        }
+        config.setName(name);
         config.setFolderName(folder);
 
         if (isLocal) {
@@ -841,6 +1328,48 @@ public class NewSessionDialog extends JDialog {
             config.setPrivateKeyPath(null);
             config.setJumpSessionId(null);
             config.setPortForwardRules(null);
+        } else if (isSerial) {
+            String sp = serialPortField.getText().trim();
+            if (sp.isEmpty()) {
+                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.SERIAL_ERR_PORT_EMPTY),
+                        I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            populateSerialFields(config, sp);
+            config.setUsername(null);
+            config.setPassword(null);
+            config.setPrivateKeyPath(null);
+            config.setJumpSessionId(null);
+            config.setPortForwardRules(null);
+        } else if (isVnc || isRdp) {
+            String host = hostField.getText().trim();
+            if (host.isEmpty()) {
+                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_HOST),
+                        I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            int port;
+            try {
+                port = Integer.parseInt(portField.getText().trim());
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT),
+                        I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                return false;
+            }
+            config.setProtocol(isVnc ? SessionConfig.PROTOCOL_VNC : SessionConfig.PROTOCOL_RDP);
+            config.setHost(host);
+            config.setPort(port);
+            config.setUsername(usernameField.getText().trim());
+            config.setPassword(new String(passwordField.getPassword()));
+            config.setPrivateKeyPath(null);
+            config.setJumpSessionId(getSelectedJumpSessionId());
+            config.setPortForwardRules(null);
+            config.setRemoteDesktopColorDepth(getSelectedDesktopColorDepth());
+            if (isRdp) {
+                config.setRdpDomain(rdpDomainField.getText().trim());
+                String res = desktopResolutionSelectBtn.getSelectedItem();
+                config.setRdpResolution(res != null ? res : "1920x1080");
+            }
         } else {
             String host = hostField.getText().trim();
             if (host.isEmpty()) {
@@ -949,6 +1478,22 @@ public class NewSessionDialog extends JDialog {
 
     public JTextField getKeyFilePathField() {
         return keyFilePathField;
+    }
+
+    public JTextField getSerialPortField() {
+        return serialPortField;
+    }
+
+    public DropdownSelectButton<String> getSerialPresetSelectBtn() {
+        return serialPresetSelectBtn;
+    }
+
+    public DropdownSelectButton<Integer> getSerialBaudSelectBtn() {
+        return serialBaudSelectBtn;
+    }
+
+    public JSpinner getSerialLineDelaySpinner() {
+        return serialLineDelaySpinner;
     }
 
     public DialogTitleBarPanel getTitleBarPanel() {

@@ -9,8 +9,10 @@ import com.jgl.bovinishell.connection.ConnectionManager;
 import com.jgl.bovinishell.connection.ConnectionProvider;
 import com.jgl.bovinishell.connection.impl.ContainerConnectionProvider;
 import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
+import com.jgl.bovinishell.connection.impl.SerialConnectionProvider;
 import com.jgl.bovinishell.connection.impl.SshConnectionProvider;
 import com.jgl.bovinishell.container.ContainerDiscoveryService;
+import com.jgl.bovinishell.serial.SerialPortDiscoveryService;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.mcp.core.McpCapabilityRegistry;
@@ -28,6 +30,8 @@ import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.mcp.tools.GitDiffTool;
 import com.jgl.bovinishell.mcp.tools.GitStatusTool;
 import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
+import com.jgl.bovinishell.mcp.tools.RagSaveRunbookTool;
+import com.jgl.bovinishell.mcp.tools.RagSearchTool;
 import com.jgl.bovinishell.mcp.tools.ServerMetricsTool;
 import com.jgl.bovinishell.mcp.tools.SessionConnectTool;
 import com.jgl.bovinishell.mcp.tools.SessionListTool;
@@ -44,6 +48,7 @@ import com.jgl.bovinishell.pipeline.impl.DefaultCommandPipeline;
 import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookRepository;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.repository.*;
 import com.jgl.bovinishell.repository.impl.*;
 import com.jgl.bovinishell.service.ConfigImportExportService;
@@ -91,10 +96,12 @@ public class AppModule extends AbstractModule {
         bind(PlaybookExecutionEngine.class).asEagerSingleton();
 
         // 连接引擎策略多重绑定 (Strategy SPI)
+        bind(SerialPortDiscoveryService.class).asEagerSingleton();
         Multibinder<ConnectionProvider> providerBinder = Multibinder.newSetBinder(binder(), ConnectionProvider.class);
         providerBinder.addBinding().to(SshConnectionProvider.class);
         providerBinder.addBinding().to(LocalConnectionProvider.class);
         providerBinder.addBinding().to(ContainerConnectionProvider.class);
+        providerBinder.addBinding().to(SerialConnectionProvider.class);
         bind(ConnectionManager.class).asEagerSingleton();
         bind(ContainerDiscoveryService.class).asEagerSingleton();
 
@@ -136,6 +143,10 @@ public class AppModule extends AbstractModule {
         mcpToolBinder.addBinding().to(OpenRemoteEditorTool.class);
         mcpToolBinder.addBinding().to(GitStatusTool.class);
         mcpToolBinder.addBinding().to(GitDiffTool.class);
+        mcpToolBinder.addBinding().to(RagSearchTool.class);
+        mcpToolBinder.addBinding().to(RagSaveRunbookTool.class);
+
+        bind(HybridRagQueryEngine.class).asEagerSingleton();
 
         Multibinder<McpResourceProvider> mcpResourceBinder = Multibinder.newSetBinder(binder(), McpResourceProvider.class);
         mcpResourceBinder.addBinding().to(BoviniWorkspaceResourceProvider.class);
