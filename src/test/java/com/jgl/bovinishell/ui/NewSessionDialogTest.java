@@ -20,6 +20,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -277,5 +278,75 @@ public class NewSessionDialogTest {
             validThread.join(2000);
             invalidThread.join(2000);
         }
+    }
+
+    @Test
+    @DisplayName("验证 RDP 默认分辨率为 1600x1080 且仅在选择 RDP 时展示原生客户端依赖提示")
+    void testRdpDefaultResolutionAndClientHintVisibility() throws Exception {
+        assertEquals("1600x1080", new SessionConfig().getRdpResolution(),
+                "SessionConfig 默认 RDP 分辨率应为 1600x1080");
+
+        SwingUtilities.invokeAndWait(() -> {
+            NewSessionDialog dialog = new NewSessionDialog(null, null, null);
+            try {
+                Field protoField = NewSessionDialog.class.getDeclaredField("protocolSelectBtn");
+                protoField.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                DropdownSelectButton<String> protoBtn = (DropdownSelectButton<String>) protoField.get(dialog);
+
+                Field resField = NewSessionDialog.class.getDeclaredField("desktopResolutionSelectBtn");
+                resField.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                DropdownSelectButton<String> resBtn = (DropdownSelectButton<String>) resField.get(dialog);
+
+                Field hintPanelField = NewSessionDialog.class.getDeclaredField("rdpClientHintPanel");
+                hintPanelField.setAccessible(true);
+                JComponent hintPanel = (JComponent) hintPanelField.get(dialog);
+
+                Field hintAreaField = NewSessionDialog.class.getDeclaredField("rdpClientHintArea");
+                hintAreaField.setAccessible(true);
+                JTextArea hintArea = (JTextArea) hintAreaField.get(dialog);
+
+                // 默认 SSH 时隐藏提示
+                assertFalse(hintPanel.isVisible(), "SSH 协议下不应显示 RDP 客户端提示");
+
+                // 切换至 VNC 时隐藏提示
+                protoBtn.setSelectedIndex(5);
+                assertFalse(hintPanel.isVisible(), "VNC 协议下不应显示 RDP 客户端提示");
+
+                // 切换至 RDP 时显示提示且默认分辨率为 1600x1080
+                protoBtn.setSelectedIndex(6);
+                assertTrue(hintPanel.isVisible(), "RDP 协议下必须显示原生客户端依赖提示");
+                assertEquals("1600x1080", resBtn.getSelectedItem(), "新建 RDP 会话默认分辨率应选中 1600x1080");
+                assertTrue(hintArea.getText().contains("Windows App"), "提示应包含 Windows App 说明");
+                assertTrue(hintArea.getText().contains("FreeRDP"), "提示应包含 FreeRDP 说明");
+
+                // 验证右侧贴边滚动容器配置及切换 RDP 时首行顶部间距不被挤压
+                JScrollPane sp = dialog.getFormScrollPane();
+                assertNotNull(sp, "表单区域应由贴边 JScrollPane 承载");
+                assertEquals(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER, sp.getHorizontalScrollBarPolicy());
+                assertEquals(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, sp.getVerticalScrollBarPolicy());
+                assertTrue(sp.getViewport().getView() instanceof Scrollable);
+                Scrollable scrollable = (Scrollable) sp.getViewport().getView();
+                assertTrue(scrollable.getScrollableTracksViewportWidth());
+                assertFalse(scrollable.getScrollableTracksViewportHeight());
+
+                dialog.setSize(480, 510);
+                Container cp = dialog.getContentPane();
+                cp.setSize(480, 510);
+                protoBtn.setSelectedIndex(0);
+                layoutRecursively(cp);
+                int sshProtoY = protoBtn.getY();
+
+                protoBtn.setSelectedIndex(6);
+                layoutRecursively(cp);
+                int rdpProtoY = protoBtn.getY();
+                assertEquals(sshProtoY, rdpProtoY, "切换至 RDP 后顶部行位置必须与 SSH 保持一致，严禁顶部被挤压");
+            } catch (Exception ex) {
+                throw new RuntimeException(ex);
+            } finally {
+                dialog.dispose();
+            }
+        });
     }
 }

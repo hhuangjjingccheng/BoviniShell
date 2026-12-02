@@ -25,8 +25,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.zip.DataFormatException;
@@ -76,6 +78,10 @@ public class RfbVncClient implements AutoCloseable {
     private static final int MAX_REASON_LEN = 4096;
     private static final int MAX_CUT_TEXT_LEN = 256 * 1024;
     private static final int MAX_ZRLE_COMPRESSED_LEN = 16 * 1024 * 1024;
+    private static final long HOVER_COALESCE_NS = 16_000_000L; // ~60Hz 悬停合并节流，防止触控板高刷风暴
+    private static final long CLICK_HOLD_MIN_NS = 12_000_000L; // 触控板轻点 Press->Release 最小保持间隔，防止 X11/GNOME 吞点击
+    private static final long TYPE_CHAR_DELAY_MS = 6L;
+    private static final int MAX_TYPE_TEXT_LEN = 2048;
 
     public interface DirtyRectListener {
         void onDirtyRect(int x, int y, int width, int height);
@@ -88,6 +94,9 @@ public class RfbVncClient implements AutoCloseable {
     private final SshTunnelEndpointResolver tunnelResolver;
     private final ReentrantLock writeLock = new ReentrantLock();
     private final ReentrantLock framebufferLock = new ReentrantLock();
+    private final LinkedBlockingQueue<Runnable> outboundQueue = new LinkedBlockingQueue<>(4096);
+    private final AtomicReference<int[]> pendingHoverMove = new AtomicReference<>();
+    private final AtomicBoolean hoverDrainScheduled = new AtomicBoolean(false);
     private final AtomicBoolean connected = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
     private final AtomicInteger framebufferAllocationCount = new AtomicInteger(0);
@@ -99,12 +108,17 @@ public class RfbVncClient implements AutoCloseable {
     private Inflater zrleInflater;
 
     private volatile int protocolMinorVersion = 8;
+    private volatile int negotiatedSecurityType = SEC_NONE;
     private volatile String desktopName = "";
     private volatile int framebufferWidth;
     private volatile int framebufferHeight;
     private volatile VncPixelFormat activePixelFormat = VncPixelFormat.rgb888();
     private volatile BufferedImage framebuffer;
     private volatile int[] framebufferPixels;
+    private volatile long lastFrameUpdateNanos;
+    private long lastHoverSentNanos;
+    private long lastButtonPressNanos;
+    private int lastSentButtonMask;
 
     private volatile DirtyRectListener dirtyRectListener;
     private volatile Consumer<String> serverClipboardListener;
@@ -158,8 +172,19 @@ public class RfbVncClient implements AutoCloseable {
             performInitialization();
 
             connected.set(true);
+            lastFrameUpdateNanos = System.nanoTime();
+            log.info("VNC connected: endpoint={}:{}, rfb=3.{}, security={}, desktop=[{}], size={}x{}, pixelFormat={}bpp",
+                    resolvedEndpoint.getConnectHost(),
+                    resolvedEndpoint.getConnectPort(),
+                    protocolMinorVersion,
+                    negotiatedSecurityType,
+                    desktopName,
+                    framebufferWidth,
+                    framebufferHeight,
+                    activePixelFormat.bitsPerPixel());
             requestFramebufferUpdate(false, 0, 0, framebufferWidth, framebufferHeight);
 
+            AppExecutors.virtualIo().execute(this::outboundWriteLoop);
             AppExecutors.virtualIo().execute(this::frameReceiveLoop);
         } catch (ServerException se) {
             close();
@@ -223,6 +248,7 @@ public class RfbVncClient implements AutoCloseable {
             out.flush();
         }
 
+        negotiatedSecurityType = chosenType;
         if (chosenType == SEC_VNC_AUTH) {
             String pwd = config.getPassword() != null ? config.getPassword() : "";
             byte[] challenge = new byte[16];
@@ -341,7 +367,7 @@ public class RfbVncClient implements AutoCloseable {
         } catch (Throwable ex) {
             if (!closed.get()) {
                 fatalError = ex;
-                log.debug("VNC frame loop ended for [{}]: {}", desktopName, ex.getMessage());
+                log.warn("VNC frame loop ended for [{}]: {}", desktopName, ex.getMessage());
             }
         } finally {
             boolean wasConnected = connected.getAndSet(false);
@@ -362,6 +388,7 @@ public class RfbVncClient implements AutoCloseable {
         int maxX = 0;
         int maxY = 0;
         boolean hasPixelUpdate = false;
+        boolean desktopResized = false;
 
         for (int i = 0; i < numRects; i++) {
             int rx = in.readUnsignedShort();
@@ -373,6 +400,7 @@ public class RfbVncClient implements AutoCloseable {
             if (encoding == ENCODING_DESKTOP_SIZE) {
                 if (rw > 0 && rh > 0 && rw <= 16384 && rh <= 16384) {
                     allocateOrResizeFramebuffer(rw, rh);
+                    desktopResized = true;
                     DirtyRectListener listener = dirtyRectListener;
                     if (listener != null) {
                         listener.onDesktopResized(rw, rh);
@@ -401,6 +429,7 @@ public class RfbVncClient implements AutoCloseable {
             hasPixelUpdate = true;
         }
 
+        lastFrameUpdateNanos = System.nanoTime();
         if (hasPixelUpdate) {
             DirtyRectListener listener = dirtyRectListener;
             if (listener != null) {
@@ -409,7 +438,8 @@ public class RfbVncClient implements AutoCloseable {
         }
 
         if (connected.get() && !closed.get()) {
-            requestFramebufferUpdate(true, 0, 0, framebufferWidth, framebufferHeight);
+            // RFC 6143 §7.8.2：桌面尺寸变化重分配帧缓冲后必须请求非增量全量刷新，避免未更新区域残留空白
+            requestFramebufferUpdate(!desktopResized, 0, 0, framebufferWidth, framebufferHeight);
         }
     }
 
@@ -785,6 +815,52 @@ public class RfbVncClient implements AutoCloseable {
         }
     }
 
+    public long getLastFrameUpdateNanos() {
+        return lastFrameUpdateNanos;
+    }
+
+    /**
+     * 按字符序列逐键模拟远端键盘输入（支持 Shift 大小写与符号，适用于不支持剪贴板粘贴的锁屏密码框/BMC KVM）。
+     */
+    public void sendTypeText(String text) {
+        if (!connected.get() || closed.get() || text == null || text.isEmpty()) {
+            return;
+        }
+        int limit = Math.min(text.length(), MAX_TYPE_TEXT_LEN);
+        for (int i = 0; i < limit; i++) {
+            if (!connected.get() || closed.get()) {
+                return;
+            }
+            char ch = text.charAt(i);
+            if (ch == '\r' && i + 1 < limit && text.charAt(i + 1) == '\n') {
+                continue;
+            }
+            int keysym = VncKeysymMapper.toKeysymForChar(ch);
+            if (keysym <= 0) {
+                continue;
+            }
+            boolean needShift = VncKeysymMapper.requiresShift(ch);
+            writeLock.lock();
+            try {
+                if (needShift) {
+                    writeKeyRawLocked(true, VncKeysymMapper.XK_SHIFT_L);
+                }
+                writeKeyRawLocked(true, keysym);
+                writeKeyRawLocked(false, keysym);
+                if (needShift) {
+                    writeKeyRawLocked(false, VncKeysymMapper.XK_SHIFT_L);
+                }
+                out.flush();
+            } catch (IOException ex) {
+                log.debug("Failed to type VNC character: {}", ex.getMessage());
+                return;
+            } finally {
+                writeLock.unlock();
+            }
+            sleepQuietly(TYPE_CHAR_DELAY_MS);
+        }
+    }
+
     public void sendKeyEvent(boolean down, int keysym) {
         if (!connected.get() || closed.get() || keysym <= 0) {
             return;
@@ -938,12 +1014,156 @@ public class RfbVncClient implements AutoCloseable {
         return framebufferLock;
     }
 
+    private void outboundWriteLoop() {
+        while (!closed.get()) {
+            try {
+                Runnable task = outboundQueue.take();
+                if (closed.get()) {
+                    break;
+                }
+                task.run();
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+                break;
+            } catch (Throwable ex) {
+                log.debug("VNC outbound write task skipped: {}", ex.getMessage());
+            }
+        }
+    }
+
+    private void drainPendingHoverMove() {
+        hoverDrainScheduled.set(false);
+        int[] pt = pendingHoverMove.getAndSet(null);
+        if (pt == null || !connected.get() || closed.get()) {
+            return;
+        }
+        long remainNs = HOVER_COALESCE_NS - (System.nanoTime() - lastHoverSentNanos);
+        if (remainNs > 1_000_000L && outboundQueue.isEmpty()) {
+            sleepQuietly(remainNs / 1_000_000L);
+            int[] newer = pendingHoverMove.getAndSet(null);
+            if (newer != null) {
+                pt = newer;
+            }
+        }
+        sendPointerEvent(0, pt[0], pt[1]);
+        lastHoverSentNanos = System.nanoTime();
+        if (pendingHoverMove.get() != null && hoverDrainScheduled.compareAndSet(false, true)) {
+            outboundQueue.offer(this::drainPendingHoverMove);
+        }
+    }
+
+    private void flushPendingHoverIfAny() {
+        int[] pt = pendingHoverMove.getAndSet(null);
+        if (pt != null && connected.get() && !closed.get()) {
+            sendPointerEvent(0, pt[0], pt[1]);
+            lastHoverSentNanos = System.nanoTime();
+        }
+    }
+
+    private void sleepQuietly(long millis) {
+        if (millis <= 0L || closed.get()) {
+            return;
+        }
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 高频纯悬停移动（buttonMask == 0）采用 60Hz 合并槽位，彻底避免触控板高刷风暴阻塞点击与刷新请求。
+     */
+    public void enqueuePointerMove(int x, int y) {
+        if (!connected.get() || closed.get()) {
+            return;
+        }
+        pendingHoverMove.set(new int[]{x, y});
+        if (hoverDrainScheduled.compareAndSet(false, true)) {
+            outboundQueue.offer(this::drainPendingHoverMove);
+        }
+    }
+
+    /**
+     * 按严格 FIFO 顺序异步入队离散鼠标事件（点击/释放/拖拽/滚轮）；
+     * 对 macOS 触控板轻点 Press→Release 自动保证最小按压间隔，防止 X11/GNOME Shell 吞掉 0ms 点击。
+     */
+    public void enqueuePointerEvent(int buttonMask, int x, int y) {
+        if (!connected.get() || closed.get()) {
+            return;
+        }
+        // 离散指针事件已携带最新坐标，直接取代尚未发送的悬停坐标
+        pendingHoverMove.set(null);
+        outboundQueue.offer(() -> {
+            if (buttonMask == 0 && lastSentButtonMask != 0) {
+                long heldNs = System.nanoTime() - lastButtonPressNanos;
+                if (heldNs < CLICK_HOLD_MIN_NS) {
+                    sleepQuietly((CLICK_HOLD_MIN_NS - heldNs + 999_999L) / 1_000_000L);
+                }
+            }
+            sendPointerEvent(buttonMask, x, y);
+            lastSentButtonMask = buttonMask;
+            if (buttonMask != 0) {
+                lastButtonPressNanos = System.nanoTime();
+            }
+        });
+    }
+
+    /**
+     * 按严格 FIFO 顺序异步入队键盘事件。
+     */
+    public void enqueueKeyEvent(boolean down, int keysym) {
+        if (!connected.get() || closed.get() || keysym <= 0) {
+            return;
+        }
+        outboundQueue.offer(() -> {
+            flushPendingHoverIfAny();
+            sendKeyEvent(down, keysym);
+        });
+    }
+
+    public void enqueueTypeText(String text) {
+        if (!connected.get() || closed.get() || text == null || text.isEmpty()) {
+            return;
+        }
+        outboundQueue.offer(() -> {
+            flushPendingHoverIfAny();
+            sendTypeText(text);
+        });
+    }
+
+    public void enqueueFullRefresh() {
+        if (!connected.get() || closed.get()) {
+            return;
+        }
+        outboundQueue.offer(this::requestFullRefresh);
+    }
+
+    public void enqueueCtrlAltDelete() {
+        if (!connected.get() || closed.get()) {
+            return;
+        }
+        outboundQueue.offer(this::sendCtrlAltDelete);
+    }
+
+    public void enqueueClientCutText(String text) {
+        if (!connected.get() || closed.get() || text == null || text.isEmpty()) {
+            return;
+        }
+        outboundQueue.offer(() -> sendClientCutText(text));
+    }
+
     @Override
     public void close() {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
         connected.set(false);
+        pendingHoverMove.set(null);
+        outboundQueue.clear();
+        outboundQueue.offer(() -> {
+            // 唤醒退出单消费写循环
+        });
         if (socket != null) {
             try {
                 socket.close();

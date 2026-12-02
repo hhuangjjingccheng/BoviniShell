@@ -25,6 +25,7 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.ServerDetailDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
+import com.jgl.bovinishell.ui.remotedesktop.RemoteDesktopPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
@@ -1325,6 +1326,8 @@ public class TerminalAreaController implements ThemeRefreshable {
                     tab.getTerminalPanel().requestFocusInTerminal();
                 } else if (tab != null && tab.getContentComponent() instanceof SftpFileEditorPanel editorPanel) {
                     editorPanel.focusEditor();
+                } else if (tab != null && tab.getContentComponent() instanceof RemoteDesktopPanel desktopPanel) {
+                    desktopPanel.requestFocusInDesktop();
                 } else if (tab != null && tab.getContentComponent() != null) {
                     tab.getContentComponent().requestFocusInWindow();
                 }
@@ -1426,8 +1429,8 @@ public class TerminalAreaController implements ThemeRefreshable {
             CardLayout cl = (CardLayout) centerCardPanel.getLayout();
             cl.show(centerCardPanel, "tiled");
 
-            // 仅当当前活动会话尚无就绪终端面板时，才退化聚焦至底栏命令输入框，避免与活动卡片终端互抢焦点
-            if (activeTab == null || activeTab.getTerminalPanel() == null) {
+            // 仅当当前活动会话支持底栏命令输入且尚无就绪终端面板时，才退化聚焦至底栏命令输入框
+            if ((activeTab == null || activeTab.getTerminalPanel() == null) && supportsCommandBottomBar(activeTab)) {
                 SwingUtilities.invokeLater(commandInputField::requestFocusInWindow);
             }
         } else {
@@ -1477,8 +1480,21 @@ public class TerminalAreaController implements ThemeRefreshable {
         updateConnectionStatus();
     }
 
+    /**
+     * 判断指定标签页是否适用底部命令行快捷输入栏（仅终端类会话展示；文件编辑器与 VNC/RDP 远程桌面自动隐藏）。
+     */
+    public static boolean supportsCommandBottomBar(TerminalTab tab) {
+        if (tab == null || tab.isFileTab()) {
+            return false;
+        }
+        if (tab.getConfig() != null && tab.getConfig().isRemoteDesktop()) {
+            return false;
+        }
+        return !(tab.getContentComponent() instanceof RemoteDesktopPanel);
+    }
+
     public void updateBottomBarVisibilityForTab(TerminalTab tab) {
-        boolean show = (tab != null && !tab.isFileTab());
+        boolean show = supportsCommandBottomBar(tab);
         if (terminalBottomBar.isVisible() != show) {
             terminalBottomBar.setVisible(show);
             terminalAreaView.revalidate();
@@ -1789,7 +1805,7 @@ public class TerminalAreaController implements ThemeRefreshable {
      */
     public void focusQuickCommandBar() {
         TerminalTab activeTab = getActiveTab();
-        if (activeTab == null || activeTab.isFileTab()) {
+        if (!supportsCommandBottomBar(activeTab)) {
             return;
         }
         if (!terminalBottomBar.isVisible()) {

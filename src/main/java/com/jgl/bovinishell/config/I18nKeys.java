@@ -980,6 +980,8 @@ public interface I18nKeys {
     String DESKTOP_TOOLBAR_ACTUAL = "desktop.toolbar.actual";
     String DESKTOP_TOOLBAR_VIEWONLY = "desktop.toolbar.viewonly";
     String DESKTOP_TOOLBAR_CAD = "desktop.toolbar.cad";
+    String DESKTOP_TOOLBAR_TYPE_CLIPBOARD = "desktop.toolbar.type.clipboard";
+    String DESKTOP_TOOLBAR_REFRESH = "desktop.toolbar.refresh";
     String DESKTOP_TOOLBAR_SCREENSHOT = "desktop.toolbar.screenshot";
     String DESKTOP_TOOLBAR_SFTP = "desktop.toolbar.sftp";
     String DESKTOP_TOOLBAR_RECONNECT = "desktop.toolbar.reconnect";
@@ -989,6 +991,12 @@ public interface I18nKeys {
     String DESKTOP_STATUS_DISCONNECTED = "desktop.status.disconnected";
     String DESKTOP_RDP_EXTERNAL_TITLE = "desktop.rdp.external.title";
     String DESKTOP_RDP_EXTERNAL_DESC = "desktop.rdp.external.desc";
+    String DESKTOP_RDP_TUNNEL_DIRECT = "desktop.rdp.tunnel.direct";
+    String DESKTOP_RDP_TUNNEL_ACTIVE = "desktop.rdp.tunnel.active";
+    String DESKTOP_RDP_NO_CLIENT_MAC = "desktop.rdp.no.client.mac";
+    String DESKTOP_RDP_CLIENT_HINT = "desktop.rdp.client.hint";
     String DESKTOP_RDP_BTN_RELAUNCH = "desktop.rdp.btn.relaunch";
     String DESKTOP_TOAST_SCREENSHOT = "desktop.toast.screenshot";
+    String DESKTOP_TOAST_CLIPBOARD_EMPTY = "desktop.toast.clipboard.empty";
+    String DESKTOP_TOAST_REFRESHED = "desktop.toast.refreshed";
 }

@@ -41,6 +41,38 @@ public final class VncKeysymMapper {
     }
 
     /**
+     * 将单个字符映射为 RFC 6143 §7.5.4 标准 X11 Keysym（用于锁屏/密码框逐字键入与 keyTyped 兜底）。
+     */
+    public static int toKeysymForChar(char ch) {
+        if (ch == '\n' || ch == '\r') {
+            return XK_RETURN;
+        }
+        if (ch == '\t') {
+            return XK_TAB;
+        }
+        if (ch >= 0x20 && ch <= 0x7E) {
+            return ch;
+        }
+        if (ch >= 0xA0 && ch <= 0xFF) {
+            return ch;
+        }
+        if (ch != KeyEvent.CHAR_UNDEFINED && ch > 0xFF) {
+            return 0x01000000 | ch;
+        }
+        return -1;
+    }
+
+    /**
+     * 判断字符在标准美式 X11 键盘布局下是否需要配合 Shift 修饰键输入。
+     */
+    public static boolean requiresShift(char ch) {
+        if (ch >= 'A' && ch <= 'Z') {
+            return true;
+        }
+        return "~!@#$%^&*()_+{}|:\"<>?".indexOf(ch) >= 0;
+    }
+
+    /**
      * 将 Swing / AWT {@link KeyEvent} 转换为 RFC 6143 §7.5.4 标准 X11 Keysym。
      *
      * @return 对应的 X11 Keysym，无法映射时返回 {@code -1}

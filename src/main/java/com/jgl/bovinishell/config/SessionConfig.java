@@ -130,7 +130,7 @@ public class SessionConfig {
     private boolean remoteDesktopViewOnly = false;
     private boolean remoteDesktopClipboardSync = true;
     private String rdpDomain = "";
-    private String rdpResolution = "1920x1080";
+    private String rdpResolution = "1600x1080";
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -503,11 +503,11 @@ public class SessionConfig {
     }
 
     public String getRdpResolution() {
-        return (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1920x1080";
+        return (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1600x1080";
     }
 
     public void setRdpResolution(String rdpResolution) {
-        this.rdpResolution = (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1920x1080";
+        this.rdpResolution = (rdpResolution != null && !rdpResolution.isBlank()) ? rdpResolution.trim() : "1600x1080";
     }
 
     /**

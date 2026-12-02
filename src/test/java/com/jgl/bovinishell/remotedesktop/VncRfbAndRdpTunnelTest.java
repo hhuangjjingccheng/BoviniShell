@@ -1,13 +1,18 @@
 package com.jgl.bovinishell.remotedesktop;
 
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher;
+import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.LaunchSpec;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.ManagedRdpSession;
 import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.remotedesktop.vnc.VncKeysymMapper;
 import com.jgl.bovinishell.remotedesktop.vnc.VncPixelFormat;
+import com.jgl.bovinishell.ui.ShortcutManager;
+import com.jgl.bovinishell.ui.TerminalAreaController;
+import com.jgl.bovinishell.ui.remotedesktop.RemoteDesktopPanel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -314,6 +319,286 @@ class VncRfbAndRdpTunnelTest {
 
         assertFalse(Files.exists(rdpFile), "关闭标签页后临时 .rdp 文件必须被覆写并彻底删除");
         assertTrue(mockTunneledEndpoint.isClosed(), "关闭标签页后底层 SSH 跳板隧道端点必须确定性关闭");
+    }
+
+    @Test
+    @DisplayName("4. 验证 VNC / RDP 标签页自动隐藏底部命令输入栏，而 SSH / 串口标签页正常显示")
+    void testBottomCommandBarHiddenForRemoteDesktopTabs() {
+        SessionConfig vncCfg = new SessionConfig();
+        vncCfg.setProtocol(SessionConfig.PROTOCOL_VNC);
+        vncCfg.setHost("192.168.1.10");
+
+        SessionConfig rdpCfg = new SessionConfig();
+        rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpCfg.setHost("192.168.1.20");
+
+        SessionConfig sshCfg = new SessionConfig();
+        sshCfg.setProtocol(SessionConfig.PROTOCOL_SSH);
+        sshCfg.setHost("192.168.1.30");
+
+        SessionConfig serialCfg = new SessionConfig();
+        serialCfg.setProtocol(SessionConfig.PROTOCOL_SERIAL);
+        serialCfg.setSerialPortName("/dev/cu.usbserial-01");
+
+        assertFalse(TerminalAreaController.supportsCommandBottomBar(new TerminalTab("VNC", vncCfg)),
+                "VNC 远程桌面标签页应自动隐藏底部命令输入栏");
+        assertFalse(TerminalAreaController.supportsCommandBottomBar(new TerminalTab("RDP", rdpCfg)),
+                "RDP 远程桌面标签页应自动隐藏底部命令输入栏");
+        assertTrue(TerminalAreaController.supportsCommandBottomBar(new TerminalTab("SSH", sshCfg)),
+                "SSH 终端标签页应保留底部命令输入栏");
+        assertTrue(TerminalAreaController.supportsCommandBottomBar(new TerminalTab("Serial", serialCfg)),
+                "串口调试标签页应保留底部命令输入栏");
+    }
+
+    @Test
+    @DisplayName("5. 验证 DesktopSize 变更触发非增量全量刷新、enqueueTypeText Shift 序列与触控板点击保持间隔")
+    void testDesktopSizeFullRefreshTypeTextAndTapHoldSpacing() throws Exception {
+        CountDownLatch resizedLatch = new CountDownLatch(1);
+        CountDownLatch fullRefreshAfterResizeLatch = new CountDownLatch(1);
+        CountDownLatch inputSequenceDoneLatch = new CountDownLatch(1);
+
+        List<String> keyEvents = new ArrayList<>();
+        List<int[]> pointerEvents = new ArrayList<>();
+        List<Long> pointerNanos = new ArrayList<>();
+
+        try (ServerSocket serverSocket = new ServerSocket(0, 4, InetAddress.getByName("127.0.0.1"))) {
+            int port = serverSocket.getLocalPort();
+
+            Thread mockServer = Thread.ofVirtual().start(() -> {
+                try (Socket sock = serverSocket.accept();
+                     DataInputStream dis = new DataInputStream(sock.getInputStream());
+                     DataOutputStream dos = new DataOutputStream(sock.getOutputStream())) {
+
+                    dos.write("RFB 003.008\n".getBytes(StandardCharsets.US_ASCII));
+                    dos.flush();
+                    dis.readFully(new byte[12]);
+
+                    // Security: None (1)
+                    dos.writeByte(1);
+                    dos.writeByte(RfbVncClient.SEC_NONE);
+                    dos.flush();
+                    dis.readUnsignedByte();
+                    dos.writeInt(0);
+                    dos.flush();
+
+                    // ClientInit & ServerInit (64x48)
+                    dis.readUnsignedByte();
+                    dos.writeShort(64);
+                    dos.writeShort(48);
+                    VncPixelFormat.rgb888().writeTo(dos);
+                    byte[] title = "Ubuntu-GNOME".getBytes(StandardCharsets.UTF_8);
+                    dos.writeInt(title.length);
+                    dos.write(title);
+                    dos.flush();
+
+                    readExpectedClientHandshakeMessages(dis);
+
+                    // 下发 DesktopSize (-223) 变更到 128x96
+                    dos.writeByte(0);
+                    dos.writeByte(0);
+                    dos.writeShort(1);
+                    dos.writeShort(0);
+                    dos.writeShort(0);
+                    dos.writeShort(128);
+                    dos.writeShort(96);
+                    dos.writeInt(RfbVncClient.ENCODING_DESKTOP_SIZE);
+                    dos.flush();
+
+                    while (!sock.isClosed()) {
+                        int msg = dis.readUnsignedByte();
+                        if (msg == 3) {
+                            int incremental = dis.readUnsignedByte();
+                            dis.readUnsignedShort();
+                            dis.readUnsignedShort();
+                            int w = dis.readUnsignedShort();
+                            int h = dis.readUnsignedShort();
+                            if (incremental == 0 && w == 128 && h == 96) {
+                                fullRefreshAfterResizeLatch.countDown();
+                            }
+                        } else if (msg == 4) {
+                            int down = dis.readUnsignedByte();
+                            dis.readUnsignedShort();
+                            int ks = dis.readInt();
+                            keyEvents.add((down == 1 ? "D:" : "U:") + Integer.toHexString(ks));
+                            if (keyEvents.size() == 12) {
+                                inputSequenceDoneLatch.countDown();
+                                break;
+                            }
+                        } else if (msg == 5) {
+                            int mask = dis.readUnsignedByte();
+                            int px = dis.readUnsignedShort();
+                            int py = dis.readUnsignedShort();
+                            pointerEvents.add(new int[]{mask, px, py});
+                            pointerNanos.add(System.nanoTime());
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // 测试结束关闭连接
+                }
+            });
+
+            SessionConfig vncCfg = new SessionConfig();
+            vncCfg.setName("Ubuntu VNC");
+            vncCfg.setProtocol(SessionConfig.PROTOCOL_VNC);
+            vncCfg.setHost("127.0.0.1");
+            vncCfg.setPort(port);
+
+            try (RfbVncClient client = new RfbVncClient(vncCfg)) {
+                client.setDirtyRectListener(new RfbVncClient.DirtyRectListener() {
+                    @Override
+                    public void onDirtyRect(int x, int y, int width, int height) {
+                    }
+
+                    @Override
+                    public void onDesktopResized(int newWidth, int newHeight) {
+                        if (newWidth == 128 && newHeight == 96) {
+                            resizedLatch.countDown();
+                        }
+                    }
+                });
+                client.connect();
+
+                assertTrue(resizedLatch.await(3, TimeUnit.SECONDS), "应收到 DesktopSize 变更通知");
+                assertTrue(fullRefreshAfterResizeLatch.await(3, TimeUnit.SECONDS),
+                        "DesktopSize 变更后必须请求非增量 (incremental=0) 全量帧缓冲刷新");
+
+                // 连续高频悬停后立刻点击并松开，验证点击精准送达且 Press->Release 具备最小保持间隔
+                for (int i = 0; i < 20; i++) {
+                    client.enqueuePointerMove(10 + i, 20 + i);
+                }
+                client.enqueuePointerEvent(1, 64, 48);
+                client.enqueuePointerEvent(0, 64, 48);
+
+                // 模拟锁屏密码逐字键入 "Ab!\n"（含大写 Shift、小写、符号 Shift、回车）
+                client.enqueueTypeText("Ab!\n");
+
+                assertTrue(inputSequenceDoneLatch.await(5, TimeUnit.SECONDS), "应按 FIFO 顺序完整送达逐字键入事件");
+                assertEquals(
+                        List.of(
+                                "D:ffe1", "D:41", "U:41", "U:ffe1",
+                                "D:62", "U:62",
+                                "D:ffe1", "D:21", "U:21", "U:ffe1",
+                                "D:ff0d", "U:ff0d"
+                        ),
+                        keyEvents,
+                        "enqueueTypeText 必须按精确 Shift 包裹顺序发送 X11 Keysym"
+                );
+                assertTrue(pointerEvents.size() >= 2, "至少应收到按下与抬起两个离散指针事件");
+                int pressIdx = -1;
+                int releaseIdx = -1;
+                for (int i = 0; i < pointerEvents.size(); i++) {
+                    int[] pe = pointerEvents.get(i);
+                    if (pe[0] == 1 && pe[1] == 64 && pe[2] == 48 && pressIdx < 0) {
+                        pressIdx = i;
+                    } else if (pressIdx >= 0 && pe[0] == 0 && pe[1] == 64 && pe[2] == 48) {
+                        releaseIdx = i;
+                        break;
+                    }
+                }
+                assertTrue(pressIdx >= 0 && releaseIdx > pressIdx, "Press(1,64,48) 必须严格先于 Release(0,64,48)");
+                long holdMs = TimeUnit.NANOSECONDS.toMillis(pointerNanos.get(releaseIdx) - pointerNanos.get(pressIdx));
+                assertTrue(holdMs >= 8L, "快速触控板轻点应具备最小按压保持间隔，实际=" + holdMs + "ms");
+            }
+            mockServer.join(2000);
+        }
+
+        // 验证 ShortcutManager 远程桌面焦点隔离识别
+        SessionConfig cfg = new SessionConfig();
+        cfg.setProtocol(SessionConfig.PROTOCOL_VNC);
+        cfg.setHost("127.0.0.1");
+        RemoteDesktopPanel desktopPanel = new RemoteDesktopPanel(cfg);
+        JPanel child = new JPanel();
+        desktopPanel.add(child);
+        assertTrue(ShortcutManager.isRemoteDesktopComponent(child), "RemoteDesktopPanel 子组件应被 ShortcutManager 识别为远程桌面焦点");
+        desktopPanel.close();
+    }
+
+    @Test
+    @DisplayName("6. 验证 RDP 托管卡片正确渲染端点/隧道参数（无 {0}/{1} 占位符）且缺失原生客户端时准确报错并回收资源")
+    void testRdpCardPlaceholderFormattingAndFailedLauncherDetection() {
+        SessionConfig rdpCfg = new SessionConfig();
+        rdpCfg.setName("RDP Desktop");
+        rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpCfg.setHost("192.168.31.193");
+        rdpCfg.setPort(3389);
+
+        RemoteDesktopPanel rdpPanel = new RemoteDesktopPanel(rdpCfg);
+        String desc = rdpPanel.getRdpDescriptionText();
+        assertFalse(desc.contains("{0}"), "RDP 说明文案不得残留原始 {0} 占位符: " + desc);
+        assertFalse(desc.contains("{1}"), "RDP 说明文案不得残留原始 {1} 占位符: " + desc);
+        assertTrue(desc.contains("192.168.31.193:3389"), "RDP 说明文案必须包含目标端点: " + desc);
+        rdpPanel.close();
+
+        // 模拟 macOS 未安装 Windows App / FreeRDP 时 open 命令返回非零退出码，必须抛错并清理临时文件与隧道
+        ResolvedEndpoint stubEndpoint = new ResolvedEndpoint(
+                "192.168.31.193", 3389, "192.168.31.193", 3389, false, null, null, null
+        );
+        SshTunnelEndpointResolver stubResolver = new SshTunnelEndpointResolver() {
+            @Override
+            public ResolvedEndpoint resolve(SessionConfig targetConfig) {
+                return stubEndpoint;
+            }
+        };
+        AtomicReference<Path> createdRdpFile = new AtomicReference<>();
+        NativeRdpSessionLauncher failingLauncher = new NativeRdpSessionLauncher(stubResolver, (cmd, rdpPath) -> {
+            createdRdpFile.set(rdpPath);
+            ProcessBuilder pb = new ProcessBuilder("/bin/sh", "-c", "echo 'No application knows how to open URL' >&2; exit 1");
+            pb.redirectErrorStream(true);
+            return pb.start();
+        });
+
+        ServerException ex = assertThrows(ServerException.class, () -> failingLauncher.launch(rdpCfg));
+        assertNotNull(ex.getMessage());
+        assertTrue(stubEndpoint.isClosed(), "拉起原生 RDP 失败后底层端点/隧道必须立即回收");
+        assertNotNull(createdRdpFile.get());
+        assertFalse(Files.exists(createdRdpFile.get()), "拉起原生 RDP 失败后临时 .rdp 文件必须立即粉碎清理");
+    }
+
+    @Test
+    @DisplayName("7. 验证 FreeRDP 3 (sdl-freerdp) 采用 /args-from:stdin 零命令行明文密码、+dynamic-resolution 与退出监听")
+    void testFreeRdp3StdinSpecAndExitCallback() {
+        SessionConfig rdpCfg = new SessionConfig();
+        rdpCfg.setName("Win11 Office");
+        rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpCfg.setHost("192.168.31.193");
+        rdpCfg.setPort(3389);
+        rdpCfg.setUsername("Administrator");
+        rdpCfg.setPassword("P@ss\nInject!");
+        rdpCfg.setRdpDomain("CORP");
+        rdpCfg.setRdpResolution("1920x1080");
+        rdpCfg.setRemoteDesktopScaleFit(true);
+        rdpCfg.setRemoteDesktopClipboardSync(true);
+
+        ResolvedEndpoint ep = new ResolvedEndpoint(
+                "192.168.31.193", 3389, "192.168.31.193", 3389, false, null, null, null
+        );
+        LaunchSpec spec = NativeRdpSessionLauncher.buildFreeRdpLaunchSpec("/opt/homebrew/bin/sdl-freerdp", rdpCfg, ep);
+        assertEquals(List.of("/opt/homebrew/bin/sdl-freerdp", "/args-from:stdin"), spec.command(),
+                "FreeRDP 3 必须仅通过 /args-from:stdin 传参，严禁在进程命令行暴露密码");
+        assertTrue(spec.stdinLines().contains("/v:192.168.31.193:3389"));
+        assertTrue(spec.stdinLines().contains("/u:Administrator"));
+        assertTrue(spec.stdinLines().contains("/d:CORP"));
+        assertTrue(spec.stdinLines().contains("/p:P@ssInject!"), "密码中的换行符必须被净化以防参数注入");
+        assertTrue(spec.stdinLines().stream().anyMatch(s -> s.startsWith("/smart-sizing:")),
+                "macOS sdl-freerdp 必须启用 /smart-sizing:WxH 适配本机屏幕边界与 Retina 2x 缩放");
+        assertFalse(spec.stdinLines().contains("+dynamic-resolution"),
+                "sdl-freerdp 不得同时传递与 /smart-sizing 互斥的 +dynamic-resolution");
+        assertFalse(spec.stdinLines().contains("/dynamic-resolution"));
+        assertTrue(spec.stdinLines().contains("+clipboard"));
+        assertTrue(spec.stdinLines().contains("/size:1920x1080"));
+        assertTrue(spec.stdinLines().contains("/cert:tofu"));
+        assertTrue(spec.stdinLines().contains("/t:Win11 Office"));
+
+        // 验证 15 寸 MacBook Air 逻辑可用区 (1440x840) 下默认窗口化铺满可用工作区（扣除 28pt 标题栏且不越界）
+        int[] fitted = NativeRdpSessionLauncher.computeFittedLocalWindowSize(1920, 1080, new Rectangle(0, 25, 1440, 840));
+        assertEquals(1440, fitted[0], "初始窗口宽度应默认贴合屏幕可用区宽度");
+        assertEquals(812, fitted[1], "初始窗口高度应自动扣除 28pt 标题栏，确保底部不溢出");
+
+        // Linux xfreerdp3 仍走 /args-from:stdin + +dynamic-resolution
+        LaunchSpec linuxSpec = NativeRdpSessionLauncher.buildFreeRdpLaunchSpec("/usr/bin/xfreerdp3", rdpCfg, ep);
+        assertEquals(List.of("/usr/bin/xfreerdp3", "/args-from:stdin"), linuxSpec.command());
+        assertTrue(linuxSpec.stdinLines().contains("+dynamic-resolution"));
+        assertTrue(linuxSpec.stdinLines().stream().noneMatch(s -> s.contains("smart-sizing")));
     }
 
     private static void readExpectedClientHandshakeMessages(DataInputStream dis) throws Exception {

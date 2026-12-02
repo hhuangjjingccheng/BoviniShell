@@ -1,14 +1,22 @@
 package com.jgl.bovinishell.remotedesktop.rdp;
 
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -20,7 +28,11 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 
 /**
  * 自动 SSH 跳板隧道穿透 + 操作系统硬件加速原生 RDP 客户端受管调度器 (Option A)。
@@ -41,6 +53,13 @@ public class NativeRdpSessionLauncher {
     @FunctionalInterface
     public interface RdpProcessStarter {
         Process start(List<String> command, Path rdpFile) throws IOException;
+    }
+
+    public record LaunchSpec(List<String> command, List<String> stdinLines) {
+        public LaunchSpec {
+            command = command != null ? List.copyOf(command) : List.of();
+            stdinLines = stdinLines != null ? List.copyOf(stdinLines) : List.of();
+        }
     }
 
     private final SshTunnelEndpointResolver tunnelResolver;
@@ -89,11 +108,21 @@ public class NativeRdpSessionLauncher {
                     PosixFilePermission.OWNER_WRITE
             ));
 
-            List<String> command = buildLaunchCommand(config, endpoint, rdpFile);
-            Process proc = processStarter.start(command, rdpFile);
+            LaunchSpec spec = buildLaunchSpec(config, endpoint, rdpFile);
+            Process proc = processStarter.start(spec.command(), rdpFile);
+            feedStdinQuietly(proc, spec.stdinLines());
+            ManagedRdpSession session = new ManagedRdpSession(
+                    config, endpoint, tempDir, rdpFile, spec, proc, processStarter
+            );
+            ProcessOutputMonitor monitor = session.attachProcessMonitor(proc);
+            verifyLaunchedProcess(proc, spec.command(), monitor);
             log.info("Launched native RDP client {} for [{}] ({})",
-                    command.get(0), config.getDisplayName(), endpoint.describeSummary());
-            return new ManagedRdpSession(config, endpoint, tempDir, rdpFile, command, proc, processStarter);
+                    spec.command().get(0), config.getDisplayName(), endpoint.describeSummary());
+            return session;
+        } catch (ServerException se) {
+            scrubTempFiles(rdpFile, tempDir);
+            endpoint.close();
+            throw se;
         } catch (Exception ex) {
             scrubTempFiles(rdpFile, tempDir);
             endpoint.close();
@@ -157,70 +186,166 @@ public class NativeRdpSessionLauncher {
     }
 
     static List<String> buildLaunchCommand(SessionConfig config, ResolvedEndpoint endpoint, Path rdpFile) {
+        return buildLaunchSpec(config, endpoint, rdpFile).command();
+    }
+
+    static LaunchSpec buildLaunchSpec(SessionConfig config, ResolvedEndpoint endpoint, Path rdpFile) {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         String rdpPath = rdpFile.toAbsolutePath().toString();
 
         if (os.contains("win")) {
-            return List.of("mstsc.exe", rdpPath);
+            return new LaunchSpec(List.of("mstsc.exe", rdpPath), List.of());
         }
         if (os.contains("mac")) {
-            Path windowsApp = Path.of("/Applications/Windows App.app");
-            if (Files.exists(windowsApp)) {
-                return List.of("open", "-a", windowsApp.toString(), rdpPath);
-            }
-            Path msRemoteDesktop = Path.of("/Applications/Microsoft Remote Desktop.app");
-            if (Files.exists(msRemoteDesktop)) {
-                return List.of("open", "-a", msRemoteDesktop.toString(), rdpPath);
+            Path appBundle = findMacRdpAppBundle();
+            if (appBundle != null) {
+                return new LaunchSpec(List.of("open", "-a", appBundle.toString(), rdpPath), List.of());
             }
             String freerdp = findExecutableOnPath("sdl-freerdp", "xfreerdp3", "xfreerdp");
             if (freerdp != null) {
-                return buildFreeRdpArgs(freerdp, config, endpoint);
+                return buildFreeRdpLaunchSpec(freerdp, config, endpoint);
             }
-            return List.of("open", rdpPath);
+            return new LaunchSpec(List.of("open", rdpPath), List.of());
         }
 
         // Linux / BSD
         String freerdp = findExecutableOnPath("xfreerdp3", "xfreerdp", "wlfreerdp", "sdl-freerdp");
         if (freerdp != null) {
-            return buildFreeRdpArgs(freerdp, config, endpoint);
+            return buildFreeRdpLaunchSpec(freerdp, config, endpoint);
         }
         String remmina = findExecutableOnPath("remmina");
         if (remmina != null) {
-            return List.of(remmina, "-c", rdpPath);
+            return new LaunchSpec(List.of(remmina, "-c", rdpPath), List.of());
         }
-        return List.of("xdg-open", rdpPath);
+        return new LaunchSpec(List.of("xdg-open", rdpPath), List.of());
     }
 
-    private static List<String> buildFreeRdpArgs(String binary, SessionConfig config, ResolvedEndpoint endpoint) {
-        List<String> args = new ArrayList<>();
-        args.add(binary);
-        args.add("/v:" + endpoint.getConnectHost() + ":" + endpoint.getConnectPort());
+    /**
+     * 构建 FreeRDP 2 / FreeRDP 3（含 macOS {@code sdl-freerdp}）安全启动参数：
+     * FreeRDP 3 使用 {@code /args-from:stdin} 经由私有管道传入凭据与缩放参数，
+     * 严禁在进程命令行 {@code ps} 或磁盘文件中暴露明文密码；
+     * macOS {@code sdl-freerdp} 在 Retina 2x 屏下启用 {@code +smart-sizing}（与 {@code +dynamic-resolution} 互斥）
+     * 确保远端帧缓冲经 Metal 硬件缩放铺满整个窗口，彻底消除左上角 1/4 黑边问题。
+     */
+    public static LaunchSpec buildFreeRdpLaunchSpec(String binary, SessionConfig config, ResolvedEndpoint endpoint) {
+        String lowerBin = Path.of(binary).getFileName().toString().toLowerCase(Locale.ROOT);
+        boolean isSdlFreeRdp = lowerBin.contains("sdl-freerdp");
+        boolean isFreeRdp3 = isSdlFreeRdp || lowerBin.contains("freerdp3");
+
+        List<String> flags = new ArrayList<>();
+        flags.add("/v:" + endpoint.getConnectHost() + ":" + endpoint.getConnectPort());
         if (config.getUsername() != null && !config.getUsername().isBlank()) {
-            args.add("/u:" + config.getUsername().trim());
+            flags.add("/u:" + sanitizeRdpValue(config.getUsername().trim()));
         }
         if (config.getRdpDomain() != null && !config.getRdpDomain().isBlank()) {
-            args.add("/d:" + config.getRdpDomain().trim());
+            flags.add("/d:" + sanitizeRdpValue(config.getRdpDomain().trim()));
         }
-        if (config.isRemoteDesktopScaleFit()) {
-            args.add("/dynamic-resolution");
+        boolean hasPassword = config.getPassword() != null && !config.getPassword().isEmpty();
+        if (isFreeRdp3 && hasPassword) {
+            flags.add("/p:" + sanitizeRdpValue(config.getPassword()));
         }
-        int[] wh = parseResolutionDimensions(config.getRdpResolution());
-        args.add("/size:" + wh[0] + "x" + wh[1]);
-        args.add("/cert:tofu");
-        return args;
+        String res = config.getRdpResolution() != null ? config.getRdpResolution().trim() : "Fit";
+        boolean fullscreen = "Fullscreen".equalsIgnoreCase(res);
+        int[] wh = parseResolutionDimensions(res);
+        if (config.isRemoteDesktopScaleFit() && !fullscreen) {
+            if (isSdlFreeRdp) {
+                Rectangle usableBounds = detectUsableScreenBounds();
+                int[] fittedWin = computeFittedLocalWindowSize(wh[0], wh[1], usableBounds);
+                flags.add("/smart-sizing:" + fittedWin[0] + "x" + fittedWin[1]);
+                if (usableBounds != null) {
+                    flags.add("/window-position:" + Math.max(0, usableBounds.x) + "x" + Math.max(0, usableBounds.y));
+                }
+            } else {
+                flags.add(isFreeRdp3 ? "+dynamic-resolution" : "/dynamic-resolution");
+            }
+        }
+        if (config.isRemoteDesktopClipboardSync()) {
+            flags.add("+clipboard");
+        }
+        if (fullscreen) {
+            flags.add("/f");
+        } else {
+            flags.add("/size:" + wh[0] + "x" + wh[1]);
+        }
+        flags.add("/cert:tofu");
+        if (config.getDisplayName() != null && !config.getDisplayName().isBlank()) {
+            flags.add("/t:" + sanitizeRdpValue(config.getDisplayName().trim()));
+        }
+
+        if (isFreeRdp3) {
+            return new LaunchSpec(List.of(binary, "/args-from:stdin"), flags);
+        }
+
+        List<String> cmd = new ArrayList<>(flags.size() + 2);
+        cmd.add(binary);
+        cmd.addAll(flags);
+        List<String> stdin = new ArrayList<>();
+        if (hasPassword) {
+            cmd.add("/from-stdin");
+            stdin.add(sanitizeRdpValue(config.getPassword()));
+        }
+        return new LaunchSpec(cmd, stdin);
+    }
+
+    private static Rectangle detectUsableScreenBounds() {
+        try {
+            if (!GraphicsEnvironment.isHeadless()) {
+                return GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            }
+        } catch (Exception ex) {
+            log.debug("Detecting usable screen bounds skipped: {}", ex.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 按当前显示器可用逻辑工作区（自动扣除 macOS 顶部菜单栏、Dock 与 28pt 窗口标题栏）
+     * 默认以“窗口化铺满屏幕可用区域”尺寸打开原生 RDP 窗口，左右与底部严丝合缝不溢出边界。
+     */
+    public static int[] computeFittedLocalWindowSize(int remoteW, int remoteH, Rectangle usableBounds) {
+        int safeW = Math.max(640, remoteW);
+        int safeH = Math.max(480, remoteH);
+        if (usableBounds == null || usableBounds.width <= 0 || usableBounds.height <= 0) {
+            return new int[]{Math.min(safeW, 1440), Math.min(safeH, 900)};
+        }
+        int titleBarHeight = 28;
+        int winW = Math.max(640, usableBounds.width);
+        int winH = Math.max(480, usableBounds.height - titleBarHeight);
+        return new int[]{winW, winH};
+    }
+
+    private static Path findMacRdpAppBundle() {
+        String userHome = System.getProperty("user.home", "");
+        List<Path> candidates = List.of(
+                Path.of("/Applications/Windows App.app"),
+                Path.of(userHome, "Applications", "Windows App.app"),
+                Path.of("/Applications/Microsoft Remote Desktop.app"),
+                Path.of(userHome, "Applications", "Microsoft Remote Desktop.app")
+        );
+        for (Path candidate : candidates) {
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     private static String findExecutableOnPath(String... candidates) {
+        List<String> searchDirs = new ArrayList<>();
         String pathEnv = System.getenv("PATH");
-        if (pathEnv == null || pathEnv.isBlank()) {
-            return null;
-        }
-        String[] dirs = pathEnv.split(System.getProperty("path.separator", ":"));
-        for (String name : candidates) {
+        if (pathEnv != null && !pathEnv.isBlank()) {
+            String[] dirs = pathEnv.split(System.getProperty("path.separator", ":"));
             for (String dir : dirs) {
-                if (dir == null || dir.isBlank()) {
-                    continue;
+                if (dir != null && !dir.isBlank()) {
+                    searchDirs.add(dir);
                 }
+            }
+        }
+        // macOS GUI 进程默认 PATH 不一定包含 Homebrew 目录，补充常见安装路径
+        searchDirs.add("/opt/homebrew/bin");
+        searchDirs.add("/usr/local/bin");
+        for (String name : candidates) {
+            for (String dir : searchDirs) {
                 Path bin = Path.of(dir, name);
                 if (Files.isRegularFile(bin) && Files.isExecutable(bin)) {
                     return bin.toAbsolutePath().toString();
@@ -228,6 +353,157 @@ public class NativeRdpSessionLauncher {
             }
         }
         return null;
+    }
+
+    private static void feedStdinQuietly(Process proc, List<String> stdinLines) {
+        if (proc == null || stdinLines == null || stdinLines.isEmpty()) {
+            return;
+        }
+        try (OutputStream os = proc.getOutputStream()) {
+            for (String line : stdinLines) {
+                if (line != null) {
+                    os.write(line.getBytes(StandardCharsets.UTF_8));
+                    os.write('\n');
+                }
+            }
+            os.flush();
+        } catch (IOException ex) {
+            log.debug("Writing RDP stdin arguments skipped: {}", ex.getMessage());
+        }
+    }
+
+    private static boolean isLauncherShimCommand(List<String> command) {
+        if (command == null || command.isEmpty()) {
+            return false;
+        }
+        String cmd0 = command.get(0).toLowerCase(Locale.ROOT);
+        return "open".equals(cmd0) || "xdg-open".equals(cmd0);
+    }
+
+    static void verifyLaunchedProcess(Process proc, List<String> command, ProcessOutputMonitor monitor)
+            throws ServerException {
+        if (proc == null || command == null || command.isEmpty()) {
+            return;
+        }
+        boolean isLauncherShim = isLauncherShimCommand(command);
+        long waitMs = isLauncherShim ? 3_000L : 350L;
+        try {
+            if (!proc.waitFor(waitMs, TimeUnit.MILLISECONDS)) {
+                return;
+            }
+            int exitCode = proc.exitValue();
+            if (exitCode == 0) {
+                return;
+            }
+            if (monitor != null) {
+                monitor.awaitDrain(300L);
+            }
+            String output = monitor != null ? monitor.getErrorSummary() : "";
+            String cmd0 = command.get(0).toLowerCase(Locale.ROOT);
+            if ("open".equals(cmd0)) {
+                String msg = I18nUtils.getString(I18nKeys.DESKTOP_RDP_NO_CLIENT_MAC);
+                if (!output.isEmpty()) {
+                    msg = msg + " (" + output + ")";
+                }
+                throw new ServerException(ErrorCode.SERVER_REMOTE_DESKTOP_ERROR, msg);
+            }
+            String detail = output.isEmpty() ? ("exitCode=" + exitCode) : output;
+            throw new ServerException(ErrorCode.SERVER_REMOTE_DESKTOP_ERROR,
+                    "Native RDP client failed to launch (" + command.get(0) + "): " + detail);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
+     * 后台虚拟线程持续排空原生 RDP 客户端 stdout/stderr（彻底避免 64KB 管道写满阻塞），
+     * 并在客户端意外退出时记录错误摘要与触发上层回调。
+     */
+    static final class ProcessOutputMonitor {
+        private final Process process;
+        private final String sessionName;
+        private final boolean launcherShim;
+        private final AtomicBoolean sessionClosed;
+        private final AtomicReference<BiConsumer<Integer, String>> exitListenerRef;
+        private final AtomicReference<String> lastErrorLine = new AtomicReference<>("");
+        private final AtomicReference<String> lastOutputLine = new AtomicReference<>("");
+        private final CountDownLatch drainFinished = new CountDownLatch(1);
+
+        ProcessOutputMonitor(
+                Process process,
+                String sessionName,
+                boolean launcherShim,
+                AtomicBoolean sessionClosed,
+                AtomicReference<BiConsumer<Integer, String>> exitListenerRef
+        ) {
+            this.process = process;
+            this.sessionName = sessionName;
+            this.launcherShim = launcherShim;
+            this.sessionClosed = sessionClosed;
+            this.exitListenerRef = exitListenerRef;
+        }
+
+        void start() {
+            AppExecutors.virtualIo().execute(() -> {
+                try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        String trimmed = line.trim();
+                        if (trimmed.isEmpty()) {
+                            continue;
+                        }
+                        lastOutputLine.set(trimmed);
+                        if (trimmed.contains("[ERROR]") || trimmed.contains("ERRCONNECT_")
+                                || trimmed.contains("failed") || trimmed.contains("Failed")) {
+                            lastErrorLine.set(trimmed);
+                            log.warn("RDP client [{}]: {}", sessionName, trimmed);
+                        } else {
+                            log.debug("RDP client [{}]: {}", sessionName, trimmed);
+                        }
+                    }
+                } catch (IOException ex) {
+                    log.debug("RDP client output stream closed for [{}]: {}", sessionName, ex.getMessage());
+                } finally {
+                    drainFinished.countDown();
+                }
+
+                try {
+                    int exitCode = process.waitFor();
+                    if (!launcherShim && !sessionClosed.get()) {
+                        String detail = getErrorSummary();
+                        if (exitCode != 0) {
+                            log.warn("RDP client [{}] exited abnormally (code={}): {}", sessionName, exitCode, detail);
+                        } else {
+                            log.info("RDP client [{}] closed normally (code=0)", sessionName);
+                        }
+                        BiConsumer<Integer, String> listener = exitListenerRef.get();
+                        if (listener != null) {
+                            listener.accept(exitCode, detail);
+                        }
+                    }
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                }
+            });
+        }
+
+        void awaitDrain(long timeoutMs) {
+            try {
+                drainFinished.await(timeoutMs, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException ie) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        String getErrorSummary() {
+            String err = lastErrorLine.get();
+            if (err != null && !err.isEmpty()) {
+                return err;
+            }
+            String out = lastOutputLine.get();
+            return out != null ? out : "";
+        }
     }
 
     private static Process defaultStartProcess(List<String> command, Path rdpFile) throws IOException {
@@ -286,8 +562,9 @@ public class NativeRdpSessionLauncher {
         private final ResolvedEndpoint endpoint;
         private final Path tempDir;
         private final Path rdpFile;
-        private final List<String> launchCommand;
+        private final LaunchSpec launchSpec;
         private final RdpProcessStarter processStarter;
+        private final AtomicReference<BiConsumer<Integer, String>> onProcessExitListener = new AtomicReference<>();
         private volatile Process process;
         private final AtomicBoolean closed = new AtomicBoolean(false);
 
@@ -296,7 +573,7 @@ public class NativeRdpSessionLauncher {
                 ResolvedEndpoint endpoint,
                 Path tempDir,
                 Path rdpFile,
-                List<String> launchCommand,
+                LaunchSpec launchSpec,
                 Process process,
                 RdpProcessStarter processStarter
         ) {
@@ -304,9 +581,28 @@ public class NativeRdpSessionLauncher {
             this.endpoint = endpoint;
             this.tempDir = tempDir;
             this.rdpFile = rdpFile;
-            this.launchCommand = List.copyOf(launchCommand);
+            this.launchSpec = launchSpec;
             this.process = process;
             this.processStarter = processStarter;
+        }
+
+        ProcessOutputMonitor attachProcessMonitor(Process targetProcess) {
+            if (targetProcess == null) {
+                return null;
+            }
+            ProcessOutputMonitor monitor = new ProcessOutputMonitor(
+                    targetProcess,
+                    config.getDisplayName(),
+                    isLauncherShimCommand(launchSpec.command()),
+                    closed,
+                    onProcessExitListener
+            );
+            monitor.start();
+            return monitor;
+        }
+
+        public void setOnProcessExitListener(BiConsumer<Integer, String> listener) {
+            this.onProcessExitListener.set(listener);
         }
 
         public void relaunchClient() throws ServerException {
@@ -324,7 +620,13 @@ public class NativeRdpSessionLauncher {
                             StandardOpenOption.WRITE
                     );
                 }
-                this.process = processStarter.start(launchCommand, rdpFile);
+                Process restarted = processStarter.start(launchSpec.command(), rdpFile);
+                feedStdinQuietly(restarted, launchSpec.stdinLines());
+                ProcessOutputMonitor monitor = attachProcessMonitor(restarted);
+                verifyLaunchedProcess(restarted, launchSpec.command(), monitor);
+                this.process = restarted;
+            } catch (ServerException se) {
+                throw se;
             } catch (IOException ex) {
                 throw new ServerException(ErrorCode.SERVER_REMOTE_DESKTOP_ERROR,
                         "Failed to relaunch native RDP client: " + ex.getMessage(), ex);
@@ -340,7 +642,7 @@ public class NativeRdpSessionLauncher {
         }
 
         public List<String> getLaunchCommand() {
-            return launchCommand;
+            return launchSpec.command();
         }
 
         public boolean isActive() {
@@ -353,12 +655,9 @@ public class NativeRdpSessionLauncher {
                 return;
             }
             Process p = this.process;
-            if (p != null && p.isAlive()) {
-                String cmd0 = launchCommand.isEmpty() ? "" : launchCommand.get(0).toLowerCase(Locale.ROOT);
+            if (p != null && p.isAlive() && !isLauncherShimCommand(launchSpec.command())) {
                 // 仅对直接阻塞运行的前台客户端进程（mstsc / freerdp / remmina）发送关闭信号，避免误杀 macOS open 命令启动器
-                if (!cmd0.equals("open") && !cmd0.equals("xdg-open")) {
-                    p.destroy();
-                }
+                p.destroy();
             }
             scrubTempFiles(rdpFile, tempDir);
             endpoint.close();

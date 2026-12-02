@@ -26,9 +26,11 @@ import com.jgl.bovinishell.serial.SerialPortDescriptor;
 import com.jgl.bovinishell.serial.SerialPortDiscoveryService;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
@@ -59,6 +61,7 @@ import java.util.concurrent.TimeUnit;
 public class NewSessionDialog extends JDialog {
     private DialogTitleBarPanel titleBarPanel;
     private JLabel titleLabel;
+    private JScrollPane formScrollPane;
     private DropdownSelectButton<String> protocolSelectBtn;
     private JLabel lblProtocol;
     private JTextField nameField;
@@ -113,6 +116,8 @@ public class NewSessionDialog extends JDialog {
     private DropdownSelectButton<String> desktopResolutionSelectBtn;
     private JLabel lblRdpDomain;
     private JTextField rdpDomainField;
+    private RoundedCardPanel rdpClientHintPanel;
+    private JTextArea rdpClientHintArea;
 
     private JButton testBtn;
     private JButton cancelBtn;
@@ -161,8 +166,23 @@ public class NewSessionDialog extends JDialog {
 
         JPanel formPanel = new JPanel(new GridBagLayout());
         formPanel.setOpaque(false);
-        formPanel.setBorder(new EmptyBorder(18, 20, 2, 20));
-        getContentPane().add(formPanel, BorderLayout.CENTER);
+        formPanel.setBorder(new EmptyBorder(16, 20, 14, 20));
+
+        // 参考 SettingsDialog：外包 ScrollableFormWrapper (BorderLayout.NORTH) 与贴边无框 IDEA 滚动条，
+        // 确保表单内容超出窗口高度时（如 RDP / 串口）顶部不被挤压且右侧贴边平滑滚动
+        ScrollableFormWrapper scrollWrapper = new ScrollableFormWrapper(new BorderLayout());
+        scrollWrapper.setOpaque(false);
+        scrollWrapper.add(formPanel, BorderLayout.NORTH);
+
+        formScrollPane = new JScrollPane(scrollWrapper);
+        formScrollPane.setBorder(null);
+        formScrollPane.setOpaque(false);
+        formScrollPane.getViewport().setOpaque(false);
+        formScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        formScrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        formScrollPane.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
+        ScrollBarUtils.applyIdeaScrollBar(formScrollPane);
+        getContentPane().add(formScrollPane, BorderLayout.CENTER);
 
         // 0. 连接协议
         GridBagConstraints gbc_lblProtocol = new GridBagConstraints();
@@ -587,7 +607,7 @@ public class NewSessionDialog extends JDialog {
         gbc_desktopResBox.weightx = 1.0;
         gbc_desktopResBox.gridx = 1;
         gbc_desktopResBox.gridy = 18;
-        desktopResolutionSelectBtn = new DropdownSelectButton<>(new String[]{"1920x1080", "1600x900", "1366x768", "2560x1440"});
+        desktopResolutionSelectBtn = new DropdownSelectButton<>(new String[]{"1600x1080", "1920x1080", "1600x900", "1366x768", "2560x1440"});
         desktopResolutionSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         desktopResolutionSelectBtn.applyInputFieldStyle();
         formPanel.add(desktopResolutionSelectBtn, gbc_desktopResBox);
@@ -615,14 +635,48 @@ public class NewSessionDialog extends JDialog {
         desktopColorDepthSelectBtn.applyInputFieldStyle();
         formPanel.add(desktopColorDepthSelectBtn, gbc_desktopDepthBox);
 
-        // 底部弹性占位，确保表单所有行紧贴顶部排列，消除顶部多余留白
-        GridBagConstraints gbc_spacer = new GridBagConstraints();
-        gbc_spacer.gridx = 0;
-        gbc_spacer.gridy = 20;
-        gbc_spacer.gridwidth = 2;
-        gbc_spacer.weighty = 1.0;
-        gbc_spacer.fill = GridBagConstraints.VERTICAL;
-        formPanel.add(Box.createVerticalGlue(), gbc_spacer);
+        // RDP 原生客户端依赖说明提示栏（仅选择 RDP 远程图形桌面时显示）
+        rdpClientHintPanel = new RoundedCardPanel();
+        rdpClientHintPanel.setArc(8);
+        rdpClientHintPanel.setLayout(new BorderLayout(8, 0));
+        rdpClientHintPanel.setBorder(new EmptyBorder(8, 10, 8, 10));
+        boolean isDarkTheme = ThemeUtils.isDark();
+        rdpClientHintPanel.setBackground(isDarkTheme ? new Color(0x26, 0x2F, 0x3D) : new Color(0xEC, 0xF3, 0xFF));
+
+        JLabel rdpHintIcon = new JLabel(AppIcons.NOTICE.get(AppIcons.SIZE_SMALL));
+        rdpHintIcon.setVerticalAlignment(SwingConstants.TOP);
+        rdpHintIcon.setBorder(new EmptyBorder(1, 0, 0, 0));
+        rdpClientHintPanel.add(rdpHintIcon, BorderLayout.WEST);
+
+        rdpClientHintArea = new JTextArea(I18nUtils.getString(I18nKeys.DESKTOP_RDP_CLIENT_HINT)) {
+            @Override
+            public Dimension getPreferredSize() {
+                int w = getParent() != null && getParent().getWidth() > 80
+                        ? Math.max(220, getParent().getWidth() - 48)
+                        : 376;
+                setSize(new Dimension(w, Short.MAX_VALUE));
+                Dimension d = super.getPreferredSize();
+                return new Dimension(w, d.height);
+            }
+        };
+        rdpClientHintArea.setEditable(false);
+        rdpClientHintArea.setFocusable(false);
+        rdpClientHintArea.setOpaque(false);
+        rdpClientHintArea.setLineWrap(true);
+        rdpClientHintArea.setWrapStyleWord(true);
+        rdpClientHintArea.setBorder(BorderFactory.createEmptyBorder());
+        rdpClientHintArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        rdpClientHintArea.setForeground(isDarkTheme ? new Color(0xB8, 0xC4, 0xD6) : new Color(0x3B, 0x4D, 0x6B));
+        rdpClientHintPanel.add(rdpClientHintArea, BorderLayout.CENTER);
+
+        GridBagConstraints gbc_rdpHint = new GridBagConstraints();
+        gbc_rdpHint.insets = new Insets(8, 6, 4, 6);
+        gbc_rdpHint.gridx = 0;
+        gbc_rdpHint.gridy = 20;
+        gbc_rdpHint.gridwidth = 2;
+        gbc_rdpHint.weightx = 1.0;
+        gbc_rdpHint.fill = GridBagConstraints.HORIZONTAL;
+        formPanel.add(rdpClientHintPanel, gbc_rdpHint);
 
         // 底部按钮栏：对齐 Settings 按钮规范（左侧辅助操作，右侧次要/主要实体圆角按钮，全宽水平分割线）
         JPanel buttonPanel = new JPanel(new BorderLayout());
@@ -960,6 +1014,7 @@ public class NewSessionDialog extends JDialog {
         if (desktopResolutionSelectBtn != null) desktopResolutionSelectBtn.setVisible(isRdp);
         if (lblDesktopColorDepth != null) lblDesktopColorDepth.setVisible(isRemoteDesktop);
         if (desktopColorDepthSelectBtn != null) desktopColorDepthSelectBtn.setVisible(isRemoteDesktop);
+        if (rdpClientHintPanel != null) rdpClientHintPanel.setVisible(isRdp);
 
         if (nameField != null) {
             String currentName = nameField.getText().trim();
@@ -979,6 +1034,11 @@ public class NewSessionDialog extends JDialog {
                 else if (isRdp) nameField.setText("RDP Desktop");
                 else if (isSsh) nameField.setText("");
             }
+        }
+        if (formScrollPane != null) {
+            formScrollPane.getViewport().setViewPosition(new Point(0, 0));
+            formScrollPane.revalidate();
+            formScrollPane.repaint();
         }
         getContentPane().revalidate();
         getContentPane().repaint();
@@ -1642,7 +1702,7 @@ public class NewSessionDialog extends JDialog {
             if (isRdp) {
                 config.setRdpDomain(rdpDomainField.getText().trim());
                 String res = desktopResolutionSelectBtn.getSelectedItem();
-                config.setRdpResolution(res != null ? res : "1920x1080");
+                config.setRdpResolution(res != null ? res : "1600x1080");
             }
         } else {
             String host = hostField.getText().trim();
@@ -1772,5 +1832,44 @@ public class NewSessionDialog extends JDialog {
 
     public DialogTitleBarPanel getTitleBarPanel() {
         return titleBarPanel;
+    }
+
+    public JScrollPane getFormScrollPane() {
+        return formScrollPane;
+    }
+
+    /**
+     * 表单滚动容器（对齐 SettingsDialog.ScrollableFormWrapper）：
+     * 宽度始终贴合视口（禁止横向滚动），高度按表单自然内容伸展，超出窗口时由外层贴边垂直滚动条平滑承载。
+     */
+    private static final class ScrollableFormWrapper extends JPanel implements Scrollable {
+        ScrollableFormWrapper(LayoutManager layout) {
+            super(layout);
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 20;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 60;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return false;
+        }
     }
 }

@@ -11,6 +11,7 @@ import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
+import com.jgl.bovinishell.ui.remotedesktop.RemoteDesktopPanel;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 
 import javax.swing.SwingUtilities;
@@ -176,12 +177,14 @@ public class ShortcutManager implements KeyEventDispatcher {
         boolean alt = e.isAltDown();
 
         boolean inTerminal = isTerminalComponent(src);
+        boolean inRemoteDesktop = isRemoteDesktopComponent(src);
+        boolean inInteractiveSession = inTerminal || inRemoteDesktop;
         TerminalTab activeTab = tac != null ? tac.getActiveTab() : null;
         boolean inFileEditorTab = (activeTab != null && activeTab.isFileTab()) || isInsideFileEditor(src);
 
-        // 3. Esc：关闭终端搜索浮层（若历史弹窗组件自身处于焦点，则交由组件局部绑定优先关闭弹窗）
+        // 3. Esc：关闭终端搜索浮层（若历史弹窗组件或远程桌面画布处于焦点，则放行给组件自身处理）
         if (code == KeyEvent.VK_ESCAPE && !ctrl && !meta && !alt && !shift) {
-            if (!inFileEditorTab && tac != null && tac.isSearchOverlayVisible() && !isInsideHistoryPopup(src, tac)) {
+            if (!inFileEditorTab && !inRemoteDesktop && tac != null && tac.isSearchOverlayVisible() && !isInsideHistoryPopup(src, tac)) {
                 tac.hideSearchOverlay();
                 e.consume();
                 return true;
@@ -214,11 +217,11 @@ public class ShortcutManager implements KeyEventDispatcher {
             }
         }
 
-        // 5. 新建 SSH / 会话连接：Mac ⌘ N | Win/Linux Ctrl + Shift + N（非终端焦点兼容 Ctrl + N）
+        // 5. 新建 SSH / 会话连接：Mac ⌘ N | Win/Linux Ctrl + Shift + N（非终端/远程桌面焦点兼容 Ctrl + N）
         if (code == KeyEvent.VK_N) {
             boolean matchNewSession = macPlatform
                     ? (meta && !ctrl && !alt && !shift)
-                    : (ctrl && !meta && !alt && (shift || !inTerminal));
+                    : (ctrl && !meta && !alt && (shift || !inInteractiveSession));
             if (matchNewSession) {
                 openNewSessionHandler.run();
                 e.consume();
@@ -248,11 +251,11 @@ public class ShortcutManager implements KeyEventDispatcher {
             }
         }
 
-        // 8. 关闭当前标签页：Mac ⌘ W | Win/Linux Ctrl + Shift + W 或 Ctrl + F4（非终端焦点或文件编辑标签兼容 Ctrl + W）
+        // 8. 关闭当前标签页：Mac ⌘ W | Win/Linux Ctrl + Shift + W 或 Ctrl + F4（非终端/远程桌面焦点或文件编辑标签兼容 Ctrl + W）
         if (code == KeyEvent.VK_W) {
             boolean matchCloseTab = macPlatform
                     ? (meta && !ctrl && !alt && !shift)
-                    : (ctrl && !meta && !alt && (shift || !inTerminal || inFileEditorTab));
+                    : (ctrl && !meta && !alt && (shift || !inInteractiveSession || inFileEditorTab));
             if (matchCloseTab && tac != null && tac.getActiveTab() != null) {
                 tac.closeCurrentTab();
                 e.consume();
@@ -313,14 +316,14 @@ public class ShortcutManager implements KeyEventDispatcher {
             return true;
         }
 
-        // 13. 终端内容查找：Mac ⌘ F | Win/Linux Ctrl + Shift + F（非终端且非文本编辑器焦点兼容 Ctrl + F）
+        // 13. 终端内容查找：Mac ⌘ F | Win/Linux Ctrl + Shift + F（非终端/远程桌面且非文本编辑器焦点兼容 Ctrl + F）
         if (code == KeyEvent.VK_F) {
             boolean matchSearch = macPlatform
                     ? (meta && !ctrl && !alt && !shift)
-                    : (ctrl && !meta && !alt && (shift || (!inTerminal && !(src instanceof JTextComponent))));
+                    : (ctrl && !meta && !alt && (shift || (!inInteractiveSession && !(src instanceof JTextComponent))));
             if (matchSearch) {
-                // 若当前处于 SftpFileEditorPanel 远程文件编辑标签，放行给文件编辑器自身搜索栏处理
-                if (inFileEditorTab) {
+                // 若当前处于 SftpFileEditorPanel 远程文件编辑标签或远程图形桌面，放行给组件自身处理
+                if (inFileEditorTab || inRemoteDesktop) {
                     return false;
                 }
                 if (tac != null && tac.getActiveTab() != null) {
@@ -333,7 +336,7 @@ public class ShortcutManager implements KeyEventDispatcher {
 
         // 14. 终端字号动态缩放与重置：⌘ + / ⌘ = / ⌘ - / ⌘ 0 | Ctrl + + / Ctrl + = / Ctrl + - / Ctrl + 0
         boolean primaryNoAlt = macPlatform ? (meta && !ctrl && !alt) : (ctrl && !meta && !alt);
-        if (primaryNoAlt && tac != null) {
+        if (primaryNoAlt && tac != null && !inRemoteDesktop) {
             if (code == KeyEvent.VK_EQUALS || code == KeyEvent.VK_PLUS || code == KeyEvent.VK_ADD) {
                 tac.zoomTerminalFont(1);
                 e.consume();
@@ -369,7 +372,7 @@ public class ShortcutManager implements KeyEventDispatcher {
                     if (lastCleanCtrlReleaseTime > 0 && (now - lastCleanCtrlReleaseTime) <= DOUBLE_CTRL_INTERVAL_MS) {
                         resetDoubleCtrlState();
                         TerminalAreaController tac = mainWindow.getTerminalAreaController();
-                        if (tac != null && tac.getActiveTab() != null && !tac.getActiveTab().isFileTab()) {
+                        if (tac != null && TerminalAreaController.supportsCommandBottomBar(tac.getActiveTab())) {
                             tac.focusQuickCommandBar();
                             return true;
                         }
@@ -444,6 +447,17 @@ public class ShortcutManager implements KeyEventDispatcher {
         Component cur = c;
         while (cur != null) {
             if (cur instanceof SftpFileEditorPanel) {
+                return true;
+            }
+            cur = cur.getParent();
+        }
+        return false;
+    }
+
+    public static boolean isRemoteDesktopComponent(Component c) {
+        Component cur = c;
+        while (cur != null) {
+            if (cur instanceof RemoteDesktopPanel) {
                 return true;
             }
             cur = cur.getParent();

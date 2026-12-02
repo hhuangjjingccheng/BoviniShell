@@ -17,6 +17,7 @@ import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -33,6 +34,8 @@ import javax.swing.JCheckBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
@@ -54,6 +57,7 @@ import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -64,6 +68,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -101,6 +107,8 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     private JCheckBox fitCheckBox;
     private JCheckBox viewOnlyCheckBox;
     private JButton cadButton;
+    private JButton typeClipboardButton;
+    private JButton refreshScreenButton;
     private JButton screenshotButton;
     private JButton sftpButton;
     private JButton reconnectButton;
@@ -116,7 +124,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     private RoundedCardPanel rdpStatusCard;
     private JLabel rdpTitleLabel;
     private JLabel rdpEndpointLabel;
-    private JLabel rdpDescLabel;
+    private JTextArea rdpDescArea;
     private JButton rdpRelaunchButton;
 
     public RemoteDesktopPanel(SessionConfig config) {
@@ -161,6 +169,12 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         cadButton = createToolbarButton(I18nUtils.getString(I18nKeys.DESKTOP_TOOLBAR_CAD), AppIcons.SHIELD_KEY);
         cadButton.setVisible(config.isVnc());
 
+        typeClipboardButton = createToolbarButton(I18nUtils.getString(I18nKeys.DESKTOP_TOOLBAR_TYPE_CLIPBOARD), AppIcons.EDIT);
+        typeClipboardButton.setVisible(config.isVnc());
+
+        refreshScreenButton = createToolbarButton(I18nUtils.getString(I18nKeys.DESKTOP_TOOLBAR_REFRESH), AppIcons.REFRESH);
+        refreshScreenButton.setVisible(config.isVnc());
+
         screenshotButton = createToolbarButton(I18nUtils.getString(I18nKeys.DESKTOP_TOOLBAR_SCREENSHOT), AppIcons.WINDOW);
         screenshotButton.setVisible(config.isVnc());
 
@@ -176,6 +190,8 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         vncCanvasPanel = new VncCanvasPanel();
         vncScrollPane = new JScrollPane(vncCanvasPanel);
         vncScrollPane.setBorder(BorderFactory.createEmptyBorder());
+        vncScrollPane.setFocusable(false);
+        vncScrollPane.getViewport().setFocusable(false);
         ScrollBarUtils.applyIdeaScrollBar(vncScrollPane);
 
         rdpContainerPanel = new JPanel(new GridBagLayout());
@@ -185,7 +201,6 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpStatusCard.setArc(14);
         rdpStatusCard.setLayout(new BoxLayout(rdpStatusCard, BoxLayout.Y_AXIS));
         rdpStatusCard.setBorder(new EmptyBorder(24, 28, 24, 28));
-        rdpStatusCard.setPreferredSize(new Dimension(520, 230));
 
         rdpTitleLabel = new JLabel(
                 I18nUtils.getString(I18nKeys.DESKTOP_RDP_EXTERNAL_TITLE),
@@ -195,15 +210,19 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpTitleLabel.setFont(FontUtils.getUIFont(Font.BOLD, 15f));
         rdpTitleLabel.setAlignmentX(LEFT_ALIGNMENT);
 
-        rdpEndpointLabel = new JLabel(config.getHost() + ":" + config.getEffectivePort());
+        String initialEndpoint = formatInitialEndpoint();
+        String initialTunnelStatus = config.hasJumpHost()
+                ? I18nUtils.getString(I18nKeys.DESKTOP_STATUS_TUNNELING)
+                : I18nUtils.getString(I18nKeys.DESKTOP_RDP_TUNNEL_DIRECT);
+
+        rdpEndpointLabel = new JLabel(initialEndpoint);
         rdpEndpointLabel.setFont(FontUtils.getTerminalFont(Font.PLAIN, 12f));
         rdpEndpointLabel.setAlignmentX(LEFT_ALIGNMENT);
 
-        rdpDescLabel = new JLabel("<html><body style='width:420px'>"
-                + I18nUtils.getString(I18nKeys.DESKTOP_RDP_EXTERNAL_DESC)
-                + "</body></html>");
-        rdpDescLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        rdpDescLabel.setAlignmentX(LEFT_ALIGNMENT);
+        rdpDescArea = new WrappingDescArea(480);
+        rdpDescArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        rdpDescArea.setAlignmentX(LEFT_ALIGNMENT);
+        rdpDescArea.setText(formatRdpDescription(initialEndpoint, initialTunnelStatus));
 
         rdpRelaunchButton = new JButton(
                 I18nUtils.getString(I18nKeys.DESKTOP_RDP_BTN_RELAUNCH),
@@ -219,6 +238,8 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         actionsPanel.setOpaque(false);
         actionsPanel.add(fitCheckBox);
         actionsPanel.add(viewOnlyCheckBox);
+        actionsPanel.add(typeClipboardButton);
+        actionsPanel.add(refreshScreenButton);
         actionsPanel.add(cadButton);
         actionsPanel.add(screenshotButton);
         actionsPanel.add(sftpButton);
@@ -231,7 +252,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpStatusCard.add(Box.createVerticalStrut(10));
         rdpStatusCard.add(rdpEndpointLabel);
         rdpStatusCard.add(Box.createVerticalStrut(10));
-        rdpStatusCard.add(rdpDescLabel);
+        rdpStatusCard.add(rdpDescArea);
         rdpStatusCard.add(Box.createVerticalStrut(18));
         rdpStatusCard.add(rdpRelaunchButton);
         rdpContainerPanel.add(rdpStatusCard);
@@ -253,10 +274,25 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
         viewOnlyCheckBox.addActionListener(e -> viewOnly = viewOnlyCheckBox.isSelected());
 
+        typeClipboardButton.addActionListener(e -> {
+            vncCanvasPanel.requestFocusInWindow();
+            typeClipboardToRemote();
+        });
+
+        refreshScreenButton.addActionListener(e -> {
+            vncCanvasPanel.requestFocusInWindow();
+            RfbVncClient client = vncClient;
+            if (client != null && client.isConnected()) {
+                client.enqueueFullRefresh();
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.DESKTOP_TOAST_REFRESHED), ToastType.INFO);
+            }
+        });
+
         cadButton.addActionListener(e -> {
+            vncCanvasPanel.requestFocusInWindow();
             RfbVncClient client = vncClient;
             if (client != null && client.isConnected() && !viewOnly) {
-                AppExecutors.virtualIo().execute(client::sendCtrlAltDelete);
+                client.enqueueCtrlAltDelete();
             }
         });
 
@@ -282,6 +318,11 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             try {
                 if (session != null && session.isActive()) {
                     session.relaunchClient();
+                    String resLabel = config.getRdpResolution() != null ? config.getRdpResolution() : "Fit";
+                    updateStatusOnEdt(
+                            I18nUtils.getString(I18nKeys.DESKTOP_STATUS_CONNECTED, config.getDisplayName(), resLabel),
+                            true
+                    );
                 } else {
                     reconnectAsync().join();
                 }
@@ -402,13 +443,55 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             return;
         }
         this.rdpSession = session;
+        session.setOnProcessExitListener((exitCode, detail) -> {
+            if (closed.get()) {
+                return;
+            }
+            updateStatusOnEdt(I18nUtils.getString(I18nKeys.DESKTOP_STATUS_DISCONNECTED), false);
+            if (exitCode != 0) {
+                String msg = (detail != null && !detail.isBlank())
+                        ? detail
+                        : ("RDP client exited with code " + exitCode);
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, msg, ToastType.ERROR));
+            }
+        });
         ResolvedEndpoint ep = session.getEndpoint();
         String resLabel = config.getRdpResolution() != null ? config.getRdpResolution() : "Fit";
-        SwingUtilities.invokeLater(() -> rdpEndpointLabel.setText(ep.describeSummary()));
+        String endpointSummary = ep.describeSummary();
+        String tunnelStatus = ep.isTunneled()
+                ? I18nUtils.getString(I18nKeys.DESKTOP_RDP_TUNNEL_ACTIVE,
+                ep.getJumpDisplayName() != null ? ep.getJumpDisplayName() : "SSH")
+                : I18nUtils.getString(I18nKeys.DESKTOP_RDP_TUNNEL_DIRECT);
+        SwingUtilities.invokeLater(() -> {
+            rdpEndpointLabel.setText(endpointSummary);
+            rdpDescArea.setText(formatRdpDescription(endpointSummary, tunnelStatus));
+            rdpStatusCard.revalidate();
+            rdpStatusCard.repaint();
+        });
         updateStatusOnEdt(
                 I18nUtils.getString(I18nKeys.DESKTOP_STATUS_CONNECTED, config.getDisplayName(), resLabel),
                 true
         );
+    }
+
+    private String formatInitialEndpoint() {
+        String host = config.getHost() != null ? config.getHost().trim() : "";
+        if (host.isEmpty()) {
+            return "-";
+        }
+        return host + ":" + config.getEffectivePort();
+    }
+
+    private static String formatRdpDescription(String endpointText, String tunnelStatusText) {
+        return I18nUtils.getString(
+                I18nKeys.DESKTOP_RDP_EXTERNAL_DESC,
+                endpointText != null ? endpointText : "-",
+                tunnelStatusText != null ? tunnelStatusText : "-"
+        );
+    }
+
+    public String getRdpDescriptionText() {
+        return rdpDescArea != null ? rdpDescArea.getText() : "";
     }
 
     private void updateStatusOnEdt(String text, boolean isConnected) {
@@ -420,6 +503,32 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 connectionStateListener.accept(isConnected);
             }
         });
+    }
+
+    private void typeClipboardToRemote() {
+        if (viewOnly) {
+            return;
+        }
+        RfbVncClient client = vncClient;
+        if (client == null || !client.isConnected()) {
+            return;
+        }
+        try {
+            if (!Toolkit.getDefaultToolkit().getSystemClipboard().isDataFlavorAvailable(DataFlavor.stringFlavor)) {
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.DESKTOP_TOAST_CLIPBOARD_EMPTY), ToastType.WARNING);
+                return;
+            }
+            Object data = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+            if (!(data instanceof String text) || text.isEmpty()) {
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.DESKTOP_TOAST_CLIPBOARD_EMPTY), ToastType.WARNING);
+                return;
+            }
+            lastSyncedClipboard = text;
+            client.enqueueClientCutText(text);
+            client.enqueueTypeText(text);
+        } catch (Exception ex) {
+            log.debug("Failed to read local clipboard for VNC typing: {}", ex.getMessage());
+        }
     }
 
     private void captureVncScreenshot() {
@@ -510,7 +619,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpContainerPanel.setBackground(bg);
         rdpTitleLabel.setForeground(fg);
         rdpEndpointLabel.setForeground(accent);
-        rdpDescLabel.setForeground(isDark ? new Color(0xA8, 0xB0, 0xBD) : new Color(0x55, 0x5D, 0x6B));
+        rdpDescArea.setForeground(isDark ? new Color(0xA8, 0xB0, 0xBD) : new Color(0x55, 0x5D, 0x6B));
         repaint();
     }
 
@@ -535,18 +644,51 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     }
 
     /**
-     * 嵌入式零拷贝 VNC 画布（单张 TYPE_INT_ARGB_PRE 缓冲渲染 + 脏矩形局部重绘 + HiDPI 键鼠逆映射）。
+     * 固定换行宽度、自适应高度的只读多行说明文本组件，彻底消除中文长句在 BoxLayout 中的水平截断。
      */
-    private final class VncCanvasPanel extends JPanel {
-        private int activeMouseButtonMask = 0;
+    private static final class WrappingDescArea extends JTextArea {
+        private final int targetWidth;
+
+        WrappingDescArea(int targetWidth) {
+            this.targetWidth = targetWidth;
+            setEditable(false);
+            setFocusable(false);
+            setOpaque(false);
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setBorder(BorderFactory.createEmptyBorder());
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            setSize(new Dimension(targetWidth, Short.MAX_VALUE));
+            Dimension pref = super.getPreferredSize();
+            return new Dimension(targetWidth, pref.height);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
+    }
+
+    /**
+     * 嵌入式零拷贝 VNC 画布（单张 TYPE_INT_ARGB_PRE 缓冲渲染 + 脏矩形局部重绘 + 严格 FIFO 键鼠事件转发）。
+     */
+    private final class VncCanvasPanel extends JPanel implements Scrollable {
+        private final Map<Integer, Integer> pressedKeysymsByCode = new HashMap<>();
+        private final Map<Character, Integer> suppressedTypedChars = new HashMap<>();
+        private boolean pointerButtonPressedInsideViewport;
 
         VncCanvasPanel() {
             setOpaque(true);
             setFocusable(true);
+            // 禁用本地中文 IME 预编辑拦截，确保密码框与终端按键原始直通远端 X11
+            enableInputMethods(false);
             setFocusTraversalKeysEnabled(false);
             setFocusTraversalKeys(0, Set.of());
             setFocusTraversalKeys(1, Set.of());
-            setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
+            setCursor(Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR));
             bindInputListeners();
         }
 
@@ -558,8 +700,14 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                     if (viewOnly) {
                         return;
                     }
-                    activeMouseButtonMask |= toRfbButtonBit(e.getButton());
-                    dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask);
+                    // 点击四周黑边留白区时仅获取焦点，不向远端屏幕边缘 (x, 0) 发送误点（避免误触 GNOME 顶栏/热角）
+                    if (!isInsideRemoteViewport(e.getX(), e.getY())) {
+                        pointerButtonPressedInsideViewport = false;
+                        return;
+                    }
+                    pointerButtonPressedInsideViewport = true;
+                    int mask = toRfbButtonMask(e) | toRfbButtonBit(e.getButton());
+                    dispatchPointer(e.getX(), e.getY(), mask, false);
                 }
 
                 @Override
@@ -567,38 +715,44 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                     if (viewOnly) {
                         return;
                     }
-                    activeMouseButtonMask &= ~toRfbButtonBit(e.getButton());
-                    dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask);
+                    int mask = toRfbButtonMask(e) & ~toRfbButtonBit(e.getButton());
+                    if (!pointerButtonPressedInsideViewport && mask == 0) {
+                        return;
+                    }
+                    pointerButtonPressedInsideViewport = (mask != 0);
+                    dispatchPointer(e.getX(), e.getY(), mask, false);
                 }
 
                 @Override
                 public void mouseMoved(MouseEvent e) {
-                    if (!viewOnly) {
-                        dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask);
+                    if (!viewOnly && isInsideRemoteViewport(e.getX(), e.getY())) {
+                        int mask = toRfbButtonMask(e);
+                        dispatchPointer(e.getX(), e.getY(), mask, mask == 0);
                     }
                 }
 
                 @Override
                 public void mouseDragged(MouseEvent e) {
-                    if (!viewOnly) {
-                        dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask);
+                    if (!viewOnly && pointerButtonPressedInsideViewport) {
+                        dispatchPointer(e.getX(), e.getY(), toRfbButtonMask(e), false);
                     }
                 }
 
                 @Override
                 public void mouseWheelMoved(MouseWheelEvent e) {
-                    if (viewOnly) {
+                    if (viewOnly || !isInsideRemoteViewport(e.getX(), e.getY())) {
                         return;
                     }
                     int rotation = e.getWheelRotation();
                     if (rotation == 0) {
                         return;
                     }
+                    int baseMask = toRfbButtonMask(e);
                     int wheelBit = rotation < 0 ? (1 << 3) : (1 << 4);
                     int steps = Math.min(5, Math.abs(rotation));
                     for (int i = 0; i < steps; i++) {
-                        dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask | wheelBit);
-                        dispatchPointer(e.getX(), e.getY(), activeMouseButtonMask);
+                        dispatchPointer(e.getX(), e.getY(), baseMask | wheelBit, false);
+                        dispatchPointer(e.getX(), e.getY(), baseMask, false);
                     }
                 }
             };
@@ -612,14 +766,55 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                     if (viewOnly) {
                         return;
                     }
+                    RfbVncClient client = vncClient;
+                    // macOS Cmd+V 转为逐字键入本地剪贴板文本，避免向 Linux 发送无效的 Meta+v 触发 Super/锁屏异常
+                    if (MacWindowUtils.isMac() && e.isMetaDown() && !e.isControlDown() && !e.isAltDown()
+                            && e.getKeyCode() == KeyEvent.VK_V) {
+                        if (client != null && client.isConnected()) {
+                            Integer metaKs = pressedKeysymsByCode.remove(KeyEvent.VK_META);
+                            if (metaKs != null && metaKs > 0) {
+                                client.enqueueKeyEvent(false, metaKs);
+                            }
+                            recordSuppressedTypedChar(e.getKeyChar());
+                            typeClipboardToRemote();
+                        }
+                        e.consume();
+                        return;
+                    }
                     int keysym = VncKeysymMapper.toX11Keysym(e);
                     if (keysym > 0) {
-                        RfbVncClient client = vncClient;
                         if (client != null && client.isConnected()) {
-                            AppExecutors.virtualIo().execute(() -> client.sendKeyEvent(true, keysym));
+                            pressedKeysymsByCode.put(e.getKeyCode(), keysym);
+                            recordSuppressedTypedChar(e.getKeyChar());
+                            client.enqueueKeyEvent(true, keysym);
                         }
                         e.consume();
                     }
+                }
+
+                @Override
+                public void keyTyped(KeyEvent e) {
+                    if (viewOnly) {
+                        return;
+                    }
+                    char ch = e.getKeyChar();
+                    if (consumeSuppressedTypedChar(ch)) {
+                        e.consume();
+                        return;
+                    }
+                    if (e.isControlDown() || e.isAltDown() || e.isMetaDown()) {
+                        e.consume();
+                        return;
+                    }
+                    int keysym = VncKeysymMapper.toKeysymForChar(ch);
+                    if (keysym > 0 && ch >= 0x20) {
+                        RfbVncClient client = vncClient;
+                        if (client != null && client.isConnected()) {
+                            client.enqueueKeyEvent(true, keysym);
+                            client.enqueueKeyEvent(false, keysym);
+                        }
+                    }
+                    e.consume();
                 }
 
                 @Override
@@ -627,11 +822,12 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                     if (viewOnly) {
                         return;
                     }
-                    int keysym = VncKeysymMapper.toX11Keysym(e);
+                    Integer recorded = pressedKeysymsByCode.remove(e.getKeyCode());
+                    int keysym = recorded != null ? recorded : VncKeysymMapper.toX11Keysym(e);
                     if (keysym > 0) {
                         RfbVncClient client = vncClient;
                         if (client != null && client.isConnected()) {
-                            AppExecutors.virtualIo().execute(() -> client.sendKeyEvent(false, keysym));
+                            client.enqueueKeyEvent(false, keysym);
                         }
                         e.consume();
                     }
@@ -643,7 +839,56 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 public void focusGained(FocusEvent e) {
                     syncLocalClipboardToRemoteIfChanged();
                 }
+
+                @Override
+                public void focusLost(FocusEvent e) {
+                    // 失焦时自动释放所有未抬起的修饰键/普通键，防止远端卡键
+                    RfbVncClient client = vncClient;
+                    if (client != null && client.isConnected() && !pressedKeysymsByCode.isEmpty()) {
+                        for (Integer ks : pressedKeysymsByCode.values()) {
+                            if (ks != null && ks > 0) {
+                                client.enqueueKeyEvent(false, ks);
+                            }
+                        }
+                    }
+                    pressedKeysymsByCode.clear();
+                    suppressedTypedChars.clear();
+                    pointerButtonPressedInsideViewport = false;
+                }
             });
+        }
+
+        private void recordSuppressedTypedChar(char ch) {
+            if (ch >= 0x20 && ch != KeyEvent.CHAR_UNDEFINED) {
+                suppressedTypedChars.merge(ch, 1, Integer::sum);
+            }
+        }
+
+        private boolean consumeSuppressedTypedChar(char ch) {
+            Integer count = suppressedTypedChars.get(ch);
+            if (count == null || count <= 0) {
+                return false;
+            }
+            if (count == 1) {
+                suppressedTypedChars.remove(ch);
+            } else {
+                suppressedTypedChars.put(ch, count - 1);
+            }
+            return true;
+        }
+
+        private boolean isInsideRemoteViewport(int canvasX, int canvasY) {
+            RfbVncClient client = vncClient;
+            if (client == null || !client.isConnected()) {
+                return false;
+            }
+            int fbW = client.getFramebufferWidth();
+            int fbH = client.getFramebufferHeight();
+            if (fbW <= 0 || fbH <= 0) {
+                return false;
+            }
+            Rectangle vp = VncKeysymMapper.computeViewportRect(getWidth(), getHeight(), fbW, fbH, scaleFit);
+            return vp.contains(canvasX, canvasY);
         }
 
         private void syncLocalClipboardToRemoteIfChanged() {
@@ -659,12 +904,27 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                     Object data = Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
                     if (data instanceof String text && !text.isEmpty() && !text.equals(lastSyncedClipboard)) {
                         lastSyncedClipboard = text;
-                        AppExecutors.virtualIo().execute(() -> client.sendClientCutText(text));
+                        client.enqueueClientCutText(text);
                     }
                 }
             } catch (Exception ex) {
                 log.trace("Local clipboard read skipped: {}", ex.getMessage());
             }
+        }
+
+        private int toRfbButtonMask(MouseEvent e) {
+            int mods = e.getModifiersEx();
+            int mask = 0;
+            if ((mods & InputEvent.BUTTON1_DOWN_MASK) != 0) {
+                mask |= 1;
+            }
+            if ((mods & InputEvent.BUTTON2_DOWN_MASK) != 0) {
+                mask |= 2;
+            }
+            if ((mods & InputEvent.BUTTON3_DOWN_MASK) != 0) {
+                mask |= 4;
+            }
+            return mask;
         }
 
         private int toRfbButtonBit(int awtButton) {
@@ -676,7 +936,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             };
         }
 
-        private void dispatchPointer(int canvasX, int canvasY, int mask) {
+        private void dispatchPointer(int canvasX, int canvasY, int mask, boolean coalesceHover) {
             RfbVncClient client = vncClient;
             if (client == null || !client.isConnected()) {
                 return;
@@ -688,7 +948,11 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             }
             Rectangle vp = VncKeysymMapper.computeViewportRect(getWidth(), getHeight(), fbW, fbH, scaleFit);
             Point remotePt = VncKeysymMapper.mapCanvasToRemotePoint(canvasX, canvasY, vp, fbW, fbH);
-            AppExecutors.virtualIo().execute(() -> client.sendPointerEvent(mask, remotePt.x, remotePt.y));
+            if (coalesceHover && mask == 0) {
+                client.enqueuePointerMove(remotePt.x, remotePt.y);
+            } else {
+                client.enqueuePointerEvent(mask, remotePt.x, remotePt.y);
+            }
         }
 
         void scheduleDirtyRepaint(int rx, int ry, int rw, int rh) {
@@ -707,12 +971,37 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 Rectangle vp = VncKeysymMapper.computeViewportRect(getWidth(), getHeight(), fbW, fbH, scaleFit);
                 double sx = (double) vp.width / fbW;
                 double sy = (double) vp.height / fbH;
-                int px = vp.x + (int) Math.floor(rx * sx) - 2;
-                int py = vp.y + (int) Math.floor(ry * sy) - 2;
+                int px = Math.max(0, vp.x + (int) Math.floor(rx * sx) - 2);
+                int py = Math.max(0, vp.y + (int) Math.floor(ry * sy) - 2);
                 int pw = (int) Math.ceil(rw * sx) + 4;
                 int ph = (int) Math.ceil(rh * sy) + 4;
                 repaint(px, py, pw, ph);
             });
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 24;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visibleRect, int orientation, int direction) {
+            return 120;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return scaleFit;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return scaleFit;
         }
 
         @Override
