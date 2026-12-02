@@ -605,21 +605,17 @@ public class ThemeUtils {
      * 获取当前主题下未自定义时的默认 SVG 图标颜色。
      * <p>
      * 深色主题返回纯白 ({@link Color#WHITE})；
-     * 浅色主题返回与底栏传输图标一致的柔和深灰色（{@code Label.disabledForeground}，兜底 {@code #6C707E}）。
+     * 浅色主题返回纯黑 ({@code #000000})，确保在浅色界面下高对比度清晰可读。
      */
     public static Color getDefaultIconColor() {
-        if (isDark()) {
-            return Color.WHITE;
-        }
-        Color muted = UIManager.getColor("Label.disabledForeground");
-        return muted != null ? muted : new Color(0x00, 0x00, 0x00);
+        return isDark() ? Color.WHITE : new Color(0x00, 0x00, 0x00);
     }
 
     /**
      * 获取外围导航栏（左右侧边栏与顶栏）矢量图标在当前主题下的自适应着色。
      * <p>
      * 深色主题返回 {@code null}（沿用全局纯白 SVG 渲染）；
-     * 浅色主题返回与底栏传输图标一致的柔和深灰色（{@code Label.disabledForeground}），确保在浅色玻璃背景下清晰可读。
+     * 浅色主题返回纯黑 ({@code #000000})。
      */
     public static Color getChromeIconColor() {
         if (isDark()) {

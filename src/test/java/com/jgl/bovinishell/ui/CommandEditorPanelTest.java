@@ -316,10 +316,10 @@ class CommandEditorPanelTest {
             // 1. 切换至浅色主题
             FlatMacLightLaf.setup();
             ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_LIGHT);
-            Color expectedGray = ThemeUtils.getChromeIconColor();
-            assertNotNull(expectedGray, "浅色主题下图标着色不应为 null");
-            assertEquals(UIManager.getColor("Label.disabledForeground"), expectedGray,
-                    "浅色主题下图标应严格对齐底栏传输图标的 Label.disabledForeground 灰色");
+            Color expectedLight = ThemeUtils.getChromeIconColor();
+            assertNotNull(expectedLight, "浅色主题下图标着色不应为 null");
+            assertEquals(Color.BLACK, expectedLight,
+                    "浅色主题下默认图标应为纯黑 (#000000)");
 
             CommandEditorPanel lightPanel = new CommandEditorPanel();
             lightPanel.setRepository(repository);
@@ -327,20 +327,20 @@ class CommandEditorPanelTest {
 
             assertFalse(lightPanel.getBadgeButtonList().isEmpty(), "默认分类应渲染命令胶囊按钮");
             for (JButton badgeBtn : lightPanel.getBadgeButtonList()) {
-                assertIconColorMatches(badgeBtn.getIcon(), expectedGray,
-                        "浅色主题下命令胶囊 [" + badgeBtn.getText() + "] 图标应渲染为灰色");
+                assertIconColorMatches(badgeBtn.getIcon(), expectedLight,
+                        "浅色主题下命令胶囊 [" + badgeBtn.getText() + "] 图标应渲染为纯黑");
             }
-            assertIconColorMatches(lightPanel.getFolderIconLabel().getIcon(), expectedGray, "浅色主题下分类目录图标应渲染为灰色");
-            assertIconColorMatches(lightPanel.getCategoryArrowLabel().getIcon(), expectedGray, "浅色主题下分类下拉箭头应渲染为灰色");
-            assertIconColorMatches(lightPanel.getSearchToggleBtn().getIcon(), expectedGray, "浅色主题下搜索按钮图标应渲染为灰色");
-            assertIconColorMatches(lightPanel.getAddScriptBtn().getIcon(), expectedGray, "浅色主题下新建脚本按钮图标应渲染为灰色");
-            assertIconColorMatches(lightPanel.getFoldBtn().getIcon(), expectedGray, "浅色主题下折叠按钮图标应渲染为灰色");
-            assertIconColorMatches(lightPanel.getFormatBtn().getIcon(), expectedGray, "浅色主题下格式化按钮图标应渲染为灰色");
-            assertIconColorMatches(lightPanel.getOptionsBtn().getIcon(), expectedGray, "浅色主题下选项按钮箭头应渲染为灰色");
-            assertIconColorMatches(lightPanel.getTargetSelectBtn().getIcon(), expectedGray, "浅色主题下发送目标下拉箭头应渲染为灰色");
+            assertIconColorMatches(lightPanel.getFolderIconLabel().getIcon(), expectedLight, "浅色主题下分类目录图标应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getCategoryArrowLabel().getIcon(), expectedLight, "浅色主题下分类下拉箭头应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getSearchToggleBtn().getIcon(), expectedLight, "浅色主题下搜索按钮图标应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getAddScriptBtn().getIcon(), expectedLight, "浅色主题下新建脚本按钮图标应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getFoldBtn().getIcon(), expectedLight, "浅色主题下折叠按钮图标应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getFormatBtn().getIcon(), expectedLight, "浅色主题下格式化按钮图标应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getOptionsBtn().getIcon(), expectedLight, "浅色主题下选项按钮箭头应渲染为纯黑");
+            assertIconColorMatches(lightPanel.getTargetSelectBtn().getIcon(), expectedLight, "浅色主题下发送目标下拉箭头应渲染为纯黑");
 
             JMenuItem menuItem = PopupMenuUtils.createMenuItem("新建分类", AppIcons.ADD_ROUNDED, null);
-            assertIconColorMatches(menuItem.getIcon(), expectedGray, "浅色主题下弹出菜单项图标应渲染为灰色");
+            assertIconColorMatches(menuItem.getIcon(), expectedLight, "浅色主题下弹出菜单项图标应渲染为纯黑");
 
             // 2. 热切换回深色主题并触发 updateComponentTreeUI，所有图标应自动切回纯白
             FlatMacDarkLaf.setup();

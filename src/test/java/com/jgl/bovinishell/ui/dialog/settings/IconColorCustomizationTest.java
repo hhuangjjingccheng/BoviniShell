@@ -84,12 +84,13 @@ class IconColorCustomizationTest {
         assertIconColorMatches(folderIcon, Color.WHITE, "深色主题默认文件夹图标应为纯白");
         assertIconColorMatches(terminalIcon, Color.WHITE, "深色主题默认终端图标应为纯白");
 
-        // 2. 浅色主题默认 -> 柔和深灰
+        // 2. 浅色主题默认 -> 纯黑 (#000000)
         FlatMacLightLaf.setup();
         ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_LIGHT);
-        Color expectedLightGray = ThemeUtils.getDefaultIconColor();
-        assertIconColorMatches(folderIcon, expectedLightGray, "浅色主题默认文件夹图标应为柔和深灰");
-        assertIconColorMatches(terminalIcon, expectedLightGray, "浅色主题默认终端图标应为柔和深灰");
+        Color expectedLightDefault = ThemeUtils.getDefaultIconColor();
+        assertEquals(Color.BLACK, expectedLightDefault, "浅色主题默认图标色应为纯黑 (#000000)");
+        assertIconColorMatches(folderIcon, expectedLightDefault, "浅色主题默认文件夹图标应为纯黑");
+        assertIconColorMatches(terminalIcon, expectedLightDefault, "浅色主题默认终端图标应为纯黑");
 
         // 3. 配置全局自定义色 (#3574F0) + 单图标自定义色 (folder.svg -> #F59E0B, GIT_COMMIT -> #30D158)
         AppConfig cfg = new AppConfig();
@@ -113,10 +114,10 @@ class IconColorCustomizationTest {
         assertIconColorMatches(topBar.getLocalTerminalBtn().getIcon(), Color.decode("#3574F0"), "顶栏 TERMINAL 图标应使用全局配色");
         assertIconColorMatches(cmdEditor.getSearchToggleBtn().getIcon(), Color.decode("#3574F0"), "命令编辑器搜索图标应使用全局配色");
 
-        // 5. 恢复默认后，原有 Icon 引用立即回到浅色主题柔和灰
+        // 5. 恢复默认后，原有 Icon 引用立即回到浅色主题纯黑
         IconUtils.resetCustomIconColors();
-        assertIconColorMatches(folderIcon, expectedLightGray, "恢复默认后文件夹图标应即时回到浅色默认灰");
-        assertIconColorMatches(terminalIcon, expectedLightGray, "恢复默认后终端图标应即时回到浅色默认灰");
+        assertIconColorMatches(folderIcon, expectedLightDefault, "恢复默认后文件夹图标应即时回到浅色默认纯黑");
+        assertIconColorMatches(terminalIcon, expectedLightDefault, "恢复默认后终端图标应即时回到浅色默认纯黑");
     }
 
     @Test

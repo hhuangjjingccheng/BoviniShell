@@ -109,7 +109,7 @@ public class AppConfig {
      */
     private int selectionOpacity = 100;
     /**
-     * 全局自定义 SVG 图标 RGB 颜色（#RRGGBB 十六进制格式，留空表示跟随当前主题默认：深色纯白、浅色柔和深灰）。
+     * 全局自定义 SVG 图标 RGB 颜色（#RRGGBB 十六进制格式，留空表示跟随当前主题默认：深色纯白、浅色纯黑）。
      */
     private String iconColor = "";
     /**

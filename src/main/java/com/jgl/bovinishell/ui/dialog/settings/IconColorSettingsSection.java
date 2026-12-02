@@ -39,7 +39,7 @@ import java.util.function.Supplier;
 public class IconColorSettingsSection {
     private static final Color[] PRESET_COLORS = {
             new Color(0xFF, 0xFF, 0xFF), // 纯白
-            new Color(0x6C, 0x70, 0x7E), // 柔和灰
+            new Color(0x00, 0x00, 0x00), // 纯黑
             new Color(0x35, 0x74, 0xF0), // 极客蓝
             new Color(0x30, 0xD1, 0x58), // 翡翠绿
             new Color(0xF5, 0x9E, 0x0B), // 琥珀金
@@ -497,11 +497,7 @@ public class IconColorSettingsSection {
     }
 
     private Color resolveThemeDefaultColorForPreview() {
-        if (isPreviewDark()) {
-            return Color.WHITE;
-        }
-        Color muted = UIManager.getColor("Label.disabledForeground");
-        return muted != null ? muted : new Color(0x6C, 0x70, 0x7E);
+        return isPreviewDark() ? Color.WHITE : new Color(0x00, 0x00, 0x00);
     }
 
     private Color resolveEffectiveGlobalPreviewColor() {

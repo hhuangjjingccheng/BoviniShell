@@ -127,10 +127,10 @@ class TopBarAndNavigationIconsTest {
             // 1. 切换至浅色主题
             FlatMacLightLaf.setup();
             ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_LIGHT);
-            Color expectedGray = ThemeUtils.getChromeIconColor();
-            assertNotNull(expectedGray, "浅色主题下外围图标着色不应为 null");
-            assertEquals(UIManager.getColor("Label.disabledForeground"), expectedGray,
-                    "浅色主题下外围图标应严格对齐底栏传输图标的 Label.disabledForeground 灰色");
+            Color expectedLight = ThemeUtils.getChromeIconColor();
+            assertNotNull(expectedLight, "浅色主题下外围图标着色不应为 null");
+            assertEquals(Color.BLACK, expectedLight,
+                    "浅色主题下外围默认图标应为纯黑 (#000000)");
 
             FarLeftBarPanel leftBar = new FarLeftBarPanel();
             FarRightBarPanel rightBar = new FarRightBarPanel();
@@ -140,9 +140,9 @@ class TopBarAndNavigationIconsTest {
             sysInfoField.setAccessible(true);
             JButton sysInfoBtn = (JButton) sysInfoField.get(rightBar);
 
-            assertIconColorMatches(leftBar.getSftpIcon().getIcon(), expectedGray, "浅色主题左侧栏图标应渲染为灰色");
-            assertIconColorMatches(sysInfoBtn.getIcon(), expectedGray, "浅色主题右侧栏图标应渲染为灰色");
-            assertIconColorMatches(topBar.getLocalTerminalBtn().getIcon(), expectedGray, "浅色主题顶栏本地终端图标应渲染为灰色");
+            assertIconColorMatches(leftBar.getSftpIcon().getIcon(), expectedLight, "浅色主题左侧栏图标应渲染为纯黑");
+            assertIconColorMatches(sysInfoBtn.getIcon(), expectedLight, "浅色主题右侧栏图标应渲染为纯黑");
+            assertIconColorMatches(topBar.getLocalTerminalBtn().getIcon(), expectedLight, "浅色主题顶栏本地终端图标应渲染为纯黑");
 
             // 2. 热切换回深色主题并触发 updateComponentTreeUI，图标应自动切回纯白
             FlatMacDarkLaf.setup();
