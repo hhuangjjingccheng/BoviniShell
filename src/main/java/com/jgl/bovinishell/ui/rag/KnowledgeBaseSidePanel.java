@@ -23,6 +23,8 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -35,6 +37,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
+import javax.swing.ScrollPaneLayout;
 import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -73,6 +76,8 @@ import java.util.List;
  * 具备动作的卡片在右下方始终常驻展示「填入终端草稿」与「定位原文」快捷按钮。
  */
 public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRefreshable {
+
+    private static final Logger log = LoggerFactory.getLogger(KnowledgeBaseSidePanel.class);
 
     private JLabel headerTitleLabel;
     private JButton reindexBtn;
@@ -132,13 +137,13 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         headerPanel.add(headerActions, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 
-        // 2. 搜索栏 + 视口等宽自适应命中卡片流
-        JPanel centerContainer = new JPanel(new BorderLayout(0, 6));
+        // 2. 搜索栏 + 视口等宽自适应命中卡片流（参考 NotificationPanel：滚动容器满宽贴边，卡片边距内收至列表，悬浮滚动条贴右边界留 1px）
+        JPanel centerContainer = new JPanel(new BorderLayout(0, 0));
         centerContainer.setOpaque(false);
-        centerContainer.setBorder(new EmptyBorder(8, 10, 4, 10));
 
         JPanel searchBar = new JPanel(new BorderLayout(4, 0));
         searchBar.setOpaque(false);
+        searchBar.setBorder(new EmptyBorder(8, 10, 6, 10));
         searchField = new JTextField();
         searchField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
                 I18nUtils.getString(I18nKeys.RAG_SEARCH_PLACEHOLDER));
@@ -155,13 +160,24 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         resultsListPanel = new ScrollableListPanel();
         resultsListPanel.setLayout(new BoxLayout(resultsListPanel, BoxLayout.Y_AXIS));
         resultsListPanel.setOpaque(false);
-        resultsListPanel.setBorder(new EmptyBorder(2, 0, 6, 4));
+        resultsListPanel.setBorder(new EmptyBorder(2, 10, 10, 10));
 
-        scrollPane = new JScrollPane(resultsListPanel);
+        scrollPane = new JScrollPane(resultsListPanel) {
+            @Override
+            public boolean isOptimizedDrawingEnabled() {
+                return false;
+            }
+
+            @Override
+            public void setLayout(LayoutManager layout) {
+                super.setLayout(new OverlayScrollPaneLayout());
+            }
+        };
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
         scrollPane.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        scrollPane.setLayout(new OverlayScrollPaneLayout());
         ScrollBarUtils.applyIdeaScrollBar(scrollPane);
 
         // 视口宽度拖拽变化时即时重排所有自动换行卡片
@@ -691,6 +707,37 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
             Insets ownIn = parent.getInsets();
             int baseW = resolveContentWidthFromRoot(parent);
             return Math.max(40, baseW - ownIn.left - ownIn.right);
+        }
+    }
+
+    /**
+     * 与 NotificationPanel 完全一致的悬浮贴边滚动条布局：
+     * 视口保持完整宽度（不因滚动条显隐导致卡片宽度抖动），垂直滚动条悬浮贴合右侧边缘（留 1px）。
+     */
+    private static final class OverlayScrollPaneLayout extends ScrollPaneLayout {
+        @Override
+        public void layoutContainer(Container parent) {
+            super.layoutContainer(parent);
+            Insets insets = parent.getInsets();
+            int availW = parent.getWidth() - insets.left - insets.right;
+            int availH = parent.getHeight() - insets.top - insets.bottom;
+            if (viewport != null) {
+                viewport.setBounds(insets.left, insets.top, availW, availH);
+            }
+            if (vsb != null && vsb.isVisible()) {
+                int sbW = vsb.getPreferredSize().width;
+                if (sbW <= 0) {
+                    sbW = 8;
+                }
+                vsb.setBounds(parent.getWidth() - insets.right - sbW - 1, insets.top, sbW, availH);
+                try {
+                    if (parent.getComponentZOrder(vsb) != 0) {
+                        parent.setComponentZOrder(vsb, 0);
+                    }
+                } catch (Exception ex) {
+                    log.trace("调整知识库滚动条 Z-Order 异常: {}", ex.getMessage());
+                }
+            }
         }
     }
 }
