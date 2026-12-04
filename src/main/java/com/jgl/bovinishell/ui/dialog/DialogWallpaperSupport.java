@@ -6,6 +6,7 @@ import com.formdev.flatlaf.ui.FlatStylingSupport;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.ui.components.FileChooserScrollSupport;
 import com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog;
 import com.jgl.bovinishell.ui.transfer.TransferProgressPopup;
 import com.jgl.bovinishell.utils.MacWindowUtils;
@@ -408,6 +409,11 @@ public final class DialogWallpaperSupport {
 
         // 3. 根据当前是否配置了弹框壁纸，同步内部布局面板与控件的「方案 A：微透水晶玻璃风」质感
         syncContainerOpacityForWallpaper(contentPane);
+
+        // 3.5 若弹窗包含文件/文件夹选择器 (JFileChooser)，全局挂载水平滚动速度控制（默认原速 1/2，支持设置实时调节）
+        if (containsChildOfType(contentPane, JFileChooser.class)) {
+            FileChooserScrollSupport.install(contentPane);
+        }
 
         // 关键修复：若在 WINDOW_OPENED 等已 pack/显示阶段动态替换了 contentPane，必须立即触发 validate 布局重算，
         // 避免新创建的 DialogWallpaperContentPane 尺寸停留在 0x0 导致 JFileChooser 文件列表空白或无法响应鼠标点击

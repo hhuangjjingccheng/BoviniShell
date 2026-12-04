@@ -246,6 +246,9 @@ public interface I18nKeys {
     String SETTINGS_SEARCH_HINT = "settings.search.hint";
     String SETTINGS_SECTION_CURSOR_STYLE = "settings.section.cursor_style";
     String SETTINGS_SECTION_DATA_STORAGE = "settings.section.data_storage";
+    String SETTINGS_SECTION_FILE_CHOOSER = "settings.section.file_chooser";
+    String SETTINGS_LABEL_FILE_CHOOSER_HSCROLL_SPEED = "settings.label.file_chooser_hscroll_speed";
+    String SETTINGS_HINT_FILE_CHOOSER_HSCROLL_SPEED = "settings.hint.file_chooser_hscroll_speed";
     String SETTINGS_SECTION_FORMATTING_ENGINE = "settings.section.formatting_engine";
     String SETTINGS_SECTION_JAVA_HOME = "settings.section.java_home";
     String SETTINGS_SECTION_JVM_RUNTIME = "settings.section.jvm_runtime";

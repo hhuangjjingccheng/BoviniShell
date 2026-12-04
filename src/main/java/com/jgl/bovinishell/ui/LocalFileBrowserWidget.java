@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.ssh.BatchDeleteResult;
 import com.jgl.bovinishell.ui.components.FileBrowserTableSupport;
 import com.jgl.bovinishell.ui.components.FileNameFuzzySearchSupport;
 import com.jgl.bovinishell.utils.FileUtils;
@@ -30,16 +31,22 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
@@ -62,6 +69,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
 
     private volatile File currentDirectory;
     private final AtomicLong loadGeneration = new AtomicLong();
+    private final AtomicBoolean deleteInProgress = new AtomicBoolean(false);
     private final List<LocalFileItem> allFileList = new ArrayList<>();
     private final List<LocalFileItem> currentFileList = new ArrayList<>();
     private Consumer<List<File>> uploadToRemoteConsumer;
@@ -783,34 +791,168 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
     }
 
     private void deleteSelected() {
+        if (deleteInProgress.get()) {
+            ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+            return;
+        }
         List<File> files = getSelectedFiles();
         if (files.isEmpty()) return;
 
+        final File originDir = currentDirectory;
         int res = JOptionPane.showConfirmDialog(this,
                 I18nUtils.getString(I18nKeys.SFTP_LOCAL_CONFIRM_DELETE, files.size()),
                 I18nUtils.getString(I18nKeys.SFTP_DELETE_DIALOG_TITLE),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.WARNING_MESSAGE);
         if (res == JOptionPane.YES_OPTION) {
+            if (!deleteInProgress.compareAndSet(false, true)) {
+                ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+                return;
+            }
+            fileTable.getSelectionModel().clearSelection();
             AppExecutors.io().execute(() -> {
-                for (File f : files) {
-                    deleteRecursively(f);
+                BatchDeleteResult result;
+                try {
+                    result = deleteLocalBatch(files);
+                } finally {
+                    deleteInProgress.set(false);
                 }
-                SwingUtilities.invokeLater(this::refresh);
+                SwingUtilities.invokeLater(() -> {
+                    if (originDir != null && originDir.equals(currentDirectory)) {
+                        refresh();
+                    }
+                    if (result.isAllSuccess()) {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                    } else if (result.isPartialSuccess()) {
+                        ToastUtils.showToast(this, I18nUtils.getString(
+                                I18nKeys.SFTP_DELETE_PARTIAL_SUCCESS,
+                                result.getSuccessCount(),
+                                result.getFailureCount() + result.getProtectedCount()
+                        ));
+                    } else if (result.getFailureCount() > 0) {
+                        String firstErr = result.getFailedPaths().values().stream().findFirst().orElse("Unknown error");
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, firstErr));
+                    }
+                });
             });
         }
     }
 
-    private boolean deleteRecursively(File f) {
-        if (f.isDirectory()) {
-            File[] subs = f.listFiles();
-            if (subs != null) {
-                for (File sub : subs) {
-                    deleteRecursively(sub);
-                }
+    /**
+     * 安全批量删除本地文件、符号链接与非空目录：
+     * <ul>
+     *   <li>路径规范化去重并裁剪被同批父目录覆盖的子路径；</li>
+     *   <li>符号链接优先直接 unlink，绝不追踪进入链接指向的目标目录；</li>
+     *   <li>使用 NIO {@link Files#walkFileTree} 后序删除并自动尝试解除只读属性，逐项汇总成败结果。</li>
+     * </ul>
+     */
+    public static BatchDeleteResult deleteLocalBatch(List<File> files) {
+        BatchDeleteResult result = new BatchDeleteResult();
+        if (files == null || files.isEmpty()) {
+            return result;
+        }
+        // 1. 规范化去重并裁剪冗余后代路径
+        LinkedHashSet<Path> uniquePaths = new LinkedHashSet<>();
+        for (File f : files) {
+            if (f != null) {
+                uniquePaths.add(f.toPath().toAbsolutePath().normalize());
             }
         }
-        return f.delete();
+        List<Path> sortedByDepth = new ArrayList<>(uniquePaths);
+        sortedByDepth.sort(Comparator.comparingInt(Path::getNameCount));
+        List<Path> retainedAncestors = new ArrayList<>();
+        Set<Path> pruned = new LinkedHashSet<>();
+        for (Path candidate : sortedByDepth) {
+            boolean covered = false;
+            for (Path ancestor : retainedAncestors) {
+                if (!candidate.equals(ancestor) && candidate.startsWith(ancestor)) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (covered) {
+                pruned.add(candidate);
+            } else {
+                retainedAncestors.add(candidate);
+            }
+        }
+
+        // 2. 逐项安全删除（不追踪符号链接）
+        for (Path target : uniquePaths) {
+            if (pruned.contains(target)) {
+                continue;
+            }
+            try {
+                deleteLocalPathSafely(target);
+                result.addSuccess(target.toString());
+            } catch (Exception e) {
+                String msg = e.getMessage() != null && !e.getMessage().isBlank() ? e.getMessage() : e.toString();
+                log.error("Failed to delete local item: {}", target, e);
+                result.addFailure(target.toString(), msg);
+            }
+        }
+        return result;
+    }
+
+    private static void deleteLocalPathSafely(Path root) throws IOException {
+        if (Files.isSymbolicLink(root)) {
+            deleteSingleLocalEntry(root);
+            return;
+        }
+        if (!Files.exists(root)) {
+            return;
+        }
+        if (!Files.isDirectory(root)) {
+            deleteSingleLocalEntry(root);
+            return;
+        }
+        // walkFileTree 默认不追踪符号链接，且按后序先删子项再删目录
+        Files.walkFileTree(root, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                File dirFile = dir.toFile();
+                if (!dirFile.canWrite() || !dirFile.canRead()) {
+                    dirFile.setReadable(true, true);
+                    dirFile.setWritable(true, true);
+                    dirFile.setExecutable(true, true);
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                deleteSingleLocalEntry(file);
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult postVisitDirectory(Path dir, IOException exc) throws IOException {
+                if (exc != null) {
+                    throw exc;
+                }
+                deleteSingleLocalEntry(dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
+    }
+
+    private static void deleteSingleLocalEntry(Path path) throws IOException {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException firstEx) {
+            // 只读文件或父目录无写权限时尝试临时放开属主写权限后重试一次
+            File f = path.toFile();
+            boolean changed = f.setWritable(true, true);
+            Path parent = path.getParent();
+            if (parent != null) {
+                changed |= parent.toFile().setWritable(true, true);
+            }
+            if (changed) {
+                Files.deleteIfExists(path);
+            } else {
+                throw firstEx;
+            }
+        }
     }
 
     private void copyToClipboard(String text) {

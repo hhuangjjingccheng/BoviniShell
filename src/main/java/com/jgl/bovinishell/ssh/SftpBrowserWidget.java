@@ -37,8 +37,11 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
@@ -64,6 +67,7 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
     private final List<SftpFileItem> allFileList = new ArrayList<>();
     private final List<SftpFileItem> currentFileList = new ArrayList<>();
     private final AtomicLong loadGeneration = new AtomicLong(0);
+    private final AtomicBoolean deleteInProgress = new AtomicBoolean(false);
     private String currentPath = ".";
 
     // UI 组件
@@ -1068,11 +1072,17 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
     }
 
     private void deleteSelected() {
+        if (deleteInProgress.get()) {
+            ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+            return;
+        }
         int[] selectedRows = fileTable.getSelectedRows();
         if (selectedRows.length == 0) return;
 
+        final String deleteOriginPath = currentPath;
         List<SftpFileItem> validItems = new ArrayList<>();
         List<String> targetPaths = new ArrayList<>();
+        Set<String> seenPaths = new LinkedHashSet<>();
 
         for (int row : selectedRows) {
             int modelRow = fileTable.convertRowIndexToModel(row);
@@ -1080,11 +1090,14 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
                 SftpFileItem item = currentFileList.get(modelRow);
                 String name = item.getFilename();
                 // 严格过滤导航条目 "." 与 ".."，防止误删除父级目录
-                if (".".equals(name) || "..".equals(name)) {
+                if (name == null || ".".equals(name) || "..".equals(name)) {
                     continue;
                 }
-                validItems.add(item);
-                targetPaths.add(resolveRemotePath(currentPath, name));
+                String fullPath = resolveRemotePath(deleteOriginPath, name);
+                if (seenPaths.add(fullPath)) {
+                    validItems.add(item);
+                    targetPaths.add(fullPath);
+                }
             }
         }
 
@@ -1100,11 +1113,32 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         );
         if (!confirmed) return;
 
-        // 异步执行批量删除（自动复用单一 SFTP 通道，内置容错与安全保护路径拦截）
-        sftpService.deleteBatch(targetPaths).thenAccept(result -> {
+        if (!deleteInProgress.compareAndSet(false, true)) {
+            ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+            return;
+        }
+        fileTable.getSelectionModel().clearSelection();
+
+        // 异步执行批量删除（自动复用单一 SFTP 通道，内置句柄安全回收、断点重连、容错与系统保护路径拦截）
+        sftpService.deleteBatch(targetPaths).whenComplete((result, ex) -> {
+            deleteInProgress.set(false);
             SwingUtilities.invokeLater(() -> {
-                // 只要有任何文件成功删除，立即刷新目录
-                if (result.getSuccessCount() > 0) {
+                if (ex != null || result == null) {
+                    Throwable cause = ex != null && ex.getCause() != null ? ex.getCause() : ex;
+                    String errMsg = cause != null && cause.getMessage() != null ? cause.getMessage() : "Unknown error";
+                    log.error("Failed to delete files: {}", targetPaths, cause);
+                    if (deleteOriginPath.equals(currentPath)) {
+                        loadDirectory(currentPath);
+                    }
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, errMsg));
+                    List<String> names = validItems.stream().map(SftpFileItem::getFilename).collect(Collectors.toList());
+                    SftpNotificationUtils.notifyDeleteFailed(names, errMsg);
+                    return;
+                }
+
+                // 只要有成功或发生部分目录变动且仍在原目录，立即刷新以保持视图与远端严格一致
+                if (deleteOriginPath.equals(currentPath)
+                        && (result.getSuccessCount() > 0 || result.getFailureCount() > 0)) {
                     loadDirectory(currentPath);
                 }
 
@@ -1117,6 +1151,11 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
                             result.getSuccessCount(),
                             result.getFailureCount() + result.getProtectedCount()
                     ));
+                } else if (result.getFailedPaths().isEmpty() && result.getProtectedCount() > 0) {
+                    ToastUtils.showToast(this, I18nUtils.getString(
+                            I18nKeys.SFTP_MSG_OP_FAILED,
+                            "系统保护路径禁止删除 (" + String.join(", ", result.getProtectedPaths()) + ")"
+                    ));
                 } else {
                     String firstError = result.getFailedPaths().values().stream().findFirst().orElse("Unknown error");
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, firstError));
@@ -1124,16 +1163,6 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
 
                 SftpNotificationUtils.notifyDeleteBatch(result);
             });
-        }).exceptionally(ex -> {
-            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-            log.error("Failed to delete files: {}", targetPaths, cause);
-            SwingUtilities.invokeLater(() -> {
-                loadDirectory(currentPath);
-                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
-                List<String> names = validItems.stream().map(SftpFileItem::getFilename).collect(Collectors.toList());
-                SftpNotificationUtils.notifyDeleteFailed(names, cause.getMessage());
-            });
-            return null;
         });
     }
 

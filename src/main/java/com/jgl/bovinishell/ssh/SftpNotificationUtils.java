@@ -119,8 +119,14 @@ public final class SftpNotificationUtils {
         if (result.isAllSuccess()) {
             notifyDeleteSuccess(result.getSucceededPaths());
         } else if (result.isAllFailed()) {
-            String firstError = result.getFailedPaths().values().stream().findFirst().orElse("操作失败");
-            notifyDeleteFailed(new ArrayList<>(result.getFailedPaths().keySet()), firstError);
+            if (!result.getFailedPaths().isEmpty()) {
+                String firstError = result.getFailedPaths().values().stream().findFirst().orElse("操作失败");
+                notifyDeleteFailed(new ArrayList<>(result.getFailedPaths().keySet()), firstError);
+            } else if (result.getProtectedCount() > 0) {
+                notifyDeleteFailed(new ArrayList<>(result.getProtectedPaths()), "系统保护路径禁止删除");
+            } else {
+                notifyDeleteFailed(List.of(), "操作失败");
+            }
         } else {
             List<String> success = result.getSucceededPaths();
             Map<String, String> failed = result.getFailedPaths();

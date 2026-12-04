@@ -712,7 +712,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         appearanceCategory.add(areaBgCategory);
 
         appearanceCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), appearanceBehaviorTitle, CARD_SYSTEM, "startup exit confirm restore session")));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_SYSTEM), appearanceBehaviorTitle, CARD_SYSTEM, "startup exit confirm restore session file chooser scroll speed 滚动 速度 文件 选择器")));
         root.add(appearanceCategory);
 
         // 2. 快捷键（一级顶级分类，与外观与行为同级）
@@ -4235,7 +4235,8 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 yield COMPARABLE_GSON.toJson(vals);
             }
             case CARD_SYSTEM -> COMPARABLE_GSON.toJson(java.util.List.of(
-                    cfg.isRestoreActiveSessions(), cfg.isConfirmExit(), cfg.isAutoCheckUpdate()
+                    cfg.isRestoreActiveSessions(), cfg.isConfirmExit(), cfg.isAutoCheckUpdate(),
+                    cfg.getFileChooserHorizontalScrollSpeed()
             ));
             case CARD_TERMINAL_DISPLAY -> COMPARABLE_GSON.toJson(java.util.List.of(
                     nonNull(cfg.getTerminalFontFamily()), cfg.getTerminalFontSize(),
@@ -4669,6 +4670,10 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
 
         // 重新加载全局字体缓存（使新开会话即时生效）
         FontUtils.reloadFonts();
+
+        // 实时同步文件/文件夹选择器水平滚动速度缓存（无需重启立即生效）
+        com.jgl.bovinishell.ui.components.FileChooserScrollSupport.updateCachedSpeedPercent(
+                config.getFileChooserHorizontalScrollSpeed());
 
         // 派发全局配置更新事件（供主窗口、工具栏、脚本编辑器即时响应紧凑排版与发送选项等）
         EventBusManager.post(new AppConfigChangedEvent(config));

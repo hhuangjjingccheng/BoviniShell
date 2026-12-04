@@ -168,9 +168,20 @@ public class AppConfig {
      */
     private String customShfmtPath = "";
     /**
+     * 文件/文件夹选择器水平滚动速度默认百分比（50% = 系统原速的 1/2，滑块按 1% ~ 100% 满量程展示）。
+     */
+    public static final int DEFAULT_FILE_CHOOSER_HSCROLL_SPEED = 50;
+    public static final int MIN_FILE_CHOOSER_HSCROLL_SPEED = 1;
+    public static final int MAX_FILE_CHOOSER_HSCROLL_SPEED = 100;
+
+    /**
      * 启动时是否自动检查 GitHub Releases 新版本更新。
      */
     private boolean autoCheckUpdate = true;
+    /**
+     * 文件/文件夹选择器水平滚动条速度百分比（1 ~ 100，默认 50 表示原速的 1/2）。
+     */
+    private int fileChooserHorizontalScrollSpeed = DEFAULT_FILE_CHOOSER_HSCROLL_SPEED;
     /**
      * MCP (Model Context Protocol) 本地服务与安全护栏配置。
      */
@@ -904,5 +915,26 @@ public class AppConfig {
 
     public void setRag(RagConfig rag) {
         this.rag = rag != null ? rag : new RagConfig();
+    }
+
+    /**
+     * 获取文件/文件夹选择器水平滚动速度百分比（1 ~ 100，默认 50 即原速的 1/2）。
+     */
+    public int getFileChooserHorizontalScrollSpeed() {
+        if (fileChooserHorizontalScrollSpeed <= 0) {
+            return DEFAULT_FILE_CHOOSER_HSCROLL_SPEED;
+        }
+        return Math.clamp(fileChooserHorizontalScrollSpeed, MIN_FILE_CHOOSER_HSCROLL_SPEED, MAX_FILE_CHOOSER_HSCROLL_SPEED);
+    }
+
+    /**
+     * 设置文件/文件夹选择器水平滚动速度百分比（自动裁剪至 1 ~ 100 区间）。
+     */
+    public void setFileChooserHorizontalScrollSpeed(int speedPercent) {
+        if (speedPercent <= 0) {
+            this.fileChooserHorizontalScrollSpeed = DEFAULT_FILE_CHOOSER_HSCROLL_SPEED;
+        } else {
+            this.fileChooserHorizontalScrollSpeed = Math.clamp(speedPercent, MIN_FILE_CHOOSER_HSCROLL_SPEED, MAX_FILE_CHOOSER_HSCROLL_SPEED);
+        }
     }
 }

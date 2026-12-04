@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui.dialog.settings;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.ui.components.AlignedSliderUI;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -15,11 +16,13 @@ import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Desktop;
+import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -31,7 +34,7 @@ import java.io.File;
 /**
  * 系统与常规设置配置面板 (SystemGeneralSettingsPanel)。
  * <p>
- * 管理启动恢复活动会话、退出二次确认及本地应用数据存储目录引导。
+ * 管理启动恢复活动会话、退出二次确认、文件/文件夹选择器水平滚动速度及本地应用数据存储目录引导。
  */
 public class SystemGeneralSettingsPanel extends JPanel implements SettingsSection {
 
@@ -42,6 +45,7 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
 
     private JCheckBox restoreSessionsCheckBox;
     private JCheckBox confirmExitCheckBox;
+    private JSlider fileChooserScrollSpeedSlider;
     private JLabel dataPathValueLabel;
 
     public SystemGeneralSettingsPanel() {
@@ -86,12 +90,53 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
         confirmExitCheckBox.setOpaque(false);
         form.add(confirmExitCheckBox, gbc);
 
-        // 2. 数据与工作区
+        // 2. 文件与文件夹选择器
         gbc.gridy = 3;
+        gbc.insets = new Insets(18, 0, 8, 0);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_FILE_CHOOSER)), gbc);
+
+        gbc.gridy = 4;
+        gbc.insets = new Insets(4, 0, 2, 12);
+        JPanel scrollRow = new JPanel();
+        scrollRow.setLayout(new BoxLayout(scrollRow, BoxLayout.X_AXIS));
+        scrollRow.setOpaque(false);
+
+        JLabel scrollSpeedLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_FILE_CHOOSER_HSCROLL_SPEED));
+        scrollSpeedLbl.setFont(FontUtils.getUIFont(Font.PLAIN, LABEL_FONT_SIZE));
+
+        fileChooserScrollSpeedSlider = new JSlider(
+                AppConfig.MIN_FILE_CHOOSER_HSCROLL_SPEED,
+                AppConfig.MAX_FILE_CHOOSER_HSCROLL_SPEED,
+                AppConfig.DEFAULT_FILE_CHOOSER_HSCROLL_SPEED
+        );
+        fileChooserScrollSpeedSlider.setUI(new AlignedSliderUI(true));
+        fileChooserScrollSpeedSlider.setOpaque(false);
+        fileChooserScrollSpeedSlider.setMajorTickSpacing(25);
+        fileChooserScrollSpeedSlider.setMinorTickSpacing(5);
+        fileChooserScrollSpeedSlider.setPreferredSize(new Dimension(320, 30));
+        fileChooserScrollSpeedSlider.setMinimumSize(new Dimension(240, 30));
+        fileChooserScrollSpeedSlider.setMaximumSize(new Dimension(320, 30));
+        fileChooserScrollSpeedSlider.addChangeListener(e -> fileChooserScrollSpeedSlider.repaint());
+
+        scrollRow.add(scrollSpeedLbl);
+        scrollRow.add(Box.createHorizontalStrut(10));
+        scrollRow.add(fileChooserScrollSpeedSlider);
+        scrollRow.add(Box.createHorizontalGlue());
+        form.add(scrollRow, gbc);
+
+        gbc.gridy = 5;
+        gbc.insets = new Insets(0, 0, 6, 12);
+        JLabel scrollHintLbl = new JLabel(I18nUtils.getString(I18nKeys.SETTINGS_HINT_FILE_CHOOSER_HSCROLL_SPEED));
+        scrollHintLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        scrollHintLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+        form.add(scrollHintLbl, gbc);
+
+        // 3. 数据与工作区
+        gbc.gridy = 6;
         gbc.insets = new Insets(18, 0, 8, 0);
         form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SECTION_DATA_STORAGE)), gbc);
 
-        gbc.gridy = 4;
+        gbc.gridy = 7;
         gbc.insets = new Insets(4, 0, 6, 12);
         JPanel pathRow = new JPanel();
         pathRow.setLayout(new BoxLayout(pathRow, BoxLayout.X_AXIS));
@@ -124,7 +169,7 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
 
         // 底部垂直弹性填充，吸收多余高度，避免表单垂直居中
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = 8;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -149,6 +194,9 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
         if (confirmExitCheckBox != null) {
             confirmExitCheckBox.setSelected(config.isConfirmExit());
         }
+        if (fileChooserScrollSpeedSlider != null) {
+            fileChooserScrollSpeedSlider.setValue(config.getFileChooserHorizontalScrollSpeed());
+        }
     }
 
     @Override
@@ -162,6 +210,9 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
         if (confirmExitCheckBox != null) {
             config.setConfirmExit(confirmExitCheckBox.isSelected());
         }
+        if (fileChooserScrollSpeedSlider != null) {
+            config.setFileChooserHorizontalScrollSpeed(fileChooserScrollSpeedSlider.getValue());
+        }
     }
 
     @Override
@@ -172,6 +223,9 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
         if (confirmExitCheckBox != null) {
             confirmExitCheckBox.setSelected(true);
         }
+        if (fileChooserScrollSpeedSlider != null) {
+            fileChooserScrollSpeedSlider.setValue(AppConfig.DEFAULT_FILE_CHOOSER_HSCROLL_SPEED);
+        }
     }
 
     public JCheckBox getRestoreSessionsCheckBox() {
@@ -180,6 +234,10 @@ public class SystemGeneralSettingsPanel extends JPanel implements SettingsSectio
 
     public JCheckBox getConfirmExitCheckBox() {
         return confirmExitCheckBox;
+    }
+
+    public JSlider getFileChooserScrollSpeedSlider() {
+        return fileChooserScrollSpeedSlider;
     }
 
     public JLabel getDataPathValueLabel() {
