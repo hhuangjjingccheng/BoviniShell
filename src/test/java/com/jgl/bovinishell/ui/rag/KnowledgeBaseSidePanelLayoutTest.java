@@ -49,10 +49,10 @@ class KnowledgeBaseSidePanelLayoutTest {
 
         KnowledgeChunk plainChunkWithoutButtons = new KnowledgeChunk(
                 "chunk-2",
-                "playbook:baseline",
-                RagSourceType.PLAYBOOK,
-                "自动化运维剧本: Linux 服务器基准健康巡检",
-                "自动化运维剧本: Linux 服务器基准健康巡检 > CPU 与磁盘水位基线说明",
+                "incident:baseline",
+                RagSourceType.INCIDENT_LOG,
+                "历史故障归档: Linux 服务器水位基线说明",
+                "历史故障归档: Linux 服务器水位基线说明 > CPU 与磁盘水位基线说明",
                 "用于每日例行检查服务器负载、内存余量与根分区挂载容量状态，不包含单条草稿命令或本地 Markdown 文件。",
                 "",
                 "",

@@ -5,6 +5,9 @@ import com.jgl.bovinishell.ai.TerminalErrorMatch;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
+import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
+import com.jgl.bovinishell.playbook.Playbook;
+import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.rag.index.MmapQuantizedVectorStore;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
@@ -183,6 +186,39 @@ class HybridRagEngineAndSyncBoundaryTest {
             assertFalse(hitsOnB.isEmpty(), "设备 B 基于同步后的 Markdown 源文档自动重建本地索引后应立即命中团队规范");
             assertTrue(hitsOnB.get(0).chunk().title().contains("Nginx 504"));
         }
+    }
+
+    @Test
+    @DisplayName("4. 验证运维知识库 (RAG) 与自动化运维剧本 (Playbook) 完全隔离，互不干涉")
+    void testRagCompletelyIsolatedFromPlaybooks() {
+        Path isolatedDir = tempDir.resolve("rag-playbook-isolation");
+        JsonPlaybookRepository playbookRepo = new JsonPlaybookRepository(isolatedDir.toString());
+        Playbook customPlaybook = new Playbook("UNIQUE_PLAYBOOK_CANARY_9981", "仅属于自动化运维剧本的独占测试项");
+        customPlaybook.getSteps().add(new PlaybookStep("独占步骤", "echo PLAYBOOK_ONLY_TOKEN_7741", "", ""));
+        playbookRepo.save(customPlaybook);
+        assertTrue(playbookRepo.getAll().size() >= 4, "Playbook 仓储应独立正常保存内置与自定义剧本");
+
+        try (HybridRagQueryEngine engine = new HybridRagQueryEngine(isolatedDir)) {
+            int chunks = engine.rebuildIndex();
+            assertTrue(chunks > 0, "运维知识库应正常索引内置 SRE Runbook");
+
+            List<RagSearchHit> canaryHits = engine.search("UNIQUE_PLAYBOOK_CANARY_9981 PLAYBOOK_ONLY_TOKEN_7741", 10);
+            assertTrue(canaryHits.stream().noneMatch(h ->
+                            h.chunk().title().contains("UNIQUE_PLAYBOOK_CANARY_9981")
+                                    || h.chunk().content().contains("PLAYBOOK_ONLY_TOKEN_7741")),
+                    "运维知识库绝不能摄取或召回自定义自动化运维剧本");
+
+            List<RagSearchHit> builtInPlaybookHits = engine.search("自动化运维剧本 Linux 服务器基准健康巡检 TOP_PROC_COUNT", 15);
+            assertTrue(builtInPlaybookHits.stream().noneMatch(h ->
+                            h.chunk().title().contains("自动化运维剧本")
+                                    || h.chunk().headingPath().contains("自动化运维剧本")
+                                    || h.chunk().docId().startsWith("playbook:")),
+                    "运维知识库绝不能包含任何自动化运维剧本条目");
+        }
+
+        // 验证 RAG 操作未影响 Playbook 仓储数据
+        assertTrue(playbookRepo.getAll().stream().anyMatch(pb -> "UNIQUE_PLAYBOOK_CANARY_9981".equals(pb.getName())),
+                "运维知识库重建索引不得影响自动化运维剧本数据");
     }
 
     private static SyncSnapshotAssembler createAssembler(Path dir) {

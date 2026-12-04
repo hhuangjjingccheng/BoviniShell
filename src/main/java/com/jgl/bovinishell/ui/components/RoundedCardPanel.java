@@ -1,5 +1,7 @@
 package com.jgl.bovinishell.ui.components;
 
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -37,6 +39,31 @@ public class RoundedCardPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             ThemeUtils.paintFloatingCard(g2, getWidth(), getHeight(), arc, ThemeUtils.isDark());
+        } finally {
+            g2.dispose();
+        }
+    }
+
+    /**
+     * 绘制悬浮圆角卡片底色并按需叠加指定区域的壁纸与深色微光边框。
+     */
+    protected void paintComponentWithWallpaper(Graphics g, AreaType areaType) {
+        super.paintComponent(g);
+        Graphics2D g2 = (Graphics2D) g.create();
+        try {
+            boolean isDark = ThemeUtils.isDark();
+            int w = getWidth();
+            int h = getHeight();
+            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
+            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(areaType);
+            if (renderer.hasWallpaper()) {
+                renderer.paintWallpaper(g2, w, h, arc, isDark);
+                if (isDark) {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(new Color(255, 255, 255, 12));
+                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
+                }
+            }
         } finally {
             g2.dispose();
         }

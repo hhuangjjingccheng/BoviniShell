@@ -13,9 +13,11 @@ import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
+import com.jgl.bovinishell.rag.ingest.MarkdownRunbookChunker;
 import com.jgl.bovinishell.rag.model.KnowledgeChunk;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -261,6 +263,9 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         });
 
         EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
+            if (event != null && AppConstants.PLAYBOOKS_FILENAME.equalsIgnoreCase(event.getFileName())) {
+                return;
+            }
             HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
             if (engine != null) {
                 engine.rebuildIndexAsync().thenAccept(chunks -> SwingUtilities.invokeLater(() ->
@@ -383,15 +388,38 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         actionsRow.setOpaque(false);
 
         if (!chunk.suggestedCommand().isEmpty()) {
+            String rawCmd = chunk.suggestedCommand();
+            boolean isMultiline = MarkdownRunbookChunker.isMultilineCommand(rawCmd);
+            int lineCount = rawCmd.split("\r?\n", -1).length;
             JButton draftBtn = createCardActionButton(
-                    I18nUtils.getString(I18nKeys.RAG_BTN_DRAFT_CMD),
-                    AppIcons.SHELL_SOLID
+                    I18nUtils.getString(isMultiline ? I18nKeys.RAG_BTN_LOAD_EDITOR : I18nKeys.RAG_BTN_DRAFT_CMD),
+                    isMultiline ? AppIcons.EDIT : AppIcons.SHELL_SOLID
             );
+            if (isMultiline) {
+                draftBtn.setToolTipText(I18nUtils.getString(I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(lineCount)));
+            }
             draftBtn.addActionListener(e -> {
-                // 仅填入焦点终端草稿区（pressEnter=false 不自动回车），确保人工核对安全执行
+                java.util.Optional<String> resolvedOpt = CommandPlaceholderResolver.promptAndResolve(
+                        this, headingText, rawCmd);
+                if (resolvedOpt.isEmpty()) {
+                    return;
+                }
+                String resolvedCmd = resolvedOpt.get();
+                if (MarkdownRunbookChunker.isMultilineCommand(resolvedCmd)) {
+                    boolean loaded = loadIntoCommandEditor(chunk.title(), resolvedCmd);
+                    if (loaded) {
+                        int resolvedLines = resolvedCmd.split("\r?\n", -1).length;
+                        ToastUtils.showToast(this, I18nUtils.getString(
+                                I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(resolvedLines)));
+                    } else {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+                    }
+                    return;
+                }
+                // 单行命令：仅填入焦点终端草稿区（pressEnter=false 不自动回车），确保人工核对安全执行
                 McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
                 TerminalTab activeTab = bridge != null ? bridge.resolveTab(null) : null;
-                if (activeTab != null && bridge.sendCommandToTab(activeTab, chunk.suggestedCommand(), false)) {
+                if (activeTab != null && bridge.sendCommandToTab(activeTab, resolvedCmd, false)) {
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.RAG_TOAST_DRAFTED));
                 } else {
                     ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
@@ -461,6 +489,21 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
                 scrollPane.dispatchEvent(SwingUtilities.convertMouseEvent(child, e, scrollPane));
             }
         });
+    }
+
+    private boolean loadIntoCommandEditor(String scriptTitle, String scriptContent) {
+        try {
+            McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
+            if (bridge != null && bridge.openCommandEditorWithDraft(scriptTitle, scriptContent)) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        java.awt.Window owner = SwingUtilities.getWindowAncestor(this);
+        if (owner instanceof MainWindow mw) {
+            return mw.openCommandEditorWithDraft(scriptTitle, scriptContent);
+        }
+        return false;
     }
 
     private static void openSourceInEditor(KnowledgeChunk chunk) {

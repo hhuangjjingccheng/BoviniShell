@@ -57,11 +57,9 @@ import java.util.List;
 public class CommandEditorPanel extends RoundedCardPanel {
     private static final int DEFAULT_PANEL_HEIGHT = AppConstants.DEFAULT_BOTTOM_PANEL_HEIGHT;
     private static final int DEFAULT_LEFT_WIDTH = 280;
-    private static final int BADGE_HEIGHT = 26;
-    private static final int ICON_SIZE = 14;
     private static final int BTN_SIZE = 22;
 
-    private MainWindow mainWindow;
+    private final MainWindow mainWindow;
 
     // 左右分栏与核心布局组件
     private JPanel leftCard;
@@ -76,7 +74,6 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private JPanel searchBarPanel;
     private JTextField searchField;
     private JPanel badgesPanel;
-    private JScrollPane badgeScrollPane;
 
     // 右侧分栏组件
     private JLabel editorTitleLabel;
@@ -141,6 +138,35 @@ public class CommandEditorPanel extends RoundedCardPanel {
         return commandTextArea;
     }
 
+    /**
+     * 从运维知识库 (RAG) 或其他模块载入多行排查脚本草稿至命令编辑区。
+     * <p>
+     * 会清空已保存脚本的选中态（避免后续点击「保存」时意外覆写已有快捷脚本），不自动发送到终端，交由用户核对或二次修改后执行。
+     *
+     * @param scriptTitle   可选来源标题（仅用于标题栏提示）
+     * @param scriptContent 待载入的完整 Shell 脚本内容
+     */
+    public void loadDraftScript(String scriptTitle, String scriptContent) {
+        if (commandTextArea == null) {
+            return;
+        }
+        String text = scriptContent != null ? scriptContent : "";
+        selectedCommand = null;
+        updateBadgeSelectionStyles();
+        commandTextArea.setText(text);
+        commandTextArea.setCaretPosition(0);
+        if (editorTitleLabel != null) {
+            String baseTitle = I18nUtils.getString(I18nKeys.CMDEDITOR_TITLE);
+            if (scriptTitle != null && !scriptTitle.isBlank()) {
+                String shortTitle = scriptTitle.length() > 32 ? scriptTitle.substring(0, 32) + "..." : scriptTitle;
+                editorTitleLabel.setText(baseTitle + " · " + shortTitle);
+            } else {
+                editorTitleLabel.setText(baseTitle);
+            }
+        }
+        SwingUtilities.invokeLater(commandTextArea::requestFocusInWindow);
+    }
+
     public void selectCommandItem(CommandItem item) {
         selectCommand(item);
     }
@@ -155,8 +181,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
     }
 
     /**
-     * @wbp.parser.constructor
-     * 设计时无参构造函数（专供 Eclipse WindowBuilder 可视化设计器使用）
+     * 设计时无参构造函数（专供可视化设计器与无参实例化场景使用）
      */
     public CommandEditorPanel() {
         this(null);
@@ -293,15 +318,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         categoryBtn.add(Box.createHorizontalStrut(6));
         categoryBtn.add(categoryArrowLabel);
 
-        JPanel leftActions = new JPanel(new GridBagLayout());
-        leftActions.setOpaque(false);
-        GridBagConstraints gbcLeft = new GridBagConstraints();
-        gbcLeft.gridx = 0;
-        gbcLeft.gridy = 0;
-        gbcLeft.anchor = GridBagConstraints.CENTER;
-        leftActions.add(categoryBtn, gbcLeft);
-
-        headerPanel.add(leftActions, BorderLayout.WEST);
+        headerPanel.add(wrapCenteredHeaderAction(categoryBtn), BorderLayout.WEST);
 
         JPanel rightActions = new JPanel(new GridBagLayout());
         rightActions.setOpaque(false);
@@ -348,15 +365,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         badgesPanel.setOpaque(false);
         badgesPanel.setBorder(new EmptyBorder(6, 6, 6, 6));
 
-        badgeScrollPane = new JScrollPane(badgesPanel);
-        badgeScrollPane.setBorder(null);
-        badgeScrollPane.setOpaque(false);
-        badgeScrollPane.getViewport().setOpaque(false);
-        badgeScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        badgeScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        badgeScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        ScrollBarUtils.applyIdeaScrollBar(badgeScrollPane);
-
+        JScrollPane badgeScrollPane = createTransparentScrollPane(badgesPanel, null);
         card.add(badgeScrollPane, BorderLayout.CENTER);
         return card;
     }
@@ -378,19 +387,8 @@ public class CommandEditorPanel extends RoundedCardPanel {
         editorTitleLabel.setFont(editorTitleLabel.getFont().deriveFont(Font.BOLD, 12f));
         headerPanel.add(editorTitleLabel, BorderLayout.WEST);
 
-        JPanel rightActions = new JPanel(new GridBagLayout());
-        rightActions.setOpaque(false);
-
         foldBtn = createToolBarBtn(AppIcons.MINUS, I18nUtils.getString(I18nKeys.CMDEDITOR_MINIMIZE));
-
-        GridBagConstraints gbcFold = new GridBagConstraints();
-        gbcFold.gridx = 0;
-        gbcFold.gridy = 0;
-        gbcFold.anchor = GridBagConstraints.CENTER;
-        gbcFold.insets = new Insets(0, 0, 0, 0); // 与右边框保持一致
-        rightActions.add(foldBtn, gbcFold);
-
-        headerPanel.add(rightActions, BorderLayout.EAST);
+        headerPanel.add(wrapCenteredHeaderAction(foldBtn), BorderLayout.EAST);
         card.add(headerPanel, BorderLayout.NORTH);
 
         // 2. 中间：代码编辑视口（无外边距，充满左右及顶部，支持 Shell 语法高亮与中文字体回退）
@@ -405,15 +403,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
         commandTextArea.setCaretColor(UIManager.getColor("Label.foreground"));
         commandTextArea.setBorder(new EmptyBorder(6, 8, 6, 8));
 
-        JScrollPane editorScrollPane = new JScrollPane(commandTextArea);
-        editorScrollPane.setBorder(ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor));
-        editorScrollPane.setOpaque(false);
-        editorScrollPane.getViewport().setOpaque(false);
-        editorScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        editorScrollPane.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        editorScrollPane.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
-        ScrollBarUtils.applyIdeaScrollBar(editorScrollPane);
-
+        JScrollPane editorScrollPane = createTransparentScrollPane(
+                commandTextArea,
+                ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor)
+        );
         card.add(editorScrollPane, BorderLayout.CENTER);
 
         // 3. 底栏：保存、格式化、选项、发送到下拉框、发送按钮
@@ -557,14 +550,18 @@ public class CommandEditorPanel extends RoundedCardPanel {
         sendBtn.addActionListener(e -> sendCommands());
 
         // 10. 监听全局配置热更新
-        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
-            SwingUtilities.invokeLater(() -> {
-                if (event != null && event.getConfig() != null) {
-                    this.clearAfterSend = event.getConfig().isClearAfterSend();
-                    this.appendCR = event.getConfig().isAppendCR();
-                }
-            });
-        });
+        subscribeAppConfigUpdates();
+    }
+
+    @SuppressWarnings("resource")
+    private void subscribeAppConfigUpdates() {
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class,
+                event -> SwingUtilities.invokeLater(() -> {
+                    if (event != null && event.getConfig() != null) {
+                        this.clearAfterSend = event.getConfig().isClearAfterSend();
+                        this.appendCR = event.getConfig().isAppendCR();
+                    }
+                }));
     }
 
     /**
@@ -632,7 +629,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
             // 若当前未选中命令或选中项已不在列表中，默认选中第一项
             if (selectedCommand == null || !displayedCommands.contains(selectedCommand)) {
-                selectCommand(displayedCommands.get(0));
+                selectCommand(displayedCommands.getFirst());
             } else {
                 updateBadgeSelectionStyles();
             }
@@ -1099,7 +1096,6 @@ public class CommandEditorPanel extends RoundedCardPanel {
                 code += "\r";
             }
         }
-        String targetStr = targetSelectBtn.getSelectedItem();
         SendCommandEvent.Target target = targetSelectBtn.getSelectedIndex() == 1 ?
                 SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
         EventBusManager.post(new SendCommandEvent(code, target));
@@ -1238,26 +1234,31 @@ public class CommandEditorPanel extends RoundedCardPanel {
         return splitPane;
     }
 
+    private static JPanel wrapCenteredHeaderAction(JComponent comp) {
+        JPanel wrapper = new JPanel(new GridBagLayout());
+        wrapper.setOpaque(false);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.anchor = GridBagConstraints.CENTER;
+        wrapper.add(comp, gbc);
+        return wrapper;
+    }
+
+    private static JScrollPane createTransparentScrollPane(Component view, javax.swing.border.Border border) {
+        JScrollPane sp = new JScrollPane(view);
+        sp.setBorder(border);
+        sp.setOpaque(false);
+        sp.getViewport().setOpaque(false);
+        sp.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        sp.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        sp.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED);
+        ScrollBarUtils.applyIdeaScrollBar(sp);
+        return sp;
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        try {
-            boolean isDark = ThemeUtils.isDark();
-            int w = getWidth();
-            int h = getHeight();
-            int arc = getArc();
-            ThemeUtils.paintFloatingCard(g2, w, h, arc, isDark);
-            AreaWallpaperRenderer renderer = AreaWallpaperRenderer.forArea(AreaType.SFTP);
-            if (renderer.hasWallpaper()) {
-                renderer.paintWallpaper(g2, w, h, arc, isDark);
-                if (isDark) {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g2.setColor(new Color(255, 255, 255, 12));
-                    g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
-                }
-            }
-        } finally {
-            g2.dispose();
-        }
+        paintComponentWithWallpaper(g, AreaType.SFTP);
     }
 }

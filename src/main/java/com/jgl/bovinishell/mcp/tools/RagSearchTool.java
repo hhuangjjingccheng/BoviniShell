@@ -41,7 +41,7 @@ public class RagSearchTool implements McpToolHandler {
     public McpToolSchema getSchema() {
         return new McpToolSchema(
                 TOOL_NAME,
-                "Search private SRE Runbooks, historical troubleshooting cases, automation playbooks, and saved scripts using BoviniShell's local hybrid (BM25 + off-heap vector) RAG engine.",
+                "Search private SRE Runbooks, historical troubleshooting cases, and saved scripts using BoviniShell's local hybrid (BM25 + off-heap vector) RAG engine.",
                 SchemaBuilder.object()
                         .addString("query", "Natural language troubleshooting question or exact terminal error snippet", true)
                         .addString("tags", "Optional comma-separated host or service tags for context boosting (e.g. 'redis,prod')", false)

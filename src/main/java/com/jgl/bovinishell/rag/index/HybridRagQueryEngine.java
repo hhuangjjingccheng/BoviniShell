@@ -12,9 +12,6 @@ import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.model.ScriptItem;
-import com.jgl.bovinishell.playbook.Playbook;
-import com.jgl.bovinishell.playbook.PlaybookRepository;
-import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.rag.embedding.EmbeddingProvider;
 import com.jgl.bovinishell.rag.embedding.HttpApiEmbeddingProvider;
 import com.jgl.bovinishell.rag.ingest.DefaultRunbookSeeder;
@@ -65,7 +62,6 @@ public class HybridRagQueryEngine implements AutoCloseable {
     private final Path runbooksDir;
     private final Path ragIndexDir;
     private final ConfigRepository configRepository;
-    private final PlaybookRepository playbookRepository;
     private final ScriptRepository scriptRepository;
     private final CommandRepository commandRepository;
 
@@ -83,7 +79,6 @@ public class HybridRagQueryEngine implements AutoCloseable {
     public HybridRagQueryEngine(
             @Named("app.data.dir") String baseDir,
             ConfigRepository configRepository,
-            PlaybookRepository playbookRepository,
             ScriptRepository scriptRepository,
             CommandRepository commandRepository
     ) {
@@ -92,7 +87,6 @@ public class HybridRagQueryEngine implements AutoCloseable {
         this.runbooksDir = this.baseDirPath.resolve("runbooks");
         this.ragIndexDir = this.baseDirPath.resolve("rag");
         this.configRepository = configRepository;
-        this.playbookRepository = playbookRepository;
         this.scriptRepository = scriptRepository;
         this.commandRepository = commandRepository;
         this.embeddingProvider = new HttpApiEmbeddingProvider(this::resolveRagConfig);
@@ -100,7 +94,7 @@ public class HybridRagQueryEngine implements AutoCloseable {
 
     public HybridRagQueryEngine(Path customBaseDir) {
         this(customBaseDir != null ? customBaseDir.toString() : AppConstants.APP_DATA_DIR,
-                null, null, null, null);
+                null, null, null);
     }
 
     public void setEmbeddingProviderForTesting(EmbeddingProvider customProvider) {
@@ -219,29 +213,7 @@ public class HybridRagQueryEngine implements AutoCloseable {
                 }
             }
 
-            // 2. 摄取内置/用户创建的自动化运维剧本 (PlaybookRepository)
-            if (playbookRepository != null) {
-                try {
-                    List<Playbook> playbooks = playbookRepository.getAll();
-                    if (playbooks != null) {
-                        for (Playbook pb : playbooks) {
-                            if (pb == null || pb.getName() == null) continue;
-                            String md = formatPlaybookAsMarkdown(pb);
-                            List<KnowledgeChunk> chunks = MarkdownRunbookChunker.chunkMarkdown(
-                                    "playbook:" + pb.getId(), RagSourceType.PLAYBOOK,
-                                    pb.getName(), md, "", System.currentTimeMillis());
-                            if (!chunks.isEmpty()) {
-                                docCounter++;
-                                indexChunksInternal(chunks);
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    log.debug("Skipped indexing PlaybookRepository: {}", e.getMessage());
-                }
-            }
-
-            // 3. 摄取运维脚本库与快捷命令库
+            // 2. 摄取运维脚本库与快捷命令库（与自动化运维剧本 Playbook 完全隔离，互不干涉）
             docCounter += ingestSavedScriptsAndCommands();
 
             this.indexedDocCount = docCounter;
@@ -499,21 +471,6 @@ public class HybridRagQueryEngine implements AutoCloseable {
         } catch (IOException e) {
             return List.of();
         }
-    }
-
-    private static String formatPlaybookAsMarkdown(Playbook pb) {
-        StringBuilder sb = new StringBuilder("# 自动化运维剧本: ").append(pb.getName()).append('\n');
-        if (pb.getDescription() != null && !pb.getDescription().isBlank()) {
-            sb.append(pb.getDescription()).append("\n\n");
-        }
-        if (pb.getSteps() != null) {
-            for (PlaybookStep step : pb.getSteps()) {
-                if (step == null) continue;
-                sb.append("## ").append(step.getName() != null ? step.getName() : "Step").append("\n```bash\n")
-                  .append(step.getCommand() != null ? step.getCommand() : "").append("\n```\n");
-            }
-        }
-        return sb.toString();
     }
 
     private static Map<Integer, Integer> computeDenseRanks(double[] scores, double threshold) {

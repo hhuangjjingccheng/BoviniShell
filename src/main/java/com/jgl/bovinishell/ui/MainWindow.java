@@ -379,6 +379,24 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         return commandEditorPanel;
     }
 
+    /**
+     * 展开底部多行命令编辑器并载入排查脚本草稿（不自动执行）。
+     *
+     * @param scriptTitle   脚本来源标题（可为空）
+     * @param scriptContent 完整脚本内容
+     * @return 成功展开并载入返回 true
+     */
+    public boolean openCommandEditorWithDraft(String scriptTitle, String scriptContent) {
+        if (commandEditorPanel == null) {
+            return false;
+        }
+        if (toolWindowManager != null) {
+            toolWindowManager.showBottom("CommandEditor");
+        }
+        commandEditorPanel.loadDraftScript(scriptTitle, scriptContent);
+        return true;
+    }
+
     public FarLeftBarPanel getFarLeftBarPanel() {
         return farLeftBarPanel;
     }

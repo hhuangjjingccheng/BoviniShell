@@ -6,7 +6,6 @@ package com.jgl.bovinishell.rag.model;
 public enum RagSourceType {
     RUNBOOK,
     INCIDENT_LOG,
-    PLAYBOOK,
     SAVED_SCRIPT,
     SAVED_COMMAND
 }

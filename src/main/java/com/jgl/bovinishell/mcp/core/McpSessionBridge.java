@@ -195,6 +195,25 @@ public class McpSessionBridge {
     }
 
     /**
+     * 展开主窗口底部多行命令编辑器并载入完整排查脚本草稿（不自动执行）。
+     *
+     * @param scriptTitle   脚本标题（可为空）
+     * @param scriptContent 完整多行 Shell 脚本
+     * @return 若成功载入返回 true，否则返回 false
+     */
+    public boolean openCommandEditorWithDraft(String scriptTitle, String scriptContent) {
+        MainWindow mw = this.mainWindow;
+        if (mw == null || scriptContent == null || scriptContent.isBlank()) {
+            return false;
+        }
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            return mw.openCommandEditorWithDraft(scriptTitle, scriptContent);
+        }
+        javax.swing.SwingUtilities.invokeLater(() -> mw.openCommandEditorWithDraft(scriptTitle, scriptContent));
+        return true;
+    }
+
+    /**
      * 线程安全地读取指定终端标签页的最近 N 行屏幕与历史回显文本。
      *
      * @param tab      目标终端标签页

@@ -965,6 +965,12 @@ public interface I18nKeys {
     String RAG_BTN_REINDEX = "rag.btn.reindex";
     String RAG_BTN_OPEN_FOLDER = "rag.btn.open.folder";
     String RAG_BTN_DRAFT_CMD = "rag.btn.draft.cmd";
+    String RAG_BTN_LOAD_EDITOR = "rag.btn.load.editor";
+    String RAG_TOAST_LOADED_EDITOR = "rag.toast.loaded.editor";
+    String RAG_PLACEHOLDER_DIALOG_TITLE = "rag.placeholder.dialog.title";
+    String RAG_PLACEHOLDER_DIALOG_DESC = "rag.placeholder.dialog.desc";
+    String RAG_PLACEHOLDER_BTN_SKIP = "rag.placeholder.btn.skip";
+    String RAG_PLACEHOLDER_BTN_APPLY = "rag.placeholder.btn.apply";
     String RAG_BTN_OPEN_SOURCE = "rag.btn.open.source";
     String RAG_BTN_NEW_RUNBOOK = "rag.btn.new.runbook";
     String RAG_STATUS_READY = "rag.status.ready";

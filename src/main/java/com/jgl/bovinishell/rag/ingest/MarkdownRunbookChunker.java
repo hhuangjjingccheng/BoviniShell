@@ -162,25 +162,92 @@ public final class MarkdownRunbookChunker {
         ));
     }
 
-    static String extractFirstExecutableCommand(String markdownChunk) {
+    /**
+     * 判断提取出的命令是否为多行排查脚本（用于 UI 自动路由至多行命令编辑器或单行终端草稿）。
+     */
+    public static boolean isMultilineCommand(String command) {
+        return command != null && command.indexOf('\n') >= 0;
+    }
+
+    /**
+     * 提取 Markdown 切片中首个可执行 Shell 代码块的完整内容（支持单行命令与完整多行排查脚本）。
+     * <p>
+     * 若代码块仅包含 1 行有效可执行命令，则返回精简后的单行命令；
+     * 若包含多行排查脚本，则完整保留全部缩进、循环与注释行，彻底解决“填入草稿只剩一行”的痛点。
+     */
+    public static String extractFirstExecutableCommand(String markdownChunk) {
+        if (markdownChunk == null || markdownChunk.isBlank()) {
+            return "";
+        }
         boolean inShellBlock = false;
-        for (String line : markdownChunk.split("\r?\n")) {
-            String trimmed = line.strip();
+        List<String> blockLines = new ArrayList<>();
+
+        for (String rawLine : markdownChunk.split("\r?\n", -1)) {
+            String trimmed = rawLine.strip();
             if (trimmed.startsWith("```")) {
                 if (!inShellBlock) {
                     String lang = trimmed.substring(3).strip().toLowerCase(Locale.ROOT);
                     inShellBlock = lang.isEmpty() || lang.equals("bash") || lang.equals("sh")
                             || lang.equals("zsh") || lang.equals("shell") || lang.equals("console");
+                    blockLines.clear();
                 } else {
+                    String extracted = finalizeExtractedBlock(blockLines);
+                    if (!extracted.isEmpty()) {
+                        return extracted;
+                    }
                     inShellBlock = false;
+                    blockLines.clear();
                 }
                 continue;
             }
-            if (inShellBlock && !trimmed.isEmpty() && !trimmed.startsWith("#")) {
-                return trimmed.startsWith("$ ") ? trimmed.substring(2).strip() : trimmed;
+            if (inShellBlock) {
+                blockLines.add(rawLine);
             }
         }
+        // 兼容未闭合代码围栏的边界场景
+        if (inShellBlock && !blockLines.isEmpty()) {
+            return finalizeExtractedBlock(blockLines);
+        }
         return "";
+    }
+
+    private static String finalizeExtractedBlock(List<String> rawLines) {
+        if (rawLines == null || rawLines.isEmpty()) {
+            return "";
+        }
+        int start = 0;
+        int end = rawLines.size() - 1;
+        while (start <= end && rawLines.get(start).isBlank()) {
+            start++;
+        }
+        while (end >= start && rawLines.get(end).isBlank()) {
+            end--;
+        }
+        if (start > end) {
+            return "";
+        }
+
+        List<String> executableLines = new ArrayList<>();
+        List<String> cleanedAll = new ArrayList<>();
+        for (int i = start; i <= end; i++) {
+            String line = rawLines.get(i).stripTrailing();
+            String trimmed = line.strip();
+            if (trimmed.startsWith("$ ") && !line.startsWith("  ")) {
+                line = trimmed.substring(2).strip();
+                trimmed = line;
+            }
+            cleanedAll.add(line);
+            if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                executableLines.add(trimmed);
+            }
+        }
+        if (executableLines.isEmpty()) {
+            return "";
+        }
+        if (executableLines.size() == 1) {
+            return executableLines.get(0);
+        }
+        return String.join("\n", cleanedAll);
     }
 
     private static boolean hasSubstantiveBody(String sectionText) {
