@@ -127,6 +127,8 @@ public interface I18nKeys {
     String INDEX_DIALOG_LABEL_SESSION_NAME = "index.dialog.label_session_name";
     String INDEX_DIALOG_LABEL_USERNAME = "index.dialog.label_username";
     String INDEX_DIALOG_LABEL_WORKING_DIR = "index.dialog.label_working_dir";
+    String INDEX_DIALOG_PASSWORD_HIDE = "index.dialog.password_hide";
+    String INDEX_DIALOG_PASSWORD_SHOW = "index.dialog.password_show";
     String INDEX_DIALOG_PROTOCOL_LOCAL = "index.dialog.protocol_local";
     String INDEX_DIALOG_PROTOCOL_SSH = "index.dialog.protocol_ssh";
     String INDEX_DIALOG_TITLE = "index.dialog.title";

@@ -155,6 +155,11 @@ public class LineNumberGutter extends JComponent implements DocumentListener, Ca
         }
     }
 
+    public void syncSize() {
+        updatePreferredSize();
+        repaint();
+    }
+
     private void updatePreferredSize() {
         Element root = textArea.getDocument().getDefaultRootElement();
         int lines = root.getElementCount();

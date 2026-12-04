@@ -430,6 +430,14 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
      * 1. 文件夹右键弹出菜单
      */
     private void showFolderContextMenu(MouseEvent e, SftpFileItem item) {
+        JPopupMenu menu = buildFolderContextMenu(item);
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 构建文件夹右键弹出菜单（含当前目录的新建文件夹/新建文件入口，避免无空白区域时无法在当前目录新建）
+     */
+    public JPopupMenu buildFolderContextMenu(SftpFileItem item) {
         JPopupMenu menu = new JPopupMenu();
         String folderName = item.getFilename();
         String targetDirPath = resolveRemotePath(currentPath, folderName);
@@ -448,7 +456,7 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
             menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER_TO_DIR), AppIcons.FOLDER, evt -> uploadFolderTo(targetDirPath)));
             menu.addSeparator();
 
-            // 在此新建
+            // 在此新建（目标为选中的子目录）
             menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER_HERE), AppIcons.FOLDER, evt -> createFolderIn(targetDirPath)));
             menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE_HERE), AppIcons.FILE, evt -> createFileIn(targetDirPath)));
         }
@@ -473,16 +481,29 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
 
         menu.addSeparator();
 
+        // 在当前目录新建文件夹 / 新建文件（无空白区域可右键时仍可操作）
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER), AppIcons.FOLDER, evt -> createFolder()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE), AppIcons.FILE, evt -> createFile()));
+        menu.addSeparator();
+
         // 刷新
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
-        menu.show(e.getComponent(), e.getX(), e.getY());
+        return menu;
     }
 
     /**
      * 2. 普通文件右键弹出菜单
      */
     private void showFileContextMenu(MouseEvent e, SftpFileItem item) {
+        JPopupMenu menu = buildFileContextMenu(item);
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 构建普通文件右键弹出菜单（含当前目录的新建文件夹/新建文件入口，避免无空白区域时无法在当前目录新建）
+     */
+    public JPopupMenu buildFileContextMenu(SftpFileItem item) {
         JPopupMenu menu = new JPopupMenu();
         String fileName = item.getFilename();
         String targetFilePath = resolveRemotePath(currentPath, fileName);
@@ -509,10 +530,15 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_PERMISSIONS), AppIcons.KEY, evt -> changePermissions()));
         menu.addSeparator();
 
+        // 在当前目录新建文件夹 / 新建文件（无空白区域可右键时仍可操作）
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER), AppIcons.FOLDER, evt -> createFolder()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE), AppIcons.FILE, evt -> createFile()));
+        menu.addSeparator();
+
         // 刷新
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH), AppIcons.REFRESH, evt -> refresh()));
 
-        menu.show(e.getComponent(), e.getX(), e.getY());
+        return menu;
     }
 
     /**

@@ -1,6 +1,10 @@
 package com.jgl.bovinishell.ui.components;
 
 import com.formdev.flatlaf.ui.FlatTextAreaUI;
+import com.jgl.bovinishell.ui.syntax.LogSyntaxTheme;
+import com.jgl.bovinishell.ui.syntax.LogToken;
+import com.jgl.bovinishell.ui.syntax.LogTokenType;
+import com.jgl.bovinishell.ui.syntax.McpLogLexer;
 import com.jgl.bovinishell.ui.syntax.ShellLexer;
 import com.jgl.bovinishell.ui.syntax.ShellSyntaxTheme;
 import com.jgl.bovinishell.ui.syntax.ShellToken;
@@ -46,8 +50,15 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
      */
     public static final String PROPERTY_SYNTAX_SHELL = "syntax.shell";
 
+    /**
+     * 启用 SRE / MCP 日志语义高亮特性的 ClientProperty Key
+     */
+    public static final String PROPERTY_SYNTAX_LOG = "syntax.log";
+
     private static final String PROP_TOKENS_CACHE = "bovini.shell.tokens";
     private static final String PROP_TOKENS_HASH = "bovini.shell.tokens.hash";
+    private static final String PROP_LOG_TOKENS_CACHE = "bovini.log.tokens";
+    private static final String PROP_LOG_TOKENS_HASH = "bovini.log.tokens.hash";
 
     /**
      * 创建 UI 委托实例。
@@ -78,6 +89,19 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
     }
 
     /**
+     * 便捷方法：为指定的 JTextArea 应用 SRE / MCP 日志语义高亮与中文字体回退特性。
+     *
+     * @param textArea 目标文本区域
+     */
+    public static void applyLogSyntax(JTextArea textArea) {
+        if (textArea != null) {
+            textArea.putClientProperty(PROPERTY_SYNTAX_SHELL, Boolean.FALSE);
+            textArea.putClientProperty(PROPERTY_SYNTAX_LOG, Boolean.TRUE);
+            textArea.setUI(new FallbackTextAreaUI());
+        }
+    }
+
+    /**
      * 为指定的 JTextArea 应用 UI，并可配置是否开启 Shell 语法高亮。
      *
      * @param textArea          目标文本区域
@@ -85,6 +109,7 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
      */
     public static void apply(JTextArea textArea, boolean enableShellSyntax) {
         if (textArea != null) {
+            textArea.putClientProperty(PROPERTY_SYNTAX_LOG, Boolean.FALSE);
             if (enableShellSyntax) {
                 textArea.putClientProperty(PROPERTY_SYNTAX_SHELL, Boolean.TRUE);
             }
@@ -112,6 +137,9 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
         @Override
         protected float drawUnselectedText(Graphics2D g, float x, float y, int p0, int p1) throws BadLocationException {
             JTextComponent c = (JTextComponent) getContainer();
+            if (isLogSyntaxEnabled(c)) {
+                return drawLogHighlightedText(g, x, y, p0, p1, this);
+            }
             if (isShellSyntaxEnabled(c)) {
                 return drawHighlightedText(g, x, y, p0, p1, this);
             }
@@ -138,6 +166,9 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
         @Override
         protected float drawUnselectedText(Graphics2D g, float x, float y, int p0, int p1) throws BadLocationException {
             JTextComponent c = (JTextComponent) getContainer();
+            if (isLogSyntaxEnabled(c)) {
+                return drawLogHighlightedText(g, x, y, p0, p1, this);
+            }
             if (isShellSyntaxEnabled(c)) {
                 return drawHighlightedText(g, x, y, p0, p1, this);
             }
@@ -159,6 +190,15 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
     private static boolean isShellSyntaxEnabled(JTextComponent c) {
         if (c == null) return false;
         Object prop = c.getClientProperty(PROPERTY_SYNTAX_SHELL);
+        return Boolean.TRUE.equals(prop);
+    }
+
+    /**
+     * 判断目标文本组件是否启用了 SRE / MCP 日志语义高亮
+     */
+    private static boolean isLogSyntaxEnabled(JTextComponent c) {
+        if (c == null) return false;
+        Object prop = c.getClientProperty(PROPERTY_SYNTAX_LOG);
         return Boolean.TRUE.equals(prop);
     }
 
@@ -190,6 +230,108 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
     }
 
     /**
+     * 获取或缓存 Document 的 SRE / MCP 日志词法分词结果
+     */
+    @SuppressWarnings("unchecked")
+    private static List<LogToken> getOrComputeLogTokens(Document doc) {
+        try {
+            int len = doc.getLength();
+            if (len == 0) return Collections.emptyList();
+            String text = doc.getText(0, len);
+            int currentHash = text.hashCode();
+
+            Object cachedHash = doc.getProperty(PROP_LOG_TOKENS_HASH);
+            Object cachedTokens = doc.getProperty(PROP_LOG_TOKENS_CACHE);
+
+            if (cachedHash instanceof Integer h && h == currentHash && cachedTokens instanceof List<?>) {
+                return (List<LogToken>) cachedTokens;
+            }
+
+            List<LogToken> freshTokens = McpLogLexer.tokenize(text);
+            doc.putProperty(PROP_LOG_TOKENS_HASH, currentHash);
+            doc.putProperty(PROP_LOG_TOKENS_CACHE, freshTokens);
+            return freshTokens;
+        } catch (Exception ignored) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static int findFirstShellTokenIndex(List<ShellToken> tokens, int offset) {
+        int low = 0;
+        int high = tokens.size() - 1;
+        int ans = tokens.size();
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            if (tokens.get(mid).getEndOffset() > offset) {
+                ans = mid;
+                high = mid - 1;
+            } else {
+                low = mid + 1;
+            }
+        }
+        return ans;
+    }
+
+    private static int findFirstLogTokenIndex(List<LogToken> tokens, int offset) {
+        int low = 0;
+        int high = tokens.size() - 1;
+        int ans = tokens.size();
+        while (low <= high) {
+            int mid = (low + high) >>> 1;
+            if (tokens.get(mid).getEndOffset() > offset) {
+                ans = mid;
+                high = mid - 1;
+            } else {
+                low = mid + 1;
+            }
+        }
+        return ans;
+    }
+
+    /**
+     * SRE / MCP 日志语义高亮渲染引擎（二分定位首 Token，大文件滚动零卡顿）
+     */
+    private static float drawLogHighlightedText(Graphics2D g, float x, float y, int p0, int p1, TabExpander expander) throws BadLocationException {
+        Document doc = ((View) expander).getDocument();
+        List<LogToken> tokens = getOrComputeLogTokens(doc);
+
+        Component comp = ((View) expander).getContainer();
+        boolean isDark = ThemeUtils.isDark();
+        Color defaultColor = comp != null ? comp.getForeground() : LogSyntaxTheme.getColor(LogTokenType.DEFAULT, isDark);
+
+        float curX = x;
+        int curOffset = p0;
+
+        for (int i = findFirstLogTokenIndex(tokens, curOffset); i < tokens.size(); i++) {
+            LogToken token = tokens.get(i);
+            if (token.getStartOffset() >= p1) {
+                break;
+            }
+            if (token.getStartOffset() > curOffset) {
+                int gapEnd = Math.min(token.getStartOffset(), p1);
+                g.setColor(defaultColor);
+                curX = drawCompositeText(g, curX, y, curOffset, gapEnd, expander);
+                curOffset = gapEnd;
+                if (curOffset >= p1) break;
+            }
+            int tokStart = Math.max(curOffset, token.getStartOffset());
+            int tokEnd = Math.min(p1, token.getEndOffset());
+            if (tokEnd > tokStart) {
+                Color tokenColor = LogSyntaxTheme.getColor(token.getType(), isDark);
+                g.setColor(tokenColor != null ? tokenColor : defaultColor);
+                curX = drawCompositeText(g, curX, y, tokStart, tokEnd, expander);
+                curOffset = tokEnd;
+            }
+        }
+
+        if (curOffset < p1) {
+            g.setColor(defaultColor);
+            curX = drawCompositeText(g, curX, y, curOffset, p1, expander);
+        }
+        return curX;
+    }
+
+    /**
      * 语法高亮多色分段渲染引擎
      */
     private static float drawHighlightedText(Graphics2D g, float x, float y, int p0, int p1, TabExpander expander) throws BadLocationException {
@@ -203,11 +345,8 @@ public class FallbackTextAreaUI extends FlatTextAreaUI {
         float curX = x;
         int curOffset = p0;
 
-        for (ShellToken token : tokens) {
-            // Token 在绘制区间之前，跳过
-            if (token.getEndOffset() <= curOffset) {
-                continue;
-            }
+        for (int i = findFirstShellTokenIndex(tokens, curOffset); i < tokens.size(); i++) {
+            ShellToken token = tokens.get(i);
             // Token 超出当前绘制区间，结束
             if (token.getStartOffset() >= p1) {
                 break;

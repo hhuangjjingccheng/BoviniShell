@@ -678,6 +678,9 @@ public class McpSecurityGateway {
 
             if (corr != null) {
                 corr.setTurnId(emittedRecord.turnId());
+                corr.setSessionTarget(safeTarget);
+                corr.setAuditDecision(safeStatus);
+                corr.setStepNumber(emittedRecord.stepCount());
             }
             if (auditRepository != null) {
                 auditRepository.upsertByTurnId(emittedRecord);

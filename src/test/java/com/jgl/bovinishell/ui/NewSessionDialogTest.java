@@ -349,4 +349,54 @@ public class NewSessionDialogTest {
             }
         });
     }
+
+    @Test
+    @DisplayName("验证密码输入框内置眼睛图标按钮：默认掩码显示，点击切换明文/掩码且高度与普通文本框一致")
+    void testPasswordRevealEyeToggle() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            SessionConfig existing = new SessionConfig();
+            existing.setName("192.168.20.230");
+            existing.setHost("192.168.20.230");
+            existing.setPort(22);
+            existing.setUsername("root");
+            existing.setPassword("s3cr3tP@ss");
+
+            NewSessionDialog dialog = new NewSessionDialog(null, existing, "default");
+            try {
+                JPasswordField pwdField = dialog.getPasswordField();
+                JButton eyeBtn = dialog.getPasswordRevealBtn();
+                assertNotNull(pwdField, "应当存在密码输入框");
+                assertNotNull(eyeBtn, "应当存在密码显隐眼睛图标按钮");
+                assertSame(eyeBtn, pwdField.getClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT),
+                        "眼睛图标按钮应通过 FlatLaf TRAILING_COMPONENT 内嵌在密码输入框右侧");
+                assertFalse(eyeBtn.isFocusable(), "眼睛图标按钮不应抢占输入框焦点");
+                assertEquals("toolBarButton", eyeBtn.getClientProperty("JButton.buttonType"));
+
+                // 高度应与普通文本框完全一致
+                assertEquals(dialog.getUsernameField().getPreferredSize().height,
+                        pwdField.getPreferredSize().height,
+                        "密码输入框挂载内嵌眼睛图标后高度应与普通文本框一致");
+
+                // 初始状态为掩码隐藏
+                char defaultEcho = pwdField.getEchoChar();
+                assertNotEquals((char) 0, defaultEcho, "初始状态下密码应为掩码显示");
+                assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW), eyeBtn.getToolTipText());
+                assertEquals("s3cr3tP@ss", new String(pwdField.getPassword()));
+
+                // 第一次点击：切换为明文可见
+                eyeBtn.doClick();
+                assertEquals((char) 0, pwdField.getEchoChar(), "点击眼睛图标后应切换为明文显示");
+                assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_HIDE), eyeBtn.getToolTipText());
+                assertEquals("s3cr3tP@ss", new String(pwdField.getPassword()));
+
+                // 第二次点击：恢复为掩码隐藏
+                eyeBtn.doClick();
+                assertEquals(defaultEcho, pwdField.getEchoChar(), "再次点击眼睛图标后应恢复掩码显示");
+                assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW), eyeBtn.getToolTipText());
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
 }

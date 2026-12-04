@@ -37,6 +37,11 @@ import org.slf4j.LoggerFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.security.KeyPair;
@@ -571,7 +576,85 @@ public class SshService {
     }
 
     /**
+     * 非交互 SSH Exec 通道的 POSIX UTF-8 Locale 自动探测兜底前缀。
+     * <p>
+     * 仅当远端非登录 Shell 的 {@code LANG}/{@code LC_ALL} 未设置或退化为 {@code C}/{@code POSIX} 时，
+     * 按顺序探测远端实际已安装的 UTF-8 Locale（避免触发 {@code setlocale} 警告），并清理临时变量保证前置退出码恒为 0，
+     * 从根源避免达梦安装包（{@code DMInstall.bin}）等内嵌 JRE/CLI 工具在 US-ASCII 环境下输出 {@code \uFFFD} 乱码。
+     */
+    private static final String UTF8_LOCALE_PROLOGUE =
+            "if [ -z \"${LC_ALL:-}\" ] && { [ -z \"${LANG:-}\" ] || [ \"${LANG:-}\" = \"C\" ] || [ \"${LANG:-}\" = \"POSIX\" ]; }; then "
+                    + "for _bovini_loc in zh_CN.UTF-8 zh_CN.utf8 en_US.UTF-8 en_US.utf8 C.UTF-8 C.utf8; do "
+                    + "if locale -a 2>/dev/null | grep -Fxq \"$_bovini_loc\"; then export LANG=\"$_bovini_loc\" LC_CTYPE=\"$_bovini_loc\"; break; fi; "
+                    + "done; unset _bovini_loc; fi\n";
+
+    private static final Charset GB18030_CHARSET = Charset.forName("GB18030");
+    private static final int DEFAULT_SYNC_EXEC_TIMEOUT_SECONDS = 300;
+
+    /**
+     * 为非交互 SSH Exec 命令注入无害的 POSIX UTF-8 Locale 兜底探针。
+     */
+    public static String prepareUtf8ExecCommand(String command) {
+        if (command == null || command.isBlank()) {
+            return command != null ? command : "";
+        }
+        String trimmedLeft = command.stripLeading();
+        if (trimmedLeft.startsWith("#!")) {
+            return command;
+        }
+        return UTF8_LOCALE_PROLOGUE + command;
+    }
+
+    /**
+     * 智能解码远端命令返回的原始字节流：
+     * 优先执行严格 UTF-8 解码；若检测到非法 UTF-8 字节序列（如远端输出 GBK / GB18030 中文），
+     * 自动回退至 GB18030 解码，杜绝中文输出变为 {@code \uFFFD} 乱码。
+     */
+    public static String decodeRemoteOutput(byte[] rawBytes) {
+        if (rawBytes == null || rawBytes.length == 0) {
+            return "";
+        }
+        // 1. 快速路径：严格 UTF-8 校验解码
+        try {
+            CharsetDecoder utf8Strict = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT);
+            return utf8Strict.decode(ByteBuffer.wrap(rawBytes)).toString();
+        } catch (CharacterCodingException ignored) {
+        }
+
+        // 2. 自动回退：严格 GB18030（完整超集，兼容 GBK 与 GB2312）
+        try {
+            CharsetDecoder gbStrict = GB18030_CHARSET.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT);
+            return gbStrict.decode(ByteBuffer.wrap(rawBytes)).toString();
+        } catch (CharacterCodingException ignored) {
+        }
+
+        // 3. 混合或边界截断兜底：比较宽容解码后的替代字符数量，取乱码更少者
+        String utf8Lenient = new String(rawBytes, StandardCharsets.UTF_8);
+        String gbLenient = new String(rawBytes, GB18030_CHARSET);
+        return countReplacementChars(gbLenient) < countReplacementChars(utf8Lenient)
+                ? gbLenient
+                : utf8Lenient;
+    }
+
+    private static int countReplacementChars(String s) {
+        int count = 0;
+        for (int i = 0; i < s.length(); i++) {
+            if (s.charAt(i) == '\uFFFD') {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
      * 同步执行一条远程 Bash 命令，并返回执行结果字符串。
+     * <p>
+     * 通过非交互 {@code ChannelExec} 自动注入 UTF-8 Locale 兜底探针，并对输出字节流执行
+     * UTF-8 / GB18030 自适应解码与 4 MB 内存安全限流。
      *
      * @param command 要执行的命令
      * @return 远端执行的输出字符串
@@ -581,8 +664,40 @@ public class SshService {
         if (session == null || session.isClosed()) {
             throw new IOException("SSH Session is not active.");
         }
-        return session.executeRemoteCommand(command);
+        String effectiveCmd = prepareUtf8ExecCommand(command);
+        try (ChannelExec channel = session.createExecChannel(effectiveCmd)) {
+            BoundedOutputStream out = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
+            BoundedOutputStream err = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
+            channel.setOut(out);
+            channel.setErr(err);
+            channel.open().verify(10, TimeUnit.SECONDS);
+            Set<ClientChannelEvent> events = channel.waitFor(
+                    EnumSet.of(ClientChannelEvent.CLOSED),
+                    TimeUnit.SECONDS.toMillis(DEFAULT_SYNC_EXEC_TIMEOUT_SECONDS)
+            );
+            if (events.contains(ClientChannelEvent.TIMEOUT)) {
+                throw new IOException("Remote command execution timed out (" + DEFAULT_SYNC_EXEC_TIMEOUT_SECONDS + "s)");
+            }
+            String outText = out.toDecodedString();
+            if (out.isTruncated()) {
+                outText = outText + "\n... [output truncated: exceeded " + (MAX_REMOTE_EXEC_OUTPUT_BYTES / (1024 * 1024)) + " MB safety limit]";
+            }
+            String errText = err.toDecodedString();
+            if (!errText.isBlank()) {
+                if (outText.isBlank()) {
+                    throw new IOException(errText.trim());
+                }
+                return outText + (outText.endsWith("\n") ? "" : "\n") + errText;
+            }
+            return outText;
+        }
     }
+
+    /**
+     * 单次远端命令执行允许缓存在内存中的最大输出字节数（4 MB），超出部分自动丢弃并附加截断提示，
+     * 防止远端命令产生海量输出在超时前击穿 JVM 堆内存。
+     */
+    public static final int MAX_REMOTE_EXEC_OUTPUT_BYTES = 4 * 1024 * 1024;
 
     /**
      * 远程执行一条 Bash 命令，并同时获取输出与退出码。
@@ -592,18 +707,13 @@ public class SshService {
      * @return 远端执行的输出与退出状态码
      * @throws IOException 如果网络异常或会话已断开
      */
-    /**
-     * 单次远端命令执行允许缓存在内存中的最大输出字节数（4 MB），超出部分自动丢弃并附加截断提示，
-     * 防止远端命令产生海量输出在超时前击穿 JVM 堆内存。
-     */
-    public static final int MAX_REMOTE_EXEC_OUTPUT_BYTES = 4 * 1024 * 1024;
-
     public RemoteExecResult executeRemoteCommandWithExitCode(String command, int timeoutSeconds) throws IOException {
         if (session == null || !session.isOpen()) {
             throw new IOException("SSH Session is not active.");
         }
         int effectiveTimeout = timeoutSeconds > 0 ? timeoutSeconds : 60;
-        try (ChannelExec channel = session.createExecChannel(command)) {
+        String effectiveCmd = prepareUtf8ExecCommand(command);
+        try (ChannelExec channel = session.createExecChannel(effectiveCmd)) {
             BoundedOutputStream out = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
             channel.setOut(out);
             channel.setErr(out);
@@ -617,7 +727,7 @@ public class SshService {
             }
             Integer exitStatus = channel.getExitStatus();
             int exitCode = (exitStatus != null) ? exitStatus : 0;
-            String text = out.toUtf8String().trim();
+            String text = out.toDecodedString().trim();
             if (out.isTruncated()) {
                 text = text + "\n... [output truncated: exceeded " + (MAX_REMOTE_EXEC_OUTPUT_BYTES / (1024 * 1024)) + " MB safety limit]";
             }
@@ -667,8 +777,8 @@ public class SshService {
             return truncated;
         }
 
-        synchronized String toUtf8String() {
-            return delegate.toString(StandardCharsets.UTF_8);
+        synchronized String toDecodedString() {
+            return decodeRemoteOutput(delegate.toByteArray());
         }
     }
 

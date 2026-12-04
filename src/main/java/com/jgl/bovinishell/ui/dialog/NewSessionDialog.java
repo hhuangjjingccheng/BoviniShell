@@ -76,6 +76,8 @@ public class NewSessionDialog extends JDialog {
     private DropdownSelectButton<String> authTypeSelectBtn;
     private JLabel lblCred;
     private JPasswordField passwordField;
+    private JButton passwordRevealBtn;
+    private char passwordDefaultEchoChar;
     private JTextField keyFilePathField;
     private JButton browseBtn;
     private JPanel authCardPanel;
@@ -363,6 +365,18 @@ public class NewSessionDialog extends JDialog {
         JPanel passwordCard = new JPanel(new BorderLayout());
         passwordCard.setOpaque(false);
         passwordField = new JPasswordField();
+        passwordDefaultEchoChar = passwordField.getEchoChar() != (char) 0
+                ? passwordField.getEchoChar()
+                : '\u2022';
+        passwordRevealBtn = new JButton(AppIcons.EYE_CLOSE.get(
+                AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+        passwordRevealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        passwordRevealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        passwordRevealBtn.setFocusable(false);
+        passwordRevealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        passwordRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+        passwordRevealBtn.addActionListener(e -> togglePasswordVisibility());
+        passwordField.putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, passwordRevealBtn);
         passwordCard.add(passwordField, BorderLayout.CENTER);
 
         // 私钥卡片
@@ -1806,8 +1820,29 @@ public class NewSessionDialog extends JDialog {
         return usernameField;
     }
 
+    private void togglePasswordVisibility() {
+        if (passwordField == null || passwordRevealBtn == null) {
+            return;
+        }
+        boolean hidden = passwordField.getEchoChar() != (char) 0;
+        if (hidden) {
+            passwordField.setEchoChar((char) 0);
+            passwordRevealBtn.setIcon(AppIcons.EYE.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+            passwordRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_HIDE));
+        } else {
+            passwordField.setEchoChar(passwordDefaultEchoChar);
+            passwordRevealBtn.setIcon(AppIcons.EYE_CLOSE.get(
+                    AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+            passwordRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+        }
+    }
+
     public JPasswordField getPasswordField() {
         return passwordField;
+    }
+
+    public JButton getPasswordRevealBtn() {
+        return passwordRevealBtn;
     }
 
     public JTextField getKeyFilePathField() {

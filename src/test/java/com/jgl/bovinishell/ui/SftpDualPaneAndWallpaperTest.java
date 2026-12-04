@@ -1,10 +1,14 @@
 package com.jgl.bovinishell.ui;
 
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.ssh.SftpFileItem;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import javax.swing.*;
 import java.awt.*;
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -196,5 +202,81 @@ public class SftpDualPaneAndWallpaperTest {
             assertFalse(panel.getTerminalPanel().isOpaque(), "TerminalPanel 在壁纸模式下应为透明透通");
             assertEquals(new Color(0, 0, 0, 0), panel.getTerminalPanel().getBackground(), "TerminalPanel 背景色在壁纸模式下应为完全透明");
         }
+    }
+
+    @Test
+    public void testContextMenusIncludeCurrentDirNewFolderAndNewFile() {
+        String newFolderLabel = I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER);
+        String newFileLabel = I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE);
+        String newFolderHereLabel = I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER_HERE);
+        String newFileHereLabel = I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE_HERE);
+
+        // 1. 远程 SFTP 文件浏览器
+        SftpBrowserWidget remoteWidget = new SftpBrowserWidget(null, null, null);
+
+        SftpFileItem normalDir = new SftpFileItem();
+        normalDir.setFilename("lib");
+        normalDir.setDirectory(true);
+        JPopupMenu folderMenu = remoteWidget.buildFolderContextMenu(normalDir);
+        List<String> folderLabels = extractMenuLabelsAndCheckSeparators(folderMenu);
+        assertTrue(folderLabels.contains(newFolderHereLabel), "目录右键菜单应保留「在此新建文件夹...」");
+        assertTrue(folderLabels.contains(newFileHereLabel), "目录右键菜单应保留「在此新建文件...」");
+        assertTrue(folderLabels.contains(newFolderLabel), "目录右键菜单应包含当前目录「新建文件夹...」");
+        assertTrue(folderLabels.contains(newFileLabel), "目录右键菜单应包含当前目录「新建文件...」");
+
+        SftpFileItem parentDot = new SftpFileItem();
+        parentDot.setFilename("..");
+        parentDot.setDirectory(true);
+        JPopupMenu dotMenu = remoteWidget.buildFolderContextMenu(parentDot);
+        List<String> dotLabels = extractMenuLabelsAndCheckSeparators(dotMenu);
+        assertFalse(dotLabels.contains(newFolderHereLabel), ".. 右键菜单不应包含「在此新建文件夹...」");
+        assertTrue(dotLabels.contains(newFolderLabel), ".. 右键菜单应包含当前目录「新建文件夹...」");
+        assertTrue(dotLabels.contains(newFileLabel), ".. 右键菜单应包含当前目录「新建文件...」");
+
+        SftpFileItem regularFile = new SftpFileItem();
+        regularFile.setFilename("nginx.conf");
+        regularFile.setDirectory(false);
+        JPopupMenu fileMenu = remoteWidget.buildFileContextMenu(regularFile);
+        List<String> fileLabels = extractMenuLabelsAndCheckSeparators(fileMenu);
+        assertTrue(fileLabels.contains(newFolderLabel), "文件右键菜单应包含当前目录「新建文件夹...」");
+        assertTrue(fileLabels.contains(newFileLabel), "文件右键菜单应包含当前目录「新建文件...」");
+
+        // 2. 本机文件浏览器
+        LocalFileBrowserWidget localWidget = new LocalFileBrowserWidget();
+        LocalFileBrowserWidget.LocalFileItem localFile = new LocalFileBrowserWidget.LocalFileItem();
+        localFile.setName("demo.txt");
+        localFile.setFile(new File(localWidget.getCurrentDirectory(), "demo.txt"));
+        localFile.setDirectory(false);
+        localFile.setUpFolder(false);
+        JPopupMenu localItemMenu = localWidget.buildItemContextMenu(localFile);
+        List<String> localItemLabels = extractMenuLabelsAndCheckSeparators(localItemMenu);
+        assertTrue(localItemLabels.contains(newFolderLabel), "本地文件项右键菜单应包含当前目录「新建文件夹...」");
+        assertTrue(localItemLabels.contains(newFileLabel), "本地文件项右键菜单应包含当前目录「新建文件...」");
+
+        LocalFileBrowserWidget.LocalFileItem localUp = new LocalFileBrowserWidget.LocalFileItem();
+        localUp.setName("..");
+        localUp.setDirectory(true);
+        localUp.setUpFolder(true);
+        JPopupMenu localUpMenu = localWidget.buildItemContextMenu(localUp);
+        List<String> localUpLabels = extractMenuLabelsAndCheckSeparators(localUpMenu);
+        assertTrue(localUpLabels.contains(newFolderLabel), "本地 .. 右键菜单应包含当前目录「新建文件夹...」");
+        assertTrue(localUpLabels.contains(newFileLabel), "本地 .. 右键菜单应包含当前目录「新建文件...」");
+    }
+
+    private static List<String> extractMenuLabelsAndCheckSeparators(JPopupMenu menu) {
+        List<String> labels = new ArrayList<>();
+        boolean prevWasSeparator = true;
+        for (int i = 0; i < menu.getComponentCount(); i++) {
+            Component comp = menu.getComponent(i);
+            if (comp instanceof JSeparator) {
+                assertFalse(prevWasSeparator, "右键菜单不应出现连续或首部冗余分割线");
+                prevWasSeparator = true;
+            } else if (comp instanceof JMenuItem item) {
+                labels.add(item.getText());
+                prevWasSeparator = false;
+            }
+        }
+        assertFalse(prevWasSeparator, "右键菜单末尾不应存在多余分割线");
+        return labels;
     }
 }

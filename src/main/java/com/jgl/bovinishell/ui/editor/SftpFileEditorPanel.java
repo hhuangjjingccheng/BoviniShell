@@ -7,6 +7,8 @@ import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.mcp.logging.McpLogAnalyzer;
+import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ssh.SftpService;
@@ -90,6 +92,13 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
     private JTextField searchField;
     private JCheckBox matchCaseCheck;
 
+    private JPanel logInspectorBar;
+    private JComboBox<McpLogAnalyzer.LogFilterMode> logFilterCombo;
+    private JCheckBox wordWrapCheck;
+    private JLabel logSummaryLabel;
+    private String fullLogContent = "";
+    private McpLogAnalyzer.LogFilterMode activeLogFilter = McpLogAnalyzer.LogFilterMode.ALL;
+
     private boolean dirty = false;
     private boolean isLoading = false;
     private Consumer<Boolean> onDirtyStateChanged;
@@ -120,8 +129,10 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         initComponents();
         setupShortcuts();
         DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+        DialogWallpaperSupport.syncAreaGlassStyle(logInspectorBar, AreaType.TERMINAL);
         this.wallpaperChangeListener = () -> {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+            DialogWallpaperSupport.syncAreaGlassStyle(logInspectorBar, AreaType.TERMINAL);
             repaint();
         };
         AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
@@ -129,7 +140,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
     }
 
     /**
-     * 构造本地文件（如 Git 工作区 JSON 配置文件）在线查看与编辑器面板。
+     * 构造本地文件（如 Git 工作区 JSON 配置文件、MCP 按天操作日志）在线查看与编辑器面板。
      *
      * @param localFile       本地文件
      * @param onSavedCallback 保存成功后的回调（可为空）
@@ -151,12 +162,18 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         initComponents();
         setupShortcuts();
         DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+        DialogWallpaperSupport.syncAreaGlassStyle(logInspectorBar, AreaType.TERMINAL);
         this.wallpaperChangeListener = () -> {
             DialogWallpaperSupport.syncAreaGlassStyle(searchBar, AreaType.TERMINAL);
+            DialogWallpaperSupport.syncAreaGlassStyle(logInspectorBar, AreaType.TERMINAL);
             repaint();
         };
         AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
         loadFile();
+    }
+
+    private boolean isLogFile() {
+        return fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".log");
     }
 
     private void initComponents() {
@@ -167,9 +184,12 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
 
-        // 顶栏左侧：图标 + 文件名 + 远程路径 + [未保存] 徽标 (垂直居中对齐)
-        JPanel leftHeader = new JPanel(new GridBagLayout());
+        // 顶栏左侧：图标 + 文件名 + [未保存] 徽标 (固定宽度) + 路径 (弹性省略，避免与右侧图标重叠)
+        JPanel leftHeader = new JPanel(new BorderLayout(6, 0));
         leftHeader.setOpaque(false);
+
+        JPanel titleGroup = new JPanel(new GridBagLayout());
+        titleGroup.setOpaque(false);
 
         JLabel fileIcon = new JLabel(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
         fileIcon.setVerticalAlignment(SwingConstants.CENTER);
@@ -185,30 +205,34 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         dirtyBadgeLabel.setVisible(false);
         dirtyBadgeLabel.setVerticalAlignment(SwingConstants.CENTER);
 
+        GridBagConstraints gbcLeft = new GridBagConstraints();
+        gbcLeft.gridy = 0;
+        gbcLeft.anchor = GridBagConstraints.CENTER;
+        gbcLeft.insets = new Insets(0, 0, 0, 6);
+        titleGroup.add(fileIcon, gbcLeft);
+        titleGroup.add(nameLabel, gbcLeft);
+        gbcLeft.insets = new Insets(0, 0, 0, 0);
+        titleGroup.add(dirtyBadgeLabel, gbcLeft);
+
         JLabel pathLabel = new JLabel(remotePath);
         pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         pathLabel.setToolTipText((localFile != null ? "本地路径: " : "远程路径: ") + remotePath);
         pathLabel.setVerticalAlignment(SwingConstants.CENTER);
+        pathLabel.setMinimumSize(new Dimension(0, 16));
 
-        GridBagConstraints gbcLeft = new GridBagConstraints();
-        gbcLeft.gridy = 0;
-        gbcLeft.anchor = GridBagConstraints.CENTER;
-        gbcLeft.insets = new Insets(0, 0, 0, 6);
-        leftHeader.add(fileIcon, gbcLeft);
-        leftHeader.add(nameLabel, gbcLeft);
-        leftHeader.add(dirtyBadgeLabel, gbcLeft);
-        gbcLeft.insets = new Insets(0, 2, 0, 0);
-        leftHeader.add(pathLabel, gbcLeft);
+        leftHeader.add(titleGroup, BorderLayout.WEST);
+        leftHeader.add(pathLabel, BorderLayout.CENTER);
 
-        // 顶栏右侧操作按钮组：远端文件展示保存、刷新重载、快速查找；本地文件（含 Git 托管配置）仅保留快速查找
+        // 顶栏右侧操作按钮组：远端文件展示保存、刷新重载、快速查找；本地日志保留刷新重载与快速查找
         JPanel rightHeader = new JPanel(new GridBagLayout());
         rightHeader.setOpaque(false);
 
         saveBtn = createHeaderBtn(AppIcons.UPLOAD, "保存文件到服务器 (Ctrl+S / ⌘+S)");
         saveBtn.addActionListener(e -> saveFile());
 
-        reloadBtn = createHeaderBtn(AppIcons.REFRESH, "从远程服务器重新载入最新文件内容");
+        reloadBtn = createHeaderBtn(AppIcons.REFRESH,
+                localFile != null ? "从磁盘重新载入最新日志内容" : "从远程服务器重新载入最新文件内容");
         reloadBtn.addActionListener(e -> reloadFile());
 
         findBtn = createHeaderBtn(AppIcons.SEARCH, "快速查找 (Ctrl+F / ⌘+F)");
@@ -219,7 +243,12 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         gbcRight.anchor = GridBagConstraints.CENTER;
         if (localFile != null) {
             saveBtn.setVisible(false);
-            reloadBtn.setVisible(false);
+            if (isLogFile()) {
+                gbcRight.insets = new Insets(0, 0, 0, 4);
+                rightHeader.add(reloadBtn, gbcRight);
+            } else {
+                reloadBtn.setVisible(false);
+            }
         } else {
             gbcRight.insets = new Insets(0, 0, 0, 4);
             rightHeader.add(saveBtn, gbcRight);
@@ -228,13 +257,19 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         gbcRight.insets = new Insets(0, 0, 0, 0);
         rightHeader.add(findBtn, gbcRight);
 
-        headerPanel.add(leftHeader, BorderLayout.WEST);
+        headerPanel.add(leftHeader, BorderLayout.CENTER);
         headerPanel.add(rightHeader, BorderLayout.EAST);
         add(headerPanel, BorderLayout.NORTH);
 
         // 2. 中央编辑区
         textArea = new JTextArea();
-        FallbackTextAreaUI.applyShellSyntax(textArea);
+        if (isLogFile()) {
+            FallbackTextAreaUI.applyLogSyntax(textArea);
+            textArea.setLineWrap(true);
+            textArea.setWrapStyleWord(true);
+        } else {
+            FallbackTextAreaUI.applyShellSyntax(textArea);
+        }
         textArea.setFont(FontUtils.getTerminalFont(Font.PLAIN, 13f));
         textArea.setTabSize(4);
         textArea.setBackground(ThemeUtils.getCardBackgroundColor());
@@ -267,12 +302,19 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             scrollPane.getRowHeader().setOpaque(false);
         }
 
-        // 搜索工具条
+        // SRE 日志巡检条 + 搜索工具条
+        initLogInspectorBar();
         initSearchBar();
+
+        JPanel northBars = new JPanel();
+        northBars.setLayout(new BoxLayout(northBars, BoxLayout.Y_AXIS));
+        northBars.setOpaque(false);
+        northBars.add(logInspectorBar);
+        northBars.add(searchBar);
 
         JPanel centerPanel = new JPanel(new BorderLayout());
         centerPanel.setOpaque(false);
-        centerPanel.add(searchBar, BorderLayout.NORTH);
+        centerPanel.add(northBars, BorderLayout.NORTH);
         centerPanel.add(scrollPane, BorderLayout.CENTER);
         add(centerPanel, BorderLayout.CENTER);
 
@@ -343,6 +385,12 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         if (searchBar != null) {
             searchBar.setBackground(cardBg);
         }
+        if (logInspectorBar != null) {
+            logInspectorBar.setBackground(cardBg);
+        }
+        if (logSummaryLabel != null && muted != null) {
+            logSummaryLabel.setForeground(muted);
+        }
         if (dirtyBadgeLabel != null) {
             dirtyBadgeLabel.setForeground(ThemeUtils.getDangerColor());
         }
@@ -356,6 +404,193 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             gutter.repaint();
         }
         repaint();
+    }
+
+    private void initLogInspectorBar() {
+        logInspectorBar = new JPanel(new BorderLayout(12, 0));
+        logInspectorBar.setBackground(ThemeUtils.getCardBackgroundColor());
+        logInspectorBar.setOpaque(false);
+        logInspectorBar.setBorder(BorderFactory.createCompoundBorder(
+                ThemeUtils.createDynamicMatteBorder(0, 0, 1, 0, ThemeUtils::getHeaderSeparatorColor),
+                new EmptyBorder(3, 8, 3, 10)
+        ));
+        logInspectorBar.setVisible(isLogFile());
+
+        JPanel leftControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        leftControls.setOpaque(false);
+
+        JLabel filterLbl = new JLabel("视图:");
+        filterLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        filterLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+
+        logFilterCombo = new JComboBox<>(McpLogAnalyzer.LogFilterMode.values());
+        logFilterCombo.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        logFilterCombo.setFocusable(false);
+        logFilterCombo.addActionListener(e -> {
+            McpLogAnalyzer.LogFilterMode selected = (McpLogAnalyzer.LogFilterMode) logFilterCombo.getSelectedItem();
+            if (selected != null && selected != activeLogFilter) {
+                setLogFilterMode(selected);
+            }
+        });
+
+        JButton prevErrBtn = new JButton("▲ 上条异常");
+        prevErrBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        prevErrBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        prevErrBtn.setFocusable(false);
+        prevErrBtn.setToolTipText("跳转到上一条异常 / 告警 / 鉴权拦截日志");
+        prevErrBtn.addActionListener(e -> jumpToNextError(false));
+
+        JButton nextErrBtn = new JButton("▼ 下条异常");
+        nextErrBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        nextErrBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        nextErrBtn.setFocusable(false);
+        nextErrBtn.setToolTipText("跳转到下一条异常 / 告警 / 鉴权拦截日志");
+        nextErrBtn.addActionListener(e -> jumpToNextError(true));
+
+        JButton tailBtn = new JButton("跳至最新");
+        tailBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        tailBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        tailBtn.setFocusable(false);
+        tailBtn.setToolTipText("滚动到日志最底部查看最新记录");
+        tailBtn.addActionListener(e -> jumpToLogTail());
+
+        wordWrapCheck = new JCheckBox("自动换行", isLogFile());
+        wordWrapCheck.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        wordWrapCheck.setOpaque(false);
+        wordWrapCheck.setFocusable(false);
+        wordWrapCheck.addActionListener(e -> {
+            boolean wrap = wordWrapCheck.isSelected();
+            textArea.setLineWrap(wrap);
+            textArea.setWrapStyleWord(wrap);
+            if (gutter != null) {
+                SwingUtilities.invokeLater(gutter::syncSize);
+            }
+        });
+
+        leftControls.add(filterLbl);
+        leftControls.add(logFilterCombo);
+        leftControls.add(prevErrBtn);
+        leftControls.add(nextErrBtn);
+        leftControls.add(tailBtn);
+        leftControls.add(wordWrapCheck);
+
+        logSummaryLabel = new JLabel("");
+        logSummaryLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        logSummaryLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        logSummaryLabel.setHorizontalAlignment(SwingConstants.RIGHT);
+        logSummaryLabel.setMinimumSize(new Dimension(0, 16));
+        logSummaryLabel.setBorder(new EmptyBorder(0, 8, 0, 0));
+
+        logInspectorBar.add(leftControls, BorderLayout.WEST);
+        logInspectorBar.add(logSummaryLabel, BorderLayout.CENTER);
+    }
+
+    /**
+     * 切换日志查看器的过滤视图（不会修改磁盘原文件；非全量视图下自动锁定只读以防误改写）。
+     */
+    public void setLogFilterMode(McpLogAnalyzer.LogFilterMode mode) {
+        McpLogAnalyzer.LogFilterMode effective = mode != null ? mode : McpLogAnalyzer.LogFilterMode.ALL;
+        this.activeLogFilter = effective;
+        if (logFilterCombo != null && logFilterCombo.getSelectedItem() != effective) {
+            logFilterCombo.setSelectedItem(effective);
+        }
+        if (!isLogFile()) {
+            return;
+        }
+        String display = (effective == McpLogAnalyzer.LogFilterMode.ALL)
+                ? fullLogContent
+                : McpLogAnalyzer.filterContent(fullLogContent, effective);
+        boolean prevLoading = isLoading;
+        isLoading = true;
+        try {
+            textArea.setEditable(effective == McpLogAnalyzer.LogFilterMode.ALL);
+            textArea.setText(display);
+            textArea.setCaretPosition(0);
+            updateCaretPosition();
+            if (gutter != null) {
+                SwingUtilities.invokeLater(gutter::syncSize);
+            }
+            if (effective == McpLogAnalyzer.LogFilterMode.ALL) {
+                statusLabel.setText("已恢复完整日志视图");
+            } else {
+                statusLabel.setText("当前过滤视图: " + effective.getDisplayName() + "（只读预览，双击审计卡片自动恢复全量）");
+            }
+        } finally {
+            isLoading = prevLoading;
+        }
+    }
+
+    public McpLogAnalyzer.LogFilterMode getLogFilterMode() {
+        return activeLogFilter;
+    }
+
+    public boolean isLogInspectorBarVisible() {
+        return logInspectorBar != null && logInspectorBar.isVisible();
+    }
+
+    /**
+     * 在当前显示的日志中跳转到上一条或下一条异常 / 告警 / 拦截条目，并高亮整个条目块。
+     */
+    public boolean jumpToNextError(boolean forward) {
+        if (textArea == null) {
+            return false;
+        }
+        String text = textArea.getText();
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        int currentLine = 0;
+        try {
+            currentLine = textArea.getLineOfOffset(textArea.getCaretPosition());
+        } catch (Exception ignored) {
+        }
+        int targetLine = McpLogAnalyzer.findNextErrorOrWarnLine(text, currentLine, forward);
+        if (targetLine < 0) {
+            statusLabel.setText("当前日志中未发现异常或告警记录");
+            return false;
+        }
+        try {
+            String[] lines = text.replace("\r\n", "\n").split("\n", -1);
+            int endLine = Math.clamp(McpOperationFileLogger.findBlockEndLine(lines, targetLine), targetLine, Math.max(0, textArea.getLineCount() - 1));
+            int selStart = textArea.getLineStartOffset(targetLine);
+            int selEnd = textArea.getLineEndOffset(endLine);
+            if (selEnd > selStart && selEnd <= text.length() && text.charAt(selEnd - 1) == '\n') {
+                selEnd--;
+            }
+            if (selEnd > selStart) {
+                textArea.setCaretPosition(selEnd);
+                textArea.moveCaretPosition(selStart);
+            } else {
+                textArea.setCaretPosition(selStart);
+            }
+            updateCaretPosition();
+            statusLabel.setText("已定位至异常/告警日志第 " + (targetLine + 1) + " 行");
+            SwingUtilities.invokeLater(() -> scrollOffsetIntoView(selStart));
+            return true;
+        } catch (Exception e) {
+            log.debug("跳转异常日志失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private void jumpToLogTail() {
+        if (textArea == null) {
+            return;
+        }
+        int len = textArea.getDocument().getLength();
+        textArea.setCaretPosition(len);
+        updateCaretPosition();
+        SwingUtilities.invokeLater(() -> scrollOffsetIntoView(len));
+    }
+
+    private void refreshLogSummary(String rawContent) {
+        this.fullLogContent = rawContent != null ? rawContent : "";
+        if (logSummaryLabel != null && isLogFile()) {
+            McpLogAnalyzer.LogSummary summary = McpLogAnalyzer.summarize(this.fullLogContent);
+            String badge = summary.formatBadgeText();
+            logSummaryLabel.setText(badge);
+            logSummaryLabel.setToolTipText(badge);
+        }
     }
 
     private void initSearchBar() {
@@ -540,7 +775,12 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 String content = localFile.isFile()
                         ? java.nio.file.Files.readString(localFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)
                         : "";
-                textArea.setText(content);
+                refreshLogSummary(content);
+                String displayContent = (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL)
+                        ? McpLogAnalyzer.filterContent(content, activeLogFilter)
+                        : content;
+                textArea.setEditable(!isLogFile() || activeLogFilter == McpLogAnalyzer.LogFilterMode.ALL);
+                textArea.setText(displayContent);
                 textArea.setCaretPosition(0);
                 undoManager.discardAllEdits();
                 setDirty(false);
@@ -549,6 +789,9 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
                 updateCaretPosition();
                 findAndInitGitTracking(content);
+                if (gutter != null) {
+                    SwingUtilities.invokeLater(gutter::syncSize);
+                }
             } catch (Exception ex) {
                 statusLabel.setText("加载文件失败: " + ex.getMessage());
             } finally {
@@ -571,7 +814,12 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         activeSftp.readTextFile(remotePath).thenAccept(content -> {
             SwingUtilities.invokeLater(() -> {
                 isLoading = false;
-                textArea.setText(content);
+                refreshLogSummary(content);
+                String displayContent = (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL)
+                        ? McpLogAnalyzer.filterContent(content, activeLogFilter)
+                        : content;
+                textArea.setEditable(!isLogFile() || activeLogFilter == McpLogAnalyzer.LogFilterMode.ALL);
+                textArea.setText(displayContent);
                 textArea.setCaretPosition(0);
                 undoManager.discardAllEdits();
                 setDirty(false);
@@ -611,6 +859,10 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
 
     public void saveFile() {
         if (isLoading) return;
+        if (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL) {
+            ToastUtils.showToast(this, "当前处于日志过滤只读视图，请切回“全部日志”后再保存");
+            return;
+        }
         if (localFile != null) {
             CompletableFuture.runAsync(() -> {
                 try {
@@ -745,6 +997,10 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
      * @return true 保存成功；false 保存失败
      */
     public boolean saveFileSync() {
+        if (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL) {
+            ToastUtils.showToast(this, "当前处于日志过滤只读视图，请切回“全部日志”后再保存");
+            return false;
+        }
         if (localFile != null) {
             try {
                 String content = textArea.getText();
@@ -1018,17 +1274,27 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         if (textArea == null) {
             return false;
         }
+        // 若用户处于日志过滤视图，跳转审计区间前自动恢复全量日志以保证行号与锚点 100% 精确
+        if (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL) {
+            setLogFilterMode(McpLogAnalyzer.LogFilterMode.ALL);
+        }
         String text = textArea.getText();
         if (text == null || text.isEmpty()) {
             return false;
         }
         try {
             int lineCount = Math.max(1, textArea.getLineCount());
+            String[] lines = text.replace("\r\n", "\n").split("\n", -1);
             int resolvedStartLine = -1;
             if (startMarker != null && !startMarker.isBlank()) {
                 int matchIdx = text.indexOf(startMarker);
                 if (matchIdx >= 0) {
-                    resolvedStartLine = textArea.getLineOfOffset(matchIdx);
+                    int matchedLine = textArea.getLineOfOffset(matchIdx);
+                    resolvedStartLine = Math.clamp(
+                            McpOperationFileLogger.findBlockStartLine(lines, matchedLine),
+                            0,
+                            lineCount - 1
+                    );
                 }
             }
             if (resolvedStartLine < 0 && startLine > 0) {
@@ -1044,9 +1310,8 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 int lastMatchIdx = text.lastIndexOf(effectiveEndMarker);
                 if (lastMatchIdx >= 0) {
                     int lastHeaderLine = textArea.getLineOfOffset(lastMatchIdx);
-                    String[] lines = text.replace("\r\n", "\n").split("\n", -1);
                     resolvedEndLine = Math.clamp(
-                            com.jgl.bovinishell.mcp.logging.McpOperationFileLogger.findBlockEndLine(lines, lastHeaderLine),
+                            McpOperationFileLogger.findBlockEndLine(lines, lastHeaderLine),
                             resolvedStartLine,
                             lineCount - 1
                     );

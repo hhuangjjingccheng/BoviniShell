@@ -389,8 +389,9 @@ public class EmbeddedMcpHttpServer {
             exchange.close();
             return;
         }
-        if (!verifyAuth(exchange)) {
-            sendUnauthorized(exchange);
+        String authFailure = verifyAuthReason(exchange);
+        if (authFailure != null) {
+            sendUnauthorized(exchange, authFailure);
             return;
         }
         if ("DELETE".equalsIgnoreCase(method)) {
@@ -427,8 +428,7 @@ public class EmbeddedMcpHttpServer {
             sendJson(exchange, 413, errJson);
             return;
         }
-        String mcpSessionId = exchange.getRequestHeaders().getFirst("Mcp-Session-Id");
-        String clientId = (mcpSessionId != null && !mcpSessionId.isBlank()) ? mcpSessionId.trim() : "http-client";
+        String clientId = resolveRpcClientLabel(exchange);
         String responseJson = dispatcher.handleRawJson(requestBody, clientId);
         if (responseJson == null) {
             exchange.sendResponseHeaders(202, -1);
@@ -459,8 +459,9 @@ public class EmbeddedMcpHttpServer {
 
     private void handleSseConnect(HttpExchange exchange) throws IOException {
         applyCorsHeaders(exchange);
-        if (!verifyAuth(exchange)) {
-            sendUnauthorized(exchange);
+        String authFailure = verifyAuthReason(exchange);
+        if (authFailure != null) {
+            sendUnauthorized(exchange, authFailure);
             return;
         }
         String sessionId = UUID.randomUUID().toString();
@@ -504,8 +505,9 @@ public class EmbeddedMcpHttpServer {
             exchange.close();
             return;
         }
-        if (!verifyAuth(exchange)) {
-            sendUnauthorized(exchange);
+        String authFailure = verifyAuthReason(exchange);
+        if (authFailure != null) {
+            sendUnauthorized(exchange, authFailure);
             return;
         }
         String sessionId = extractQueryParam(exchange.getRequestURI(), "sessionId");
@@ -553,12 +555,12 @@ public class EmbeddedMcpHttpServer {
         sendJson(exchange, 200, JsonRpcMessage.gson().toJson(health));
     }
 
-    private boolean verifyAuth(HttpExchange exchange) {
+    private String verifyAuthReason(HttpExchange exchange) {
         // 1. 防御外部网页未授权跨站调用 (CORS / Origin 校验)
         String origin = exchange.getRequestHeaders().getFirst("Origin");
         if (origin != null && !isAllowedOrigin(origin)) {
             log.warn("拒绝非受信 Origin 跨域请求: {}", origin);
-            return false;
+            return "disallowed_origin";
         }
 
         // 2. 防御 DNS Rebinding 攻击 (Host 标头校验)
@@ -567,7 +569,7 @@ public class EmbeddedMcpHttpServer {
             String cleanHost = host.split(":")[0].trim().toLowerCase(Locale.ROOT);
             if (!"localhost".equals(cleanHost) && !"127.0.0.1".equals(cleanHost) && !"[::1]".equals(cleanHost)) {
                 log.warn("拒绝非法 Host (疑似 DNS Rebinding 攻击): {}", host);
-                return false;
+                return "invalid_host";
             }
         }
 
@@ -589,20 +591,22 @@ public class EmbeddedMcpHttpServer {
             log.debug("读取 MCP 鉴权配置异常: {}", e.getMessage());
         }
         if (expectedToken == null || expectedToken.isBlank()) {
-            return false;
+            return "server_token_unconfigured";
         }
 
         byte[] expectedBytes = expectedToken.getBytes(StandardCharsets.UTF_8);
+        boolean providedAnyCredential = false;
 
         // 3. 检查 Authorization: Bearer <token> 请求头 (恒定时间防时序攻击)
         String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
-        if (authHeader != null) {
+        if (authHeader != null && !authHeader.isBlank()) {
+            providedAnyCredential = true;
             String trimmed = authHeader.trim();
             if (trimmed.regionMatches(true, 0, "Bearer ", 0, 7)) {
                 String bearer = trimmed.substring(7).trim();
                 byte[] bearerBytes = bearer.getBytes(StandardCharsets.UTF_8);
                 if (MessageDigest.isEqual(expectedBytes, bearerBytes)) {
-                    return true;
+                    return null;
                 }
             }
         }
@@ -610,10 +614,20 @@ public class EmbeddedMcpHttpServer {
         // 4. 兼容 URL Query 参数 ?token=<token>
         String queryToken = extractQueryParam(exchange.getRequestURI(), "token");
         if (queryToken != null) {
+            providedAnyCredential = true;
             byte[] queryBytes = queryToken.getBytes(StandardCharsets.UTF_8);
-            return MessageDigest.isEqual(expectedBytes, queryBytes);
+            if (MessageDigest.isEqual(expectedBytes, queryBytes)) {
+                return null;
+            }
         }
-        return false;
+
+        String reqPath = exchange.getRequestURI() != null && exchange.getRequestURI().getPath() != null
+                ? exchange.getRequestURI().getPath()
+                : "";
+        if (!providedAnyCredential && reqPath.contains("/.well-known/")) {
+            return "oauth_discovery_probe";
+        }
+        return providedAnyCredential ? "invalid_token" : "missing_token";
     }
 
     private boolean isAllowedOrigin(String origin) {
@@ -655,12 +669,12 @@ public class EmbeddedMcpHttpServer {
         }
     }
 
-    private void sendUnauthorized(HttpExchange exchange) throws IOException {
+    private void sendUnauthorized(HttpExchange exchange, String reason) throws IOException {
         String errJson = JsonRpcMessage.gson().toJson(
                 JsonRpcMessage.createError(null, JsonRpcMessage.ERR_SECURITY_REJECTED, "Unauthorized: invalid or missing MCP Bearer token"));
         String origin = exchange.getRequestHeaders().getFirst("Origin");
         String host = exchange.getRequestHeaders().getFirst("Host");
-        String inputMeta = "uri=" + resolveSanitizedTarget(exchange)
+        String inputMeta = "reason=" + (reason != null ? reason : "unauthorized")
                 + (host != null ? ", host=" + host : "")
                 + (origin != null ? ", origin=" + origin : "");
         operationLogger.logTransportEvent("HTTP_AUTH", resolveRemoteClient(exchange), exchange.getRequestMethod(),
@@ -672,7 +686,31 @@ public class EmbeddedMcpHttpServer {
         if (exchange == null || exchange.getRemoteAddress() == null) {
             return "http-client";
         }
-        return exchange.getRemoteAddress().toString();
+        InetSocketAddress addr = exchange.getRemoteAddress();
+        String host = addr.getAddress() != null ? addr.getAddress().getHostAddress() : addr.getHostString();
+        return host + ":" + addr.getPort();
+    }
+
+    private static String resolveRpcClientLabel(HttpExchange exchange) {
+        if (exchange == null) {
+            return "http-client";
+        }
+        String mcpSessionId = exchange.getRequestHeaders().getFirst("Mcp-Session-Id");
+        if (mcpSessionId != null && !mcpSessionId.isBlank()) {
+            return mcpSessionId.trim();
+        }
+        String remote = resolveRemoteClient(exchange);
+        String ua = exchange.getRequestHeaders().getFirst("User-Agent");
+        if (ua != null && !ua.isBlank()) {
+            String token = ua.trim().split("\\s+")[0];
+            if (token.length() > 28) {
+                token = token.substring(0, 28);
+            }
+            if (!token.isBlank()) {
+                return token + "@" + remote;
+            }
+        }
+        return remote;
     }
 
     private static String resolveSanitizedTarget(HttpExchange exchange) {

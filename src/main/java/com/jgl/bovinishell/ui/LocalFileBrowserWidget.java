@@ -634,6 +634,14 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
     }
 
     private void showItemContextMenu(MouseEvent e, LocalFileItem item) {
+        JPopupMenu menu = buildItemContextMenu(item);
+        menu.show(e.getComponent(), e.getX(), e.getY());
+    }
+
+    /**
+     * 构建文件/文件夹项右键弹出菜单（含当前目录的新建文件夹/新建文件入口，避免无空白区域时无法在当前目录新建）
+     */
+    public JPopupMenu buildItemContextMenu(LocalFileItem item) {
         JPopupMenu menu = new JPopupMenu();
         boolean isUp = item.isUpFolder();
 
@@ -669,11 +677,18 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
                     AppIcons.MINUS, evt -> deleteSelected()));
         }
 
+        // 在当前目录新建文件夹 / 新建文件（无空白区域可右键时仍可操作）
+        menu.addSeparator();
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FOLDER),
+                AppIcons.FOLDER, evt -> createNewFolder()));
+        menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_NEW_FILE),
+                AppIcons.FILE, evt -> createNewFile()));
+
         menu.addSeparator();
         menu.add(PopupMenuUtils.createMenuItem(I18nUtils.getString(I18nKeys.SFTP_MENU_REFRESH),
                 AppIcons.REFRESH, evt -> refresh()));
 
-        menu.show(e.getComponent(), e.getX(), e.getY());
+        return menu;
     }
 
     private void showBlankContextMenu(MouseEvent e) {
