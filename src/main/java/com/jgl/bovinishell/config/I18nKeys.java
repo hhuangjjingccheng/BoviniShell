@@ -973,6 +973,17 @@ public interface I18nKeys {
     String RAG_PLACEHOLDER_BTN_APPLY = "rag.placeholder.btn.apply";
     String RAG_BTN_OPEN_SOURCE = "rag.btn.open.source";
     String RAG_BTN_NEW_RUNBOOK = "rag.btn.new.runbook";
+    String RAG_NEW_DIALOG_TITLE = "rag.new.dialog.title";
+    String RAG_NEW_DIALOG_TITLE_LABEL = "rag.new.dialog.title.label";
+    String RAG_NEW_DIALOG_TITLE_PLACEHOLDER = "rag.new.dialog.title.placeholder";
+    String RAG_NEW_DIALOG_TAGS_LABEL = "rag.new.dialog.tags.label";
+    String RAG_NEW_DIALOG_TAGS_PLACEHOLDER = "rag.new.dialog.tags.placeholder";
+    String RAG_NEW_DIALOG_CONTENT_LABEL = "rag.new.dialog.content.label";
+    String RAG_NEW_DIALOG_BTN_CREATE = "rag.new.dialog.btn.create";
+    String RAG_NEW_DIALOG_TITLE_REQUIRED = "rag.new.dialog.title.required";
+    String RAG_NEW_DIALOG_SHORTCUT_HINT = "rag.new.dialog.shortcut.hint";
+    String RAG_TOAST_CREATED = "rag.toast.created";
+    String RAG_TOAST_CREATE_FAILED = "rag.toast.create.failed";
     String RAG_STATUS_READY = "rag.status.ready";
     String RAG_STATUS_INDEXING = "rag.status.indexing";
     String RAG_STATUS_EMPTY = "rag.status.empty";

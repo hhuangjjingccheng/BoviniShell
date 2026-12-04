@@ -68,6 +68,7 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -83,6 +84,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
 
     private JLabel headerTitleLabel;
     private JButton reindexBtn;
+    private JButton newRunbookBtn;
     private JButton openFolderBtn;
     private JTextField searchField;
     private JButton searchBtn;
@@ -131,9 +133,12 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         headerActions.setOpaque(false);
 
         reindexBtn = createHeaderIconButton(AppIcons.REFRESH, I18nKeys.RAG_BTN_REINDEX);
+        newRunbookBtn = createHeaderIconButton(AppIcons.ADD_ROUNDED, I18nKeys.RAG_BTN_NEW_RUNBOOK);
         openFolderBtn = createHeaderIconButton(AppIcons.FOLDER, I18nKeys.RAG_BTN_OPEN_FOLDER);
 
         headerActions.add(reindexBtn);
+        headerActions.add(Box.createHorizontalStrut(2));
+        headerActions.add(newRunbookBtn);
         headerActions.add(Box.createHorizontalStrut(2));
         headerActions.add(openFolderBtn);
         headerPanel.add(headerActions, BorderLayout.EAST);
@@ -242,6 +247,8 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
                 reindexBtn.setEnabled(true);
             }
         });
+
+        newRunbookBtn.addActionListener(e -> handleCreateNewRunbook());
 
         openFolderBtn.addActionListener(e -> {
             HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
@@ -506,11 +513,65 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         return false;
     }
 
-    private static void openSourceInEditor(KnowledgeChunk chunk) {
+    private void handleCreateNewRunbook() {
+        NewRunbookDialog.showDialog(this).ifPresent(draft -> {
+            HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
+            if (engine == null) {
+                return;
+            }
+            newRunbookBtn.setEnabled(false);
+            String activeQuery = searchField.getText().strip();
+            updateFooterStatusText(I18nUtils.getString(I18nKeys.RAG_STATUS_INDEXING));
+            AppExecutors.executeVirtual(() -> {
+                try {
+                    Path created = engine.createRunbook(
+                            draft.title(), draft.markdownBody(), draft.tags());
+                    int chunks = engine.getIndexedChunkCount();
+                    int docs = engine.getIndexedDocCount();
+                    List<RagSearchHit> hits = engine.search(
+                            activeQuery.isEmpty() ? draft.title() : activeQuery, 8);
+                    SwingUtilities.invokeLater(() -> {
+                        newRunbookBtn.setEnabled(true);
+                        updateFooterStatusText(I18nUtils.getMessage(I18nKeys.RAG_STATUS_READY, chunks, docs));
+                        renderHits(hits);
+                        Window w = SwingUtilities.getWindowAncestor(this);
+                        ToastUtils.showToast(w != null ? w : this,
+                                I18nUtils.getMessage(I18nKeys.RAG_TOAST_CREATED, created.getFileName().toString()));
+                        EventBusManager.post(new OpenLocalFileEvent(created.toFile(), this::rebuildIndexAndRefreshUi));
+                    });
+                } catch (Exception ex) {
+                    log.warn("Failed to create runbook [{}]: {}", draft.title(), ex.getMessage());
+                    SwingUtilities.invokeLater(() -> {
+                        newRunbookBtn.setEnabled(true);
+                        int chunks = engine.getIndexedChunkCount();
+                        int docs = engine.getIndexedDocCount();
+                        updateFooterStatusText(I18nUtils.getMessage(I18nKeys.RAG_STATUS_READY, chunks, docs));
+                        Window w = SwingUtilities.getWindowAncestor(this);
+                        ToastUtils.showToast(w != null ? w : this,
+                                I18nUtils.getMessage(I18nKeys.RAG_TOAST_CREATE_FAILED, ex.getMessage()));
+                    });
+                }
+            });
+        });
+    }
+
+    private void rebuildIndexAndRefreshUi() {
+        HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
+        if (engine == null) {
+            return;
+        }
+        engine.rebuildIndexAsync().thenAccept(chunks -> SwingUtilities.invokeLater(() -> {
+            updateFooterStatusText(I18nUtils.getMessage(
+                    I18nKeys.RAG_STATUS_READY, chunks, engine.getIndexedDocCount()));
+            triggerSearch();
+        }));
+    }
+
+    private void openSourceInEditor(KnowledgeChunk chunk) {
         File file = new File(chunk.sourcePath());
         if (file.isFile()) {
             EventBusManager.post(new OpenLocalFileEvent(
-                    file, chunk.startLine(), chunk.endLine(), null, null, 1));
+                    file, this::rebuildIndexAndRefreshUi, chunk.startLine(), chunk.endLine(), null, null, 1));
         }
     }
 
@@ -534,6 +595,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         headerTitleLabel.setForeground(resolvePrimaryTextColor());
         headerTitleLabel.setIcon(null);
         reindexBtn.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
+        newRunbookBtn.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL));
         openFolderBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         searchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_SMALL));
         statusFooterArea.setForeground(resolveSecondaryTextColor());

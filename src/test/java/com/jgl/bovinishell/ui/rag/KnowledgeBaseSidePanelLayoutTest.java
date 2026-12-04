@@ -1,8 +1,10 @@
 package com.jgl.bovinishell.ui.rag;
 
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.rag.model.KnowledgeChunk;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
 import com.jgl.bovinishell.rag.model.RagSourceType;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -82,12 +84,19 @@ class KnowledgeBaseSidePanelLayoutTest {
             Container headerActions = (Container) headerLayout.getLayoutComponent(BorderLayout.EAST);
             assertNull(titleLabel.getIcon(), "运维知识库标题栏不应携带冗余图标");
             List<JButton> headerButtons = collectButtons(headerActions);
-            assertEquals(2, headerButtons.size(), "顶栏右侧应保留刷新与目录两个操作按钮");
+            assertEquals(3, headerButtons.size(), "顶栏右侧应依次保留重建索引、新增知识手册(+)、打开知识目录三个操作按钮");
+            assertEquals(I18nUtils.getString(I18nKeys.RAG_BTN_REINDEX), headerButtons.get(0).getToolTipText());
+            assertEquals(I18nUtils.getString(I18nKeys.RAG_BTN_NEW_RUNBOOK), headerButtons.get(1).getToolTipText(),
+                    "新增(+)按钮必须位于重建索引与打开知识目录中间");
+            assertEquals(I18nUtils.getString(I18nKeys.RAG_BTN_OPEN_FOLDER), headerButtons.get(2).getToolTipText());
+            assertTrue(headerButtons.get(0).getX() < headerButtons.get(1).getX()
+                    && headerButtons.get(1).getX() < headerButtons.get(2).getX(),
+                    "三个顶栏按钮须按 重建索引 -> 新增(+) -> 打开目录 从左到右排列");
             double headerActionsMidY = headerActions.getHeight() / 2.0;
             for (JButton hBtn : headerButtons) {
                 double btnMidY = hBtn.getY() + hBtn.getHeight() / 2.0;
                 assertTrue(Math.abs(btnMidY - headerActionsMidY) <= 1.0,
-                        "右侧刷新与目录按钮必须在标题栏区域内严格垂直居中");
+                        "右侧三个操作按钮必须在标题栏区域内严格垂直居中");
             }
 
             JScrollPane scroll = panel.getScrollPaneForTest();

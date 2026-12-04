@@ -366,19 +366,39 @@ public class HybridRagQueryEngine implements AutoCloseable {
 
     /**
      * 安全沉淀保存一篇私有 Markdown Runbook 文档（强制执行凭据脱敏、路径防穿越清洗与原子写盘）并即时刷新索引。
+     * 同名 slug 会覆盖更新（适用于 MCP 幂等沉淀）。
      */
     public Path saveRunbook(String title, String markdownBody, List<String> tags) throws IOException {
+        return writeRunbookInternal(title, markdownBody, tags, false);
+    }
+
+    /**
+     * 新增一篇私有 Markdown Runbook 文档（自动避让同名文件绝不静默覆盖，支持空白正文自动套用排查骨架）并即时刷新索引。
+     */
+    public Path createRunbook(String title, String markdownBody, List<String> tags) throws IOException {
+        return writeRunbookInternal(title, markdownBody, tags, true);
+    }
+
+    private Path writeRunbookInternal(String title, String markdownBody, List<String> tags, boolean ensureUniqueFile)
+            throws IOException {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("Runbook title cannot be blank");
         }
         String safeTitle = McpSecretRedactor.redact(title.strip());
         String safeBody = McpSecretRedactor.redact(markdownBody != null ? markdownBody.strip() : "");
+        if (safeBody.isEmpty()) {
+            safeBody = """
+                    ## 1. 现象与排查步骤
+                    记录触发条件、关键报错与排查命令：
+
+                    ```bash
+                    # 在此填写排查命令
+                    ```
+                    """.strip();
+        }
         String slug = slugifyFileName(safeTitle);
         Files.createDirectories(runbooksDir);
-        Path target = runbooksDir.resolve(slug + ".md").normalize();
-        if (!target.startsWith(runbooksDir)) {
-            throw new SecurityException("Illegal runbook path traversal rejected: " + slug);
-        }
+        Path target = resolveTargetRunbookPath(slug, ensureUniqueFile);
 
         StringBuilder fullMd = new StringBuilder();
         if (!safeBody.startsWith("# ")) {
@@ -386,12 +406,34 @@ public class HybridRagQueryEngine implements AutoCloseable {
         }
         if (tags != null && !tags.isEmpty() && !safeBody.toLowerCase(Locale.ROOT).contains("tags:")) {
             fullMd.append("Tags: ").append(String.join(", ", tags)).append("\n\n");
+        } else if (!safeBody.startsWith("# ")) {
+            fullMd.append('\n');
         }
         fullMd.append(safeBody).append('\n');
 
         writeAtomically(target, fullMd.toString());
         rebuildIndex();
         return target;
+    }
+
+    private Path resolveTargetRunbookPath(String slug, boolean ensureUniqueFile) {
+        Path candidate = runbooksDir.resolve(slug + ".md").normalize();
+        if (!candidate.startsWith(runbooksDir)) {
+            throw new SecurityException("Illegal runbook path traversal rejected: " + slug);
+        }
+        if (!ensureUniqueFile || !Files.exists(candidate)) {
+            return candidate;
+        }
+        for (int suffix = 2; suffix < 10_000; suffix++) {
+            Path alt = runbooksDir.resolve(slug + "-" + suffix + ".md").normalize();
+            if (!alt.startsWith(runbooksDir)) {
+                throw new SecurityException("Illegal runbook path traversal rejected: " + slug);
+            }
+            if (!Files.exists(alt)) {
+                return alt;
+            }
+        }
+        return runbooksDir.resolve(slug + "-" + System.currentTimeMillis() + ".md").normalize();
     }
 
     /**

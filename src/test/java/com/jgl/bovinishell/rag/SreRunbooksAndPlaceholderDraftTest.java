@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.rag;
 
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.rag.ingest.DefaultRunbookSeeder;
 import com.jgl.bovinishell.rag.ingest.MarkdownRunbookChunker;
 import com.jgl.bovinishell.rag.model.KnowledgeChunk;
@@ -10,6 +11,7 @@ import com.jgl.bovinishell.ui.CommandEditorPanel;
 import com.jgl.bovinishell.ui.rag.CommandPlaceholderResolver;
 import com.jgl.bovinishell.ui.rag.CommandPlaceholderResolver.PlaceholderSpec;
 import com.jgl.bovinishell.ui.rag.KnowledgeBaseSidePanel;
+import com.jgl.bovinishell.ui.rag.NewRunbookDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -180,6 +182,42 @@ class SreRunbooksAndPlaceholderDraftTest {
             assertEquals("echo step1\njstack 1234 | head -n 20", editorPanel.getCommandTextArea().getText());
             assertTrue(editorPanel.getEditorTitleLabel().getText().contains("JVM 采样"));
         });
+    }
+
+    @Test
+    @DisplayName("验证新增运维知识手册 (createRunbook) 自动避让同名文件、即时入库检索与标签解析")
+    void testCreateNewRunbookUniqueNamingAndTagParsing() throws Exception {
+        assertEquals(List.of("linux", "nginx", "prod"),
+                NewRunbookDialog.parseTags("linux, nginx，prod; linux  "));
+        assertTrue(NewRunbookDialog.parseTags("   ").isEmpty());
+        assertTrue(NewRunbookDialog.defaultMarkdownTemplate().contains("```bash"));
+
+        Path wsDir = tempDir.resolve("new-runbook-ws");
+        try (HybridRagQueryEngine engine = new HybridRagQueryEngine(wsDir)) {
+            Path first = engine.createRunbook(
+                    "Kafka Consumer Lag 积压排查",
+                    "## 1. 查看消费组积压\n```bash\nkafka-consumer-groups.sh --bootstrap-server <BROKER> --describe --group <GROUP>\n```",
+                    List.of("kafka", "mq")
+            );
+            Path second = engine.createRunbook(
+                    "Kafka Consumer Lag 积压排查",
+                    "",
+                    List.of("kafka")
+            );
+
+            assertTrue(Files.isRegularFile(first));
+            assertTrue(Files.isRegularFile(second));
+            assertNotEquals(first, second, "同名新增知识手册必须自动追加后缀避让，绝不能静默覆盖已有文档");
+            assertTrue(second.getFileName().toString().endsWith("-2.md"));
+            assertTrue(Files.readString(first, StandardCharsets.UTF_8).contains("kafka-consumer-groups.sh"),
+                    "第一篇手册内容应完整保留");
+            assertTrue(Files.readString(second, StandardCharsets.UTF_8).contains("## 1."),
+                    "空白正文新增时应自动写入标准 Markdown 排查骨架");
+
+            List<RagSearchHit> hits = engine.search("Kafka Consumer Lag 消费组积压", 5);
+            assertFalse(hits.isEmpty(), "新增的知识手册应立即可被本地 RAG 检索命中");
+            assertTrue(hits.stream().anyMatch(h -> h.chunk().title().contains("Kafka Consumer Lag")));
+        }
     }
 
     private static List<JButton> collectButtons(Container container) {

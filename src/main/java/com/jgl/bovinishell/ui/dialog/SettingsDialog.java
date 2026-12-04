@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.TerminalConfig;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.repository.ConfigRepository;
@@ -631,6 +632,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         cardsPanel.add(createScrollablePanel(scriptEditorSettingsPanel), CARD_SCRIPT_EDITOR);
 
         mcpSettingsPanel = new McpSettingsPanel(this);
+        mcpSettingsPanel.setOnExternalConfigSyncedCallback(this::syncMcpBaselineIfReady);
         mcpEnabledCheckBox = mcpSettingsPanel.getMcpEnabledCheckBox();
         mcpPortField = mcpSettingsPanel.getMcpPortField();
         mcpAuthTokenField = mcpSettingsPanel.getMcpAuthTokenField();
@@ -4173,6 +4175,20 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     }
 
     /**
+     * 当右侧 MCP 服务面板或外部配置热更新同步审批策略/启停状态时，同步刷新设置基线，避免误判为未保存修改。
+     */
+    private void syncMcpBaselineIfReady(McpConfig updatedMcp) {
+        if (!settingsBaselineReady || baselineComparableConfig == null || updatedMcp == null) {
+            return;
+        }
+        McpConfig baseMcp = baselineComparableConfig.getMcp();
+        if (baseMcp != null) {
+            baseMcp.setSecurityPolicy(updatedMcp.getSecurityPolicy());
+            baseMcp.setEnabled(updatedMcp.isEnabled());
+        }
+    }
+
+    /**
      * 检测当前设置页面表单是否存在尚未应用的配置修改（按当前所在标题分类精确比对）。
      */
     public boolean hasUnsavedChanges() {
@@ -4841,7 +4857,11 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
 
         // MCP 服务配置
         if (mcpSettingsPanel != null) {
-            mcpSettingsPanel.applyToConfig(config);
+            if (mutateUi) {
+                mcpSettingsPanel.applyToConfig(config);
+            } else {
+                mcpSettingsPanel.applyToConfigReadOnly(config);
+            }
         }
         if (cloudSyncSettingsPanel != null) {
             if (mutateUi) {

@@ -6,8 +6,11 @@ import com.google.inject.Injector;
 import com.google.inject.name.Names;
 import com.google.inject.util.Modules;
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.AppModule;
 import com.jgl.bovinishell.mcp.security.CommandRiskClassifier;
 import com.jgl.bovinishell.mcp.security.McpApprovalDecision;
@@ -19,7 +22,9 @@ import com.jgl.bovinishell.pipeline.filter.DangerousCommandFilter;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.McpMonitorPanel;
 import com.jgl.bovinishell.ui.dialog.McpApprovalDialog;
+import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -392,5 +397,73 @@ class McpSecurityHardeningTest {
                 devDialog.dispose();
             }
         }
+    }
+
+    @Test
+    @DisplayName("双向同步: 验证 MCP 服务面板与设置面板审批等级选项实时双向同步（含四档全覆盖与无脏状态误判）")
+    void testBidirectionalPolicySyncBetweenMonitorAndSettings() throws Exception {
+        ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            McpMonitorPanel monitorPanel = new McpMonitorPanel();
+            McpSettingsPanel settingsPanel = new McpSettingsPanel(null);
+            settingsPanel.loadFromConfig(repo.loadConfig());
+
+            // 1. 方向 A：MCP 服务面板切换全部 4 档审批策略 -> 设置面板立即同步
+            McpSecurityPolicy[] allPolicies = {
+                    McpSecurityPolicy.READ_ONLY,
+                    McpSecurityPolicy.DRAFT_ONLY,
+                    McpSecurityPolicy.GUARDED,
+                    McpSecurityPolicy.AUTO_APPROVE
+            };
+            String[] expectedShortKeys = {
+                    I18nKeys.MCP_POLICY_SHORT_READ_ONLY,
+                    I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY,
+                    I18nKeys.MCP_POLICY_SHORT_GUARDED,
+                    I18nKeys.MCP_POLICY_SHORT_AUTO_APPROVE
+            };
+
+            for (int i = 0; i < allPolicies.length; i++) {
+                McpSecurityPolicy policy = allPolicies[i];
+                monitorPanel.switchSecurityPolicy(policy);
+                assertEquals(policy.name(), repo.loadConfig().getMcp().getSecurityPolicy());
+                assertEquals(i, settingsPanel.getMcpPolicySelectBtn().getSelectedIndex(),
+                        "MCP 服务面板切换到 " + policy + " 后，设置面板下拉框应立即同步到索引 " + i);
+                assertTrue(monitorPanel.getPolicyQuickBtn().getText().contains(I18nUtils.getString(expectedShortKeys[i])),
+                        "MCP 服务面板按钮文案应显示 " + policy);
+            }
+
+            // 2. 方向 B：设置面板修改审批策略并应用保存 -> MCP 服务面板立即同步
+            for (int i = allPolicies.length - 1; i >= 0; i--) {
+                McpSecurityPolicy targetPolicy = allPolicies[i];
+                settingsPanel.getMcpPolicySelectBtn().setSelectedIndex(i);
+                AppConfig cfg = repo.loadConfig();
+                settingsPanel.applyToConfig(cfg);
+                repo.saveConfig(cfg);
+                EventBusManager.post(new AppConfigChangedEvent(cfg));
+
+                assertEquals(targetPolicy.name(), repo.loadConfig().getMcp().getSecurityPolicy());
+                assertTrue(monitorPanel.getPolicyQuickBtn().getText().contains(I18nUtils.getString(expectedShortKeys[i])),
+                        "设置面板保存 " + targetPolicy + " 后，MCP 服务面板按钮文案应立即同步");
+            }
+
+            // 3. 验证 SettingsDialog 整体实例：新打开读取最新策略，外部切策略后实时同步且不误判为未保存修改
+            if (!GraphicsEnvironment.isHeadless()) {
+                monitorPanel.switchSecurityPolicy(McpSecurityPolicy.DRAFT_ONLY);
+                SettingsDialog dialog = new SettingsDialog();
+                try {
+                    assertEquals(1, dialog.getMcpPolicySelectBtn().getSelectedIndex(),
+                            "新打开的设置弹窗应加载 MCP 面板已切换的 DRAFT_ONLY");
+                    assertFalse(dialog.hasUnsavedChanges(), "初始打开不应处于脏状态");
+
+                    monitorPanel.switchSecurityPolicy(McpSecurityPolicy.AUTO_APPROVE);
+                    assertEquals(3, dialog.getMcpPolicySelectBtn().getSelectedIndex(),
+                            "已打开的设置弹窗应实时同步外部切换的 AUTO_APPROVE");
+                    assertFalse(dialog.hasUnsavedChanges(),
+                            "外部同步刷新 MCP 审批策略后，设置弹窗基线应同步，不得误判为未保存修改");
+                } finally {
+                    dialog.dispose();
+                }
+            }
+        });
     }
 }

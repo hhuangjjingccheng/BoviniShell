@@ -60,6 +60,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -276,10 +277,16 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
                 }
             });
             EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
+                AppConfig changedCfg = event != null ? event.getConfig() : null;
                 if (SwingUtilities.isEventDispatchThread()) {
-                    refreshServerStatus();
+                    refreshServerStatus(changedCfg);
                 } else {
-                    SwingUtilities.invokeLater(this::refreshServerStatus);
+                    SwingUtilities.invokeLater(() -> refreshServerStatus(changedCfg));
+                }
+            });
+            addHierarchyListener(e -> {
+                if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                    refreshServerStatus();
                 }
             });
         } catch (Throwable t) {
@@ -307,6 +314,10 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
     }
 
     public void refreshServerStatus() {
+        refreshServerStatus(null);
+    }
+
+    public void refreshServerStatus(AppConfig configOverride) {
         boolean running = false;
         int port = AppConstants.DEFAULT_MCP_PORT;
         String errorMessage = null;
@@ -336,27 +347,21 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
             statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
             statusBadgeLabel.setToolTipText(null);
         }
-        refreshPolicyBadge();
+        refreshPolicyBadge(configOverride);
     }
 
     /**
      * 刷新状态栏右侧当前 MCP 安全策略快捷切换按钮文案与语义色。
      */
     public void refreshPolicyBadge() {
+        refreshPolicyBadge(null);
+    }
+
+    public void refreshPolicyBadge(AppConfig configOverride) {
         if (policyQuickBtn == null) {
             return;
         }
-        McpSecurityPolicy policy = McpSecurityPolicy.GUARDED;
-        try {
-            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
-            if (repo != null) {
-                AppConfig cfg = repo.loadConfig();
-                if (cfg != null && cfg.getMcp() != null) {
-                    policy = McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        McpSecurityPolicy policy = resolveCurrentSecurityPolicy(configOverride);
         String shortLabel = switch (policy) {
             case READ_ONLY -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_READ_ONLY);
             case DRAFT_ONLY -> I18nUtils.getString(I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY);
@@ -371,56 +376,72 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
         };
         policyQuickBtn.setText(shortLabel + " ▾");
         policyQuickBtn.setForeground(color);
+        policyQuickBtn.revalidate();
+        policyQuickBtn.repaint();
+    }
+
+    private McpSecurityPolicy resolveCurrentSecurityPolicy(AppConfig configOverride) {
+        if (configOverride != null && configOverride.getMcp() != null) {
+            return McpSecurityPolicy.fromString(configOverride.getMcp().getSecurityPolicy());
+        }
+        try {
+            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            if (repo != null) {
+                AppConfig cfg = repo.loadConfig();
+                if (cfg != null && cfg.getMcp() != null) {
+                    return McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return McpSecurityPolicy.GUARDED;
     }
 
     private void showPolicyQuickMenu() {
         if (java.awt.GraphicsEnvironment.isHeadless()) {
             return;
         }
-        McpSecurityPolicy current = McpSecurityPolicy.GUARDED;
-        try {
-            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
-            if (repo != null) {
-                AppConfig cfg = repo.loadConfig();
-                if (cfg != null && cfg.getMcp() != null) {
-                    current = McpSecurityPolicy.fromString(cfg.getMcp().getSecurityPolicy());
-                }
-            }
-        } catch (Throwable ignored) {
-        }
+        McpSecurityPolicy current = resolveCurrentSecurityPolicy(null);
         JPopupMenu menu = new JPopupMenu();
-        addPolicyMenuItem(menu, McpSecurityPolicy.READ_ONLY, I18nKeys.MCP_POLICY_SHORT_READ_ONLY, current);
-        addPolicyMenuItem(menu, McpSecurityPolicy.DRAFT_ONLY, I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY, current);
-        addPolicyMenuItem(menu, McpSecurityPolicy.GUARDED, I18nKeys.MCP_POLICY_SHORT_GUARDED, current);
-        addPolicyMenuItem(menu, McpSecurityPolicy.AUTO_APPROVE, I18nKeys.MCP_POLICY_SHORT_AUTO_APPROVE, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.READ_ONLY, I18nKeys.MCP_POLICY_SHORT_READ_ONLY, I18nKeys.MCP_POLICY_READ_ONLY, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.DRAFT_ONLY, I18nKeys.MCP_POLICY_SHORT_DRAFT_ONLY, I18nKeys.MCP_POLICY_DRAFT_ONLY, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.GUARDED, I18nKeys.MCP_POLICY_SHORT_GUARDED, I18nKeys.MCP_POLICY_GUARDED, current);
+        addPolicyMenuItem(menu, McpSecurityPolicy.AUTO_APPROVE, I18nKeys.MCP_POLICY_SHORT_AUTO_APPROVE, I18nKeys.MCP_POLICY_AUTO_APPROVE, current);
         menu.show(policyQuickBtn, 0, policyQuickBtn.getHeight());
     }
 
-    private void addPolicyMenuItem(JPopupMenu menu, McpSecurityPolicy target, String labelKey, McpSecurityPolicy current) {
+    private void addPolicyMenuItem(JPopupMenu menu, McpSecurityPolicy target, String labelKey, String tooltipKey, McpSecurityPolicy current) {
         String prefix = (target == current) ? "✓ " : "   ";
         JMenuItem item = new JMenuItem(prefix + I18nUtils.getString(labelKey));
         item.setFont(FontUtils.getUIFont(target == current ? Font.BOLD : Font.PLAIN, 12f));
+        item.setToolTipText(I18nUtils.getString(tooltipKey));
         item.addActionListener(e -> switchSecurityPolicy(target));
         menu.add(item);
     }
 
     /**
-     * 立即切换全局 MCP 安全策略并撤销既有临时租约与熔断器状态（支持一键切回只读止血）。
+     * 立即切换全局 MCP 安全策略并撤销既有临时租约与熔断器状态（支持一键切回只读止血），同时广播配置变更与设置页保持双向同步。
      */
     public void switchSecurityPolicy(McpSecurityPolicy newPolicy) {
         if (newPolicy == null) {
             return;
         }
+        AppConfig savedCfg = null;
         try {
-            AppConfig savedCfg = null;
             ConfigRepository repo = AppContext.getService(ConfigRepository.class);
             if (repo != null) {
                 AppConfig cfg = repo.loadConfig();
-                if (cfg != null && cfg.getMcp() != null) {
-                    cfg.getMcp().setSecurityPolicy(newPolicy.name());
-                    repo.saveConfig(cfg);
-                    savedCfg = cfg;
+                if (cfg == null) {
+                    cfg = new AppConfig();
                 }
+                McpConfig mcp = cfg.getMcp();
+                if (mcp == null) {
+                    mcp = new McpConfig();
+                    cfg.setMcp(mcp);
+                }
+                mcp.setSecurityPolicy(newPolicy.name());
+                repo.saveConfig(cfg);
+                savedCfg = cfg;
             }
             McpSecurityGateway gateway = AppContext.getService(McpSecurityGateway.class);
             if (gateway != null) {
@@ -433,7 +454,7 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
         } catch (Throwable t) {
             log.warn("快捷切换 MCP 安全策略失败: {}", t.getMessage());
         }
-        refreshPolicyBadge();
+        refreshPolicyBadge(savedCfg);
     }
 
     /**
@@ -454,13 +475,12 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
             EmbeddedMcpHttpServer server = AppContext.getService(EmbeddedMcpHttpServer.class);
             boolean currentlyRunning = server != null && server.isRunning();
             mcpConfig.setEnabled(!currentlyRunning);
-            if (configRepo != null) {
-                configRepo.saveConfig(appConfig);
-            }
+            configRepo.saveConfig(appConfig);
             if (server != null) {
                 server.syncWithConfig(mcpConfig);
             }
-            refreshServerStatus();
+            EventBusManager.post(new AppConfigChangedEvent(appConfig));
+            refreshServerStatus(appConfig);
         } catch (Throwable t) {
             log.debug("切换 MCP 服务启停状态失败: {}", t.getMessage());
         }

@@ -6,6 +6,8 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.security.McpSecurityPolicy;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
@@ -24,6 +26,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
@@ -36,6 +39,8 @@ import java.awt.Insets;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
+import java.beans.Beans;
+import java.util.function.Consumer;
 
 /**
  * MCP 本地总线与外部 Agent 交互配置面板 (McpSettingsPanel)。
@@ -65,12 +70,66 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     private JCheckBox mcpSecretRedactionCheckBox;
     private JCheckBox mcpAutoBackupCheckBox;
     private JCheckBox mcpSensitiveReadGuardCheckBox;
+    private Consumer<McpConfig> onExternalConfigSyncedCallback;
 
     public McpSettingsPanel(Window parentWindow) {
         this.parentWindow = parentWindow;
         setLayout(new BorderLayout());
         setOpaque(false);
         add(createComponent(), BorderLayout.CENTER);
+        if (!Beans.isDesignTime()) {
+            initEventBusSync();
+        }
+    }
+
+    /**
+     * 设置外部配置热同步回调（例如用户在右侧 MCP 服务面板切换审批策略或启停状态后，通知 SettingsDialog 同步刷新基线）。
+     */
+    public void setOnExternalConfigSyncedCallback(Consumer<McpConfig> callback) {
+        this.onExternalConfigSyncedCallback = callback;
+    }
+
+    private void initEventBusSync() {
+        try {
+            EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
+                if (event == null || event.getConfig() == null || event.getConfig().getMcp() == null) {
+                    return;
+                }
+                McpConfig updatedMcp = event.getConfig().getMcp();
+                Runnable syncTask = () -> syncExternalMcpState(updatedMcp);
+                if (SwingUtilities.isEventDispatchThread()) {
+                    syncTask.run();
+                } else {
+                    SwingUtilities.invokeLater(syncTask);
+                }
+            });
+        } catch (Throwable t) {
+            log.debug("初始化 McpSettingsPanel 配置同步订阅失败: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 响应外部（如 MCP 服务侧边栏快捷菜单）发起的 MCP 审批策略或服务启停状态变更，实时同步下拉选项与开关显示。
+     */
+    public void syncExternalMcpState(McpConfig updatedMcp) {
+        if (updatedMcp == null) {
+            return;
+        }
+        boolean syncedAny = false;
+        if (mcpPolicySelectBtn != null) {
+            int targetIdx = getIndexByMcpPolicy(updatedMcp.getSecurityPolicy());
+            if (mcpPolicySelectBtn.getSelectedIndex() != targetIdx) {
+                mcpPolicySelectBtn.setSelectedIndex(targetIdx);
+                syncedAny = true;
+            }
+        }
+        if (mcpEnabledCheckBox != null && mcpEnabledCheckBox.isSelected() != updatedMcp.isEnabled()) {
+            mcpEnabledCheckBox.setSelected(updatedMcp.isEnabled());
+            syncedAny = true;
+        }
+        if (syncedAny && onExternalConfigSyncedCallback != null) {
+            onExternalConfigSyncedCallback.accept(updatedMcp);
+        }
     }
 
     @Override
@@ -299,13 +358,14 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         }
     }
 
-    @Override
-    public void applyToConfig(AppConfig config) {
+    /**
+     * 仅将当前表单控件值写入目标 {@link AppConfig}（无运行时副作用，专供脏检查快照比对使用）。
+     */
+    public void applyToConfigReadOnly(AppConfig config) {
         if (config == null) return;
         McpConfig mcp = config.getMcp();
         if (mcp == null) return;
 
-        String previousPolicy = mcp.getSecurityPolicy();
         if (mcpEnabledCheckBox != null) {
             mcp.setEnabled(mcpEnabledCheckBox.isSelected());
         }
@@ -339,6 +399,16 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         if (mcpSensitiveReadGuardCheckBox != null) {
             mcp.setSensitiveReadProtection(mcpSensitiveReadGuardCheckBox.isSelected());
         }
+    }
+
+    @Override
+    public void applyToConfig(AppConfig config) {
+        if (config == null) return;
+        McpConfig mcp = config.getMcp();
+        if (mcp == null) return;
+
+        String previousPolicy = mcp.getSecurityPolicy();
+        applyToConfigReadOnly(config);
 
         if (!previousPolicy.equals(mcp.getSecurityPolicy())) {
             try {
