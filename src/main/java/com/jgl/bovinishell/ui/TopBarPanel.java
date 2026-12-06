@@ -51,7 +51,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 2. 中间区域 (Center Section)：沉浸式标题栏拖拽与双击缩放交互区。
  * 3. 右侧工具栏 (Action Toolbar)：密钥管理、设置、通知中心、更多选项快捷操作组。
  */
-public class TopBarPanel extends JPanel {
+public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(TopBarPanel.class);
     private static final int TOOLBAR_ICON_SIZE = 15;
     private static final int TOOLBAR_BTN_SIZE = 32;
@@ -92,6 +92,7 @@ public class TopBarPanel extends JPanel {
     private JMenuItem cachedAddFolderItem;
     private JLabel cachedOpenedHeader;
     private JLabel cachedAllHeader;
+    private Boolean lastProjectPopupDarkTheme;
 
     /**
      * @wbp.parser.constructor
@@ -257,6 +258,61 @@ public class TopBarPanel extends JPanel {
         super.updateUI();
         if (projectArrowLabel != null) {
             projectArrowLabel.setIcon(AppIcons.ARROW.getRotated(90, 14));
+        }
+        refreshCachedProjectPopupTheme();
+    }
+
+    @Override
+    public void refreshTheme() {
+        if (projectArrowLabel != null) {
+            projectArrowLabel.setIcon(AppIcons.ARROW.getRotated(90, 14));
+        }
+        refreshCachedProjectPopupTheme();
+        revalidate();
+        repaint();
+    }
+
+    private void refreshCachedProjectPopupTheme() {
+        boolean currentDark = ThemeUtils.isDark();
+        if (reusableProjectPopupMenu != null) {
+            SwingUtilities.updateComponentTreeUI(reusableProjectPopupMenu);
+        }
+        if (cachedNewSessionItem != null) {
+            if (cachedNewSessionItem.getParent() != reusableProjectPopupMenu) {
+                SwingUtilities.updateComponentTreeUI(cachedNewSessionItem);
+            }
+            cachedNewSessionItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        }
+        if (cachedAddFolderItem != null) {
+            if (cachedAddFolderItem.getParent() != reusableProjectPopupMenu) {
+                SwingUtilities.updateComponentTreeUI(cachedAddFolderItem);
+            }
+            cachedAddFolderItem.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
+        }
+        Color headerFg = UIManager.getColor("Label.disabledForeground");
+        if (cachedOpenedHeader != null) {
+            if (cachedOpenedHeader.getParent() != reusableProjectPopupMenu) {
+                SwingUtilities.updateComponentTreeUI(cachedOpenedHeader);
+            }
+            cachedOpenedHeader.setForeground(headerFg);
+        }
+        if (cachedAllHeader != null) {
+            if (cachedAllHeader.getParent() != reusableProjectPopupMenu) {
+                SwingUtilities.updateComponentTreeUI(cachedAllHeader);
+            }
+            cachedAllHeader.setForeground(headerFg);
+        }
+        if (folderMenuItemCache != null) {
+            for (JMenuItem item : folderMenuItemCache.values()) {
+                if (item != null && item.getParent() != reusableProjectPopupMenu) {
+                    SwingUtilities.updateComponentTreeUI(item);
+                }
+            }
+        }
+        if (reusableProjectPopupMenu != null) {
+            reusableProjectPopupMenu.revalidate();
+            reusableProjectPopupMenu.repaint();
+            lastProjectPopupDarkTheme = currentDark;
         }
     }
 
@@ -620,6 +676,9 @@ public class TopBarPanel extends JPanel {
             if (!folder.equals(currentFolder)) {
                 reusableProjectPopupMenu.add(getOrCreateFolderMenuItem(folder, reusableProjectPopupMenu, invoker));
             }
+        }
+        if (lastProjectPopupDarkTheme == null || lastProjectPopupDarkTheme != ThemeUtils.isDark()) {
+            refreshCachedProjectPopupTheme();
         }
         return reusableProjectPopupMenu;
     }

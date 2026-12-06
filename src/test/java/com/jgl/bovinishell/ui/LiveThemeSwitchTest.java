@@ -1,9 +1,14 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jediterm.core.util.TermSize;
+import com.jediterm.terminal.TextStyle;
+import com.jediterm.terminal.TtyConnector;
+import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -15,6 +20,8 @@ import javax.swing.*;
 import javax.swing.border.Border;
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.lang.reflect.Method;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -184,6 +191,208 @@ class LiveThemeSwitchTest {
         });
     }
 
+    @Test
+    @DisplayName("回归验证：深色切浅色后 TopBarPanel 缓存的项目/资源管理器下拉菜单及菜单项必须同步切为浅色主题")
+    void testDarkToLightSyncsCachedProjectDropdownPopupMenu() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            AppConfig cfg = new AppConfig();
+            cfg.setTheme(AppConstants.THEME_DARK);
+            ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, cfg);
+
+            JFrame hostFrame = new JFrame();
+            TopBarPanel topBar = new TopBarPanel();
+            hostFrame.getContentPane().add(topBar);
+            hostFrame.pack();
+            try {
+                JButton projectDropdownBtn = (JButton) getPrivateField(topBar, "projectDropdownBtn");
+                Method prepareMethod = TopBarPanel.class.getDeclaredMethod("prepareProjectPopupMenu", JComponent.class);
+                prepareMethod.setAccessible(true);
+
+                // 在深色主题下预构建/缓存项目下拉菜单（模拟冷启动预热或深色下已展开过）
+                JPopupMenu popup = (JPopupMenu) prepareMethod.invoke(topBar, projectDropdownBtn);
+                JMenuItem newSessionItem = (JMenuItem) getPrivateField(topBar, "cachedNewSessionItem");
+                JLabel openedHeader = (JLabel) getPrivateField(topBar, "cachedOpenedHeader");
+
+                assertDarkBackground(popup.getBackground(), "深色主题下项目下拉菜单应为暗色背景");
+                assertLightForeground(newSessionItem.getForeground(), "深色主题下项目下拉菜单项文字应为浅色");
+
+                // 实时热切换至浅色主题（下拉菜单此时处于关闭/离屏状态）
+                cfg.setTheme(AppConstants.THEME_LIGHT);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_LIGHT, cfg);
+
+                assertLightBackground(popup.getBackground(), "切至浅色主题后项目下拉菜单底色应实时同步为浅色");
+                assertDarkForeground(newSessionItem.getForeground(), "切至浅色主题后项目下拉菜单项文字应实时同步为深色");
+                assertEquals(UIManager.getColor("Label.disabledForeground"), openedHeader.getForeground(),
+                        "切至浅色主题后项目分组标题应使用浅色 disabledForeground");
+                assertIconColorMatches(newSessionItem.getIcon(), Color.BLACK, "浅色主题下菜单图标应为深色");
+
+                // 切回深色主题后再次验证同步恢复
+                cfg.setTheme(AppConstants.THEME_DARK);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, cfg);
+
+                assertDarkBackground(popup.getBackground(), "切回深色主题后项目下拉菜单底色应恢复暗色");
+                assertLightForeground(newSessionItem.getForeground(), "切回深色主题后项目下拉菜单项文字应恢复浅色");
+                assertIconColorMatches(newSessionItem.getIcon(), Color.WHITE, "切回深色主题后菜单图标应恢复白色");
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                hostFrame.dispose();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("回归验证：深色切浅色后 SwingTerminalPanel 既有缓冲区默认文本必须实时变为深色字符而非残留浅灰")
+    void testDarkToLightLiveSwitchUpdatesExistingTerminalCharactersToDark() throws Exception {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            AppConfig cfg = new AppConfig();
+            cfg.setTheme(AppConstants.THEME_DARK);
+            ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, cfg);
+
+            SessionConfig sessionCfg = new SessionConfig();
+            sessionCfg.setName("ThemeSwitchTerminal");
+            sessionCfg.setHost("127.0.0.1");
+
+            IdleTtyConnector connector = new IdleTtyConnector();
+            JFrame hostFrame = new JFrame();
+            SwingTerminalPanel terminalPanel = null;
+            try {
+                terminalPanel = new SwingTerminalPanel(sessionCfg, null, connector);
+                hostFrame.getContentPane().add(terminalPanel);
+                hostFrame.pack();
+                hostFrame.setSize(640, 320);
+                hostFrame.validate();
+                terminalPanel.setSize(640, 320);
+                if (terminalPanel.getTerminalPanel() != null) {
+                    terminalPanel.getTerminalPanel().setSize(640, 320);
+                }
+
+                // 在深色主题下通过 JediTerminal 重置并写入默认样式文本（模拟 SSH 登录后打印的 MOTD）
+                TerminalTextBuffer buffer = terminalPanel.getTerminalWidget().getTerminalTextBuffer();
+                terminalPanel.getTerminalWidget().getTerminal().reset(true);
+                terminalPanel.getTerminalWidget().getTerminal().writeCharacters("Welcome to Ubuntu 22.04.5 LTS");
+                TextStyle storedStyle = buffer.getStyledCharAt(0, 0).getSecond();
+                assertNotNull(storedStyle, "写入终端首行的字符应携带默认 TextStyle");
+                assertNotNull(storedStyle.getForeground(), "默认 TextStyle 应携带动态前景色");
+
+                // 切换前验证默认样式前景色为暗色主题浅灰 (223, 225, 229)
+                com.jediterm.core.Color fgBefore = storedStyle.getForeground().toColor();
+                assertEquals(223, fgBefore.getRed());
+                assertEquals(225, fgBefore.getGreen());
+                assertEquals(229, fgBefore.getBlue());
+
+                // 实时热切换至浅色主题
+                cfg.setTheme(AppConstants.THEME_LIGHT);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_LIGHT, cfg);
+
+                // 同一份已写入缓冲区的 TextStyle 引用在浅色模式下必须动态解析为深色字符 (30, 30, 30)
+                com.jediterm.core.Color fgAfterLight = storedStyle.getForeground().toColor();
+                assertEquals(30, fgAfterLight.getRed(), "深色切浅色后既有终端默认字符 R 通道应变为 30");
+                assertEquals(30, fgAfterLight.getGreen(), "深色切浅色后既有终端默认字符 G 通道应变为 30");
+                assertEquals(30, fgAfterLight.getBlue(), "深色切浅色后既有终端默认字符 B 通道应变为 30");
+                assertEquals(new Color(30, 30, 30), terminalPanel.getTerminalPanel().getForeground());
+
+                // 离屏绘制终端首行，验证白底上确实渲染出了深色字符像素（而非接近纯白的浅灰）
+                BufferedImage img = new BufferedImage(640, 120, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g2 = img.createGraphics();
+                try {
+                    g2.setColor(Color.WHITE);
+                    g2.fillRect(0, 0, 640, 120);
+                    terminalPanel.getTerminalPanel().paint(g2);
+                } finally {
+                    g2.dispose();
+                }
+                int darkestLuminance = 255;
+                for (int y = 0; y < 40; y++) {
+                    for (int x = 0; x < 300; x++) {
+                        int rgb = img.getRGB(x, y);
+                        int r = (rgb >>> 16) & 0xFF;
+                        int g = (rgb >>> 8) & 0xFF;
+                        int b = rgb & 0xFF;
+                        int lum = (r * 299 + g * 587 + b * 114) / 1000;
+                        if (lum < darkestLuminance) {
+                            darkestLuminance = lum;
+                        }
+                    }
+                }
+                assertTrue(darkestLuminance < 80,
+                        "浅色主题下终端首行应渲染深色字符像素，不应残留浅灰 (darkestLuminance=" + darkestLuminance + ")");
+
+                // 切回深色主题后，同一份既有文本应自动恢复亮色 (223, 225, 229)
+                cfg.setTheme(AppConstants.THEME_DARK);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, cfg);
+                com.jediterm.core.Color fgBackDark = storedStyle.getForeground().toColor();
+                assertEquals(223, fgBackDark.getRed());
+                assertEquals(225, fgBackDark.getGreen());
+                assertEquals(229, fgBackDark.getBlue());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                if (terminalPanel != null) {
+                    terminalPanel.close();
+                }
+                hostFrame.dispose();
+            }
+        });
+    }
+
+    private static final class IdleTtyConnector implements TtyConnector {
+        private volatile boolean connected = true;
+
+        @Override
+        public void close() {
+            connected = false;
+        }
+
+        @Override
+        public String getName() {
+            return "IdleThemeTestTty";
+        }
+
+        @Override
+        public int read(char[] buf, int offset, int length) throws IOException {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return connected ? 0 : -1;
+        }
+
+        @Override
+        public void write(byte[] bytes) {
+        }
+
+        @Override
+        public void write(String string) {
+        }
+
+        @Override
+        public boolean isConnected() {
+            return connected;
+        }
+
+        @Override
+        public void resize(TermSize termSize) {
+        }
+
+        @Override
+        public int waitFor() {
+            return 0;
+        }
+
+        @Override
+        public boolean ready() {
+            return false;
+        }
+    }
+
     private static Object getPrivateField(Object target, String fieldName) throws Exception {
         java.lang.reflect.Field f = target.getClass().getDeclaredField(fieldName);
         f.setAccessible(true);
@@ -194,6 +403,24 @@ class LiveThemeSwitchTest {
         assertNotNull(bg, message + " (bg 为空)");
         int luminance = (bg.getRed() * 299 + bg.getGreen() * 587 + bg.getBlue() * 114) / 1000;
         assertTrue(luminance < 120, message + " (actual=" + bg + ", luminance=" + luminance + ")");
+    }
+
+    private static void assertLightBackground(Color bg, String message) {
+        assertNotNull(bg, message + " (bg 为空)");
+        int luminance = (bg.getRed() * 299 + bg.getGreen() * 587 + bg.getBlue() * 114) / 1000;
+        assertTrue(luminance > 200, message + " (actual=" + bg + ", luminance=" + luminance + ")");
+    }
+
+    private static void assertDarkForeground(Color fg, String message) {
+        assertNotNull(fg, message + " (fg 为空)");
+        int luminance = (fg.getRed() * 299 + fg.getGreen() * 587 + fg.getBlue() * 114) / 1000;
+        assertTrue(luminance < 120, message + " (actual=" + fg + ", luminance=" + luminance + ")");
+    }
+
+    private static void assertLightForeground(Color fg, String message) {
+        assertNotNull(fg, message + " (fg 为空)");
+        int luminance = (fg.getRed() * 299 + fg.getGreen() * 587 + fg.getBlue() * 114) / 1000;
+        assertTrue(luminance > 150, message + " (actual=" + fg + ", luminance=" + luminance + ")");
     }
 
     private static Color paintBottomEdgePixel(Border border) {

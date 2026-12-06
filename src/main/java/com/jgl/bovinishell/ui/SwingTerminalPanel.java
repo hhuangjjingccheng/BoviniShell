@@ -126,7 +126,19 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private SshService sshService;
     private TtyConnector ttyConnector;
     private TerminalConnection terminalConnection;
-    private boolean isDarkTheme;
+    private volatile boolean isDarkTheme;
+    private final TerminalColor dynamicDefaultForeground = new TerminalColor(() ->
+            ThemeUtils.isDark()
+                    ? new com.jediterm.core.Color(223, 225, 229)
+                    : new com.jediterm.core.Color(30, 30, 30));
+    private final TerminalColor dynamicDefaultBackground = new TerminalColor(() -> {
+        if (hasWallpaper() || isAncestorCardPanel()) {
+            return new com.jediterm.core.Color(0, 0, 0, 0);
+        }
+        Color panelBg = ThemeUtils.isDark() ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
+        return new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
+    });
+    private final TextStyle dynamicDefaultStyle = new TextStyle(dynamicDefaultForeground, dynamicDefaultBackground);
     private Consumer<byte[]> rawInputBroadcastListener;
     private Runnable onReconnectRequested;
     private volatile boolean reconnecting = false;
@@ -467,18 +479,18 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             }
 
             @Override
+            public TerminalColor getDefaultForeground() {
+                return dynamicDefaultForeground;
+            }
+
+            @Override
+            public TerminalColor getDefaultBackground() {
+                return dynamicDefaultBackground;
+            }
+
+            @Override
             public TextStyle getDefaultStyle() {
-                Color panelBg = isDarkTheme ? ThemeUtils.getCardBackgroundColor() : Color.WHITE;
-                TerminalColor fg = isDarkTheme
-                        ? new TerminalColor(new com.jediterm.core.Color(223, 225, 229))
-                        : new TerminalColor(new com.jediterm.core.Color(30, 30, 30));
-                TerminalColor bg = new TerminalColor(() -> {
-                    if (hasWallpaper() || isAncestorCardPanel()) {
-                        return new com.jediterm.core.Color(0, 0, 0, 0);
-                    }
-                    return new com.jediterm.core.Color(panelBg.getRed(), panelBg.getGreen(), panelBg.getBlue());
-                });
-                return new TextStyle(fg, bg);
+                return dynamicDefaultStyle;
             }
 
             @Override
@@ -492,9 +504,9 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 TerminalConfig cfg = getAppConfig().getTerminal();
                 boolean hasWp = hasWallpaper();
                 TerminalSelectionColorResolver.ResolvedSelectionStyle resolved =
-                        TerminalSelectionColorResolver.resolve(cfg, hasWp, isDarkTheme);
+                        TerminalSelectionColorResolver.resolve(cfg, hasWp, ThemeUtils.isDark());
                 TerminalColor fg = new TerminalColor(resolved.getForeground());
-                TerminalColor bg = new TerminalColor(resolved::getBackground);
+                TerminalColor bg = new TerminalColor(resolved.getBackground());
                 return new TextStyle(fg, bg);
             }
         };
@@ -650,7 +662,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
 
         @Override
         public Color getForeground() {
-            return isDarkTheme ? new Color(223, 225, 229) : new Color(30, 30, 30);
+            return ThemeUtils.isDark() ? new Color(223, 225, 229) : new Color(30, 30, 30);
         }
 
         @Override
@@ -697,6 +709,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         @Override
         public void paintComponent(Graphics g) {
             try {
+                isDarkTheme = ThemeUtils.isDark();
                 boolean transparent = hasWallpaper() || isAncestorCardPanel();
                 Graphics2D g2 = (Graphics2D) g;
                 Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);

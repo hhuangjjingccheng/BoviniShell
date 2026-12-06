@@ -14,6 +14,8 @@ import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import javax.swing.*;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.Border;
+import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.UIResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.awt.*;
@@ -475,11 +477,32 @@ public class ThemeUtils {
     }
 
     /**
+     * 将普通 {@link Color} 包装为实现 {@link UIResource} 标记接口的颜色实例（保留 Alpha 通道），
+     * 确保 Swing/FlatLaf 在 {@code FlatLaf.updateUI()} 与 {@code SwingUtilities.updateComponentTreeUI()}
+     * 实时切换主题时能自动覆盖组件默认背景/前景色，而不是误判为用户显式设置的静态色导致残留旧主题颜色。
+     */
+    private static Color asUiColor(Color color) {
+        if (color == null || color instanceof UIResource) {
+            return color;
+        }
+        if (color.getAlpha() == 255) {
+            return new ColorUIResource(color);
+        }
+        return new AlphaColorUIResource(color);
+    }
+
+    private static final class AlphaColorUIResource extends Color implements UIResource {
+        AlphaColorUIResource(Color c) {
+            super(c.getRed(), c.getGreen(), c.getBlue(), c.getAlpha());
+        }
+    }
+
+    /**
      * 统一注册当前深浅主题下的所有 UIManager 颜色令牌、选中高亮、语义色彩、SVG 图标滤镜与标准圆角样式。
      */
     private static void applyThemeTokens(boolean isDark, AppConfig config) {
-        Color mainBg = getMainBackgroundColor();
-        Color cardBg = getCardBackgroundColor();
+        Color mainBg = asUiColor(getMainBackgroundColor());
+        Color cardBg = asUiColor(getCardBackgroundColor());
         UIManager.put("Panel.background", cardBg);
         UIManager.put("window", cardBg);
         UIManager.put("control", cardBg);
@@ -550,8 +573,8 @@ public class ThemeUtils {
      * 全局应用统一选中高亮色彩与透明度至 Swing 与 FlatLaf UIManager。
      */
     public static void applySelectionColors(AppConfig config) {
-        Color selColor = config != null ? config.getEffectiveSelectionColor() : new Color(47, 100, 202, 255);
-        Color fgColor = Color.WHITE;
+        Color selColor = asUiColor(config != null ? config.getEffectiveSelectionColor() : new Color(47, 100, 202, 255));
+        Color fgColor = asUiColor(Color.WHITE);
 
         UIManager.put("Tree.selectionBackground", selColor);
         UIManager.put("Tree.selectionInactiveBackground", selColor);
@@ -606,21 +629,23 @@ public class ThemeUtils {
         UIManager.put("TabbedPane.tabArc", compArc);
         UIManager.put("PopupMenu.arc", compArc);
 
-        Color hoverBg = getToolButtonHoverBackground();
-        Color cardBg = getCardBackgroundColor();
-        Color inputBg = getInputFieldBackground();
-        Color separatorColor = getHeaderSeparatorColor();
+        Color hoverBg = asUiColor(getToolButtonHoverBackground());
+        Color cardBg = asUiColor(getCardBackgroundColor());
+        Color inputBg = asUiColor(getInputFieldBackground());
+        Color separatorColor = asUiColor(getHeaderSeparatorColor());
+        Color transparent = asUiColor(new Color(0, 0, 0, 0));
         boolean dark = isDark();
+        Color contrastFg = asUiColor(dark ? Color.WHITE : Color.BLACK);
 
         // 统一 ComboBox 全局外观，对齐暗色卡片菜单标准，消除 macOS 蓝条高亮
         UIManager.put("ComboBox.buttonStyle", "none");
-        UIManager.put("ComboBox.buttonBackground", new Color(0, 0, 0, 0));
-        UIManager.put("ComboBox.buttonArrowColor", dark ? Color.WHITE : Color.BLACK);
-        UIManager.put("ComboBox.buttonHoverArrowColor", dark ? Color.WHITE : Color.BLACK);
-        UIManager.put("ComboBox.buttonPressedArrowColor", dark ? Color.WHITE : Color.BLACK);
-        UIManager.put("ComboBox.background", dark ? inputBg : Color.WHITE);
+        UIManager.put("ComboBox.buttonBackground", transparent);
+        UIManager.put("ComboBox.buttonArrowColor", contrastFg);
+        UIManager.put("ComboBox.buttonHoverArrowColor", contrastFg);
+        UIManager.put("ComboBox.buttonPressedArrowColor", contrastFg);
+        UIManager.put("ComboBox.background", dark ? inputBg : asUiColor(Color.WHITE));
         UIManager.put("ComboBox.selectionBackground", hoverBg);
-        UIManager.put("ComboBox.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("ComboBox.selectionForeground", contrastFg);
         UIManager.put("ComboBox.popupBackground", cardBg);
         UIManager.put("ComboBox.popupInsets", new Insets(4, 4, 4, 4));
         UIManager.put("ComboBox.selectionArc", compArc);
@@ -635,11 +660,11 @@ public class ThemeUtils {
         UIManager.put("PopupMenu.borderCornerRadius", 8);
         UIManager.put("PopupMenu.borderInsets", new Insets(4, 1, 4, 1));
         UIManager.put("MenuItem.selectionBackground", hoverBg);
-        UIManager.put("MenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("MenuItem.selectionForeground", contrastFg);
         UIManager.put("CheckBoxMenuItem.selectionBackground", hoverBg);
-        UIManager.put("CheckBoxMenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("CheckBoxMenuItem.selectionForeground", contrastFg);
         UIManager.put("RadioButtonMenuItem.selectionBackground", hoverBg);
-        UIManager.put("RadioButtonMenuItem.selectionForeground", dark ? Color.WHITE : Color.BLACK);
+        UIManager.put("RadioButtonMenuItem.selectionForeground", contrastFg);
 
         // 全局注册弹框与弹窗背景壁纸拦截支持
         DialogWallpaperSupport.initGlobalSupport();

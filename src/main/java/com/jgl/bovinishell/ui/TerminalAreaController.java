@@ -1655,6 +1655,18 @@ public class TerminalAreaController implements ThemeRefreshable {
         if (tiledTerminalPanel != null) {
             tiledTerminalPanel.repaint();
         }
+        if (historyPopup != null) {
+            SwingUtilities.updateComponentTreeUI(historyPopup);
+        }
+        if (historyListView != null && (historyPopup == null || !SwingUtilities.isDescendingFrom(historyListView, historyPopup))) {
+            SwingUtilities.updateComponentTreeUI(historyListView);
+        }
+        if (clearHistoryBtn != null && (historyPopup == null || !SwingUtilities.isDescendingFrom(clearHistoryBtn, historyPopup))) {
+            SwingUtilities.updateComponentTreeUI(clearHistoryBtn);
+        }
+        if (historySearchField != null && (historyPopup == null || !SwingUtilities.isDescendingFrom(historySearchField, historyPopup))) {
+            SwingUtilities.updateComponentTreeUI(historySearchField);
+        }
     }
 
     public JButton getBroadcastBtn() {
