@@ -103,6 +103,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 1:1 复刻 IntelliJ IDEA {@code Commit} 工具窗口的左侧 Git 提交与云端同步工作区 (CloudSyncSidePanel)。
@@ -159,6 +160,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
     // 内部状态
     private final List<GitFileChange> currentChanges = new ArrayList<>();
     private final Set<String> checkedPaths = new LinkedHashSet<>();
+    // 防止工作区同步过程中产生的 LocalDataSavedEvent 再次触发同步，形成导入/刷新风暴
+    private final AtomicBoolean syncWorkingTreeRunning = new AtomicBoolean(false);
     private String selectedHighlightPath = null;
     private boolean updatingMasterCheck = false;
 
@@ -678,6 +681,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
      * 异步将最新业务仓储数据同步到 Git 工作区目录并执行 {@code git status --porcelain} 刷新 {@code Changes} 列表。
      */
     public void syncWorkingTreeAndReloadChangesAsync() {
+        if (!syncWorkingTreeRunning.compareAndSet(false, true)) {
+            return;
+        }
         CompletableFuture.supplyAsync(() -> {
             AppConfig appCfg = loadAppConfig();
             CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
@@ -705,6 +711,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
             }
             return gitService.getWorkingTreeChanges(gitPath, repoDir);
         }, AppExecutors.virtualExecutor()).whenComplete((changes, ex) -> {
+            syncWorkingTreeRunning.set(false);
             if (ex == null && changes != null) {
                 SwingUtilities.invokeLater(() -> updateChangesModel(changes));
             }

@@ -52,7 +52,7 @@ public class KeyEditDialogTest {
 
     @Test
     @DisplayName("测试 KeyEditDialog 对同名公钥文件的自动加载与预览")
-    void testPublicKeyFilePreview() throws IOException {
+    void testPublicKeyFilePreview() throws Exception {
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }
@@ -70,13 +70,29 @@ public class KeyEditDialogTest {
             List<JTextArea> textAreas = findComponents(dialog.getContentPane(), JTextArea.class);
             assertFalse(textAreas.isEmpty(), "必须包含公钥预览文本区域");
             JTextArea previewArea = textAreas.get(0);
-            assertTrue(previewArea.getText().contains("ssh-ed25519"), "公钥预览区必须正确呈现 .pub 文件内容");
+            String previewText = awaitPreviewText(previewArea);
+            assertTrue(previewText.contains("ssh-ed25519"), "公钥预览区必须正确呈现 .pub 文件内容 (实际=" + previewText + ")");
 
             dialog.dispose();
         } finally {
             tempPriv.delete();
             tempPub.delete();
         }
+    }
+
+    /**
+     * 公钥预览由 IO 线程异步加载后经 EDT 回写，测试需轮询等待而不是同步断言。
+     */
+    private static String awaitPreviewText(JTextArea previewArea) throws Exception {
+        long deadline = System.currentTimeMillis() + 5_000;
+        String text = previewArea.getText();
+        while (!text.contains("ssh-ed25519") && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+            // 清空 EDT 事件队列，确保异步回写任务已执行
+            SwingUtilities.invokeAndWait(() -> {});
+            text = previewArea.getText();
+        }
+        return text;
     }
 
     @SuppressWarnings("unchecked")

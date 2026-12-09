@@ -48,7 +48,7 @@ class IconColorCustomizationTest {
     }
 
     @Test
-    @DisplayName("验证全量 SVG 图标盘点完整性：60 个独立 SVG 均存在对应资源文件、分类与双语标签，且别名键归一化一致")
+    @DisplayName("验证全量 SVG 图标盘点完整性：61 个独立 SVG 均存在对应资源文件、分类与双语标签，且别名键归一化一致")
     void testSvgIconInventoryCompletenessAndAliasNormalization() {
         List<AppIcons> distinct = AppIcons.getDistinctSvgIcons();
         assertEquals(61, distinct.size(), "AppIcons 去重后应完整覆盖 61 个独立 SVG 矢量图标");
@@ -121,7 +121,7 @@ class IconColorCustomizationTest {
     }
 
     @Test
-    @DisplayName("验证 IconColorSettingsSection 的 60 图标画廊加载、搜索过滤、全局/单图标配色回写与重置")
+    @DisplayName("验证 IconColorSettingsSection 的 61 图标画廊加载、搜索过滤、全局/单图标配色回写与重置")
     void testIconColorSettingsSectionUiAndConfigRoundTrip() {
         IconColorSettingsSection section = new IconColorSettingsSection(null, () -> true, () -> {});
         JPanel form = new JPanel(new GridBagLayout());
@@ -179,7 +179,7 @@ class IconColorCustomizationTest {
 
                 IconColorSettingsSection section = dialog.getIconColorSettingsSection();
                 assertNotNull(section, "外观面板必须挂载 IconColorSettingsSection");
-                assertEquals(60, section.getTotalDistinctIconTileCount());
+                assertEquals(61, section.getTotalDistinctIconTileCount());
                 assertFalse(dialog.hasUnsavedChangesForCard("card_appearance"), "初始打开设置页不应标记为未保存");
 
                 section.setGlobalIconColorHex("#3574F0", true);

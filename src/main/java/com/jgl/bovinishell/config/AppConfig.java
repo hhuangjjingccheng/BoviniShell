@@ -93,9 +93,9 @@ public class AppConfig {
      */
     private String frameBackgroundColor = "";
     /**
-     * 主窗口四边半透明边框透明度百分比（0 ~ 100，默认 100 表示 100% 纯净毛玻璃透光）。
+     * 主窗口四边半透明边框透明度百分比（0 ~ 100，默认 0 ）。
      */
-    private int frameBackgroundTransparency = 100;
+    private int frameBackgroundTransparency = 0;
     /**
      * 全局统一选中高亮颜色（默认截图中会话树的标准亮蓝 #2F64CA）。
      */

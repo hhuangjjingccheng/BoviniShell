@@ -44,7 +44,7 @@
   "floatingPopoverBackgroundOpacity": 0.25,
   "floatingPopoverBackgroundStyle": "COVER",
   "frameBackgroundColor": "",
-  "frameBackgroundTransparency": 100,
+  "frameBackgroundTransparency": 0,
   "selectionColor": "#2F64CA",
   "selectionOpacity": 100,
   "sshTimeoutSeconds": 15,

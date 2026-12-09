@@ -952,7 +952,8 @@ public class SyncSnapshotAssembler {
                         List<String> allProjects = projectRepository.findAll();
                         File targetProjectsFile = new File(repoDir, type.getFileName());
                         if ((allProjects.isEmpty() || (allProjects.size() == 1 && AppConstants.DEFAULT_FOLDER.equalsIgnoreCase(allProjects.get(0))))
-                                && targetProjectsFile.isFile() && targetProjectsFile.length() > 5) {
+                                && targetProjectsFile.isFile() && targetProjectsFile.length() > 5
+                                && projectFileContainsNonDefaultProjects(targetProjectsFile)) {
                             try {
                                 importExportService.importSingle(ConfigFileType.PROJECTS, targetProjectsFile, ImportStrategy.OVERWRITE);
                                 allProjects = projectRepository.findAll();
@@ -1062,6 +1063,31 @@ public class SyncSnapshotAssembler {
         if (obsoleteVaultDir.isDirectory()) {
             deleteRecursivelySilently(obsoleteVaultDir);
         }
+    }
+
+    /**
+     * 判断工作区中的工程列表文件是否包含默认文件夹以外的真实工程。
+     * <p>
+     * 当内存与文件中都只有 {@code default} 时，自动导入不会带来任何新数据，反而会广播
+     * {@code LocalDataSavedEvent} 并再次触发工作区同步，形成「导入 -> 事件 -> 再导入」的死循环。
+     */
+    private boolean projectFileContainsNonDefaultProjects(File targetProjectsFile) {
+        try {
+            String json = Files.readString(targetProjectsFile.toPath(), StandardCharsets.UTF_8);
+            List<String> projects = gson.fromJson(json, new TypeToken<List<String>>() {}.getType());
+            if (projects == null) {
+                return false;
+            }
+            for (String project : projects) {
+                if (project != null && !project.isBlank()
+                        && !AppConstants.DEFAULT_FOLDER.equalsIgnoreCase(project.trim())) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            log.trace("读取工作区工程列表失败: {}", e.getMessage());
+        }
+        return false;
     }
 
     /**
