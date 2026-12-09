@@ -34,6 +34,7 @@ import java.beans.Beans;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import javax.swing.table.TableColumnModel;
 
 /**
  * 右侧系统信息面板 (SystemInfoPanel)
@@ -238,7 +239,7 @@ public class SystemInfoPanel extends RoundedCardPanel implements ThemeRefreshabl
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setColor(getGridColor());
-                    javax.swing.table.TableColumnModel cm = getColumnModel();
+                    TableColumnModel cm = getColumnModel();
                     int totalHeight = getHeight();
                     int rowsHeight = getRowCount() * getRowHeight();
                     if (totalHeight > rowsHeight) {

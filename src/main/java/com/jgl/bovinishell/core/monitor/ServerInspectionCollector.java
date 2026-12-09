@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.List;
 
 /**
  * 资深运维服务器深度巡检采集与解析引擎 (ServerInspectionCollector)。
@@ -286,7 +287,7 @@ public final class ServerInspectionCollector {
                     default -> {}
                 }
             }
-            snap.setCpuUsedPct(Math.max(0.0, Math.min(100.0, 100.0 - snap.getCpuIdlePct())));
+            snap.setCpuUsedPct(Math.clamp(100.0 - snap.getCpuIdlePct(), 0.0, 100.0));
         }
     }
 
@@ -342,7 +343,7 @@ public final class ServerInspectionCollector {
         }
     }
 
-    private static void parseProcessList(String text, java.util.List<ProcessEntry> target) {
+    private static void parseProcessList(String text, List<ProcessEntry> target) {
         if (text.isBlank()) return;
         for (String line : text.split("\\r?\\n")) {
             String trimmed = line.trim();
@@ -593,7 +594,7 @@ public final class ServerInspectionCollector {
         }
     }
 
-    private static void parseSystemdServices(String text, java.util.List<SystemdServiceEntry> target) {
+    private static void parseSystemdServices(String text, List<SystemdServiceEntry> target) {
         for (String line : text.split("\\r?\\n")) {
             String t = line.trim();
             if (t.isEmpty()) continue;
@@ -668,7 +669,7 @@ public final class ServerInspectionCollector {
         snap.setSshFailedLoginCount(parseIntSafe(kv.get("SSH_FAIL"), 0));
     }
 
-    private static void parseLineList(String text, java.util.List<String> target) {
+    private static void parseLineList(String text, List<String> target) {
         for (String line : text.split("\\r?\\n")) {
             String t = line.trim();
             if (!t.isEmpty()) {

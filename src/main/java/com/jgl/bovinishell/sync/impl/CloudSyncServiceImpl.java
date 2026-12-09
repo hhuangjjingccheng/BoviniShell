@@ -58,6 +58,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * 无服务器端到端加密云同步编排服务核心实现。
@@ -469,10 +472,10 @@ public class CloudSyncServiceImpl implements CloudSyncService {
      * 在虚拟线程中执行拉取/同步任务，并统一广播底部状态栏 {@link GitTaskProgressEvent}（与 Git Update 效果一致），
      * 保证无论成功、异常还是用户点击取消按钮均严格成对结束进度胶囊。
      */
-    private <T> CompletableFuture<T> runWithBottomProgressBar(java.util.function.Supplier<T> task) {
+    private <T> CompletableFuture<T> runWithBottomProgressBar(Supplier<T> task) {
         AtomicBoolean finished = new AtomicBoolean(false);
-        java.util.concurrent.atomic.AtomicReference<CompletableFuture<T>> futureRef =
-                new java.util.concurrent.atomic.AtomicReference<>();
+        AtomicReference<CompletableFuture<T>> futureRef =
+                new AtomicReference<>();
         Runnable finishOnce = () -> {
             if (finished.compareAndSet(false, true)) {
                 eventBusManager.doPost(GitTaskProgressEvent.finish());
@@ -734,7 +737,7 @@ public class CloudSyncServiceImpl implements CloudSyncService {
         if (url == null || url.isBlank()) {
             return false;
         }
-        String lower = url.trim().toLowerCase(java.util.Locale.ROOT);
+        String lower = url.trim().toLowerCase(Locale.ROOT);
         return lower.startsWith("http://127.0.0.1")
                 || lower.startsWith("https://127.0.0.1")
                 || lower.startsWith("http://localhost")

@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui.components;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.ToggleTerminalMaximizeEvent;
 import com.jgl.bovinishell.model.AreaType;
@@ -9,6 +10,7 @@ import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.SwingTerminalPanel;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -193,7 +195,7 @@ public class TerminalTileCard extends RoundedCardPanel implements ThemeRefreshab
         closeBtn.setOpaque(false);
         closeBtn.setPreferredSize(new Dimension(16, 16));
         closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        closeBtn.setToolTipText("关闭该终端");
+        closeBtn.setToolTipText(I18nUtils.getString(I18nKeys.TILE_CARD_UI_CLOSE_TERMINAL));
 
         headerPanel.add(leftBox, BorderLayout.WEST);
         headerPanel.add(titleLabel, BorderLayout.CENTER);
@@ -384,7 +386,7 @@ public class TerminalTileCard extends RoundedCardPanel implements ThemeRefreshab
             return tab.createTabContextMenu(this::closeCard);
         }
         JPopupMenu fallback = new JPopupMenu();
-        JMenuItem closeItem = new JMenuItem("关闭标签页", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
+        JMenuItem closeItem = new JMenuItem(I18nUtils.getString(I18nKeys.TILE_CARD_UI_CLOSE_TAB), AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL));
         closeItem.addActionListener(e -> closeCard());
         fallback.add(closeItem);
         return fallback;

@@ -17,6 +17,7 @@ import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
+import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -24,7 +25,9 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.BindException;
 import java.net.InetSocketAddress;
@@ -64,6 +67,7 @@ public class EmbeddedMcpHttpServer {
     private final McpJsonRpcDispatcher dispatcher;
     private final ConfigRepository configRepository;
     private final McpOperationFileLogger operationLogger;
+    private final McpSecurityGateway securityGateway;
     private final Map<String, SseStreamHolder> activeSseStreams = new ConcurrentHashMap<>();
     private final ReentrantLock lifecycleLock = new ReentrantLock();
 
@@ -89,10 +93,12 @@ public class EmbeddedMcpHttpServer {
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
                                  EventBusManager eventBusManager,
                                  ConfigRepository configRepository,
-                                 McpOperationFileLogger operationLogger) {
+                                 McpOperationFileLogger operationLogger,
+                                 McpSecurityGateway securityGateway) {
         this.dispatcher = dispatcher;
         this.configRepository = configRepository;
         this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
+        this.securityGateway = securityGateway;
         if (eventBusManager != null) {
             eventBusManager.doSubscribe(AppConfigChangedEvent.class, event -> {
                 if (event != null && event.getConfig() != null && event.getConfig().getMcp() != null) {
@@ -100,6 +106,13 @@ public class EmbeddedMcpHttpServer {
                 }
             }, EventBusManager.ThreadMode.MAIN);
         }
+    }
+
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
+                                 EventBusManager eventBusManager,
+                                 ConfigRepository configRepository,
+                                 McpOperationFileLogger operationLogger) {
+        this(dispatcher, eventBusManager, configRepository, operationLogger, null);
     }
 
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
@@ -396,12 +409,14 @@ public class EmbeddedMcpHttpServer {
         }
         if ("DELETE".equalsIgnoreCase(method)) {
             try {
-                com.jgl.bovinishell.mcp.security.McpSecurityGateway gateway =
-                        AppContext.getService(com.jgl.bovinishell.mcp.security.McpSecurityGateway.class);
+                McpSecurityGateway gateway = securityGateway != null
+                        ? securityGateway
+                        : AppContext.getService(McpSecurityGateway.class);
                 if (gateway != null) {
                     gateway.sealCurrentTurn();
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                log.trace("关闭 MCP 会话封存审计轮次异常: {}", t.getMessage());
             }
             operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), "DELETE",
                     resolveSanitizedTarget(exchange), "OK", "close-session", "HTTP 204 No Content");
@@ -441,8 +456,8 @@ public class EmbeddedMcpHttpServer {
     private static final int MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
 
     private static String readBoundedRequestBody(HttpExchange exchange) throws IOException {
-        try (java.io.InputStream is = exchange.getRequestBody()) {
-            java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(4096);
+        try (InputStream is = exchange.getRequestBody()) {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream(4096);
             byte[] buf = new byte[8192];
             int total = 0;
             int n;

@@ -22,6 +22,7 @@ import java.io.OutputStreamWriter;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -48,7 +49,7 @@ public class JsonProjectRepository implements ProjectRepository {
     private final Gson gson;
     private final List<String> cache = new CopyOnWriteArrayList<>();
     private final ReentrantLock ioLock = new ReentrantLock();
-    private final Object persistChainLock = new Object();
+    private final ReentrantLock persistChainLock = new ReentrantLock();
     private CompletableFuture<Void> pendingPersist = CompletableFuture.completedFuture(null);
     private final AtomicLong version = new AtomicLong(0);
     private long lastPersistedVersion = 0;
@@ -317,13 +318,14 @@ public class JsonProjectRepository implements ProjectRepository {
     }
 
     private void persistAsync(List<String> list, long v) {
-        synchronized (persistChainLock) {
-            try {
-                pendingPersist = AppExecutors.trackAsyncIoWrite(
-                        pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io()));
-            } catch (Throwable t) {
-                persistSync(list, v);
-            }
+        persistChainLock.lock();
+        try {
+            pendingPersist = AppExecutors.trackAsyncIoWrite(
+                    pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io()));
+        } catch (Throwable t) {
+            persistSync(list, v);
+        } finally {
+            persistChainLock.unlock();
         }
     }
 
@@ -332,8 +334,11 @@ public class JsonProjectRepository implements ProjectRepository {
      */
     public void awaitPendingWrites(long timeout, TimeUnit unit) {
         CompletableFuture<Void> tail;
-        synchronized (persistChainLock) {
+        persistChainLock.lock();
+        try {
             tail = pendingPersist;
+        } finally {
+            persistChainLock.unlock();
         }
         try {
             tail.get(timeout, unit);
@@ -375,7 +380,10 @@ public class JsonProjectRepository implements ProjectRepository {
                 log.info("Successfully synced {} projects to dev workspace: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);
@@ -390,7 +398,8 @@ public class JsonProjectRepository implements ProjectRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
             } else {
@@ -398,6 +407,13 @@ public class JsonProjectRepository implements ProjectRepository {
                 writer.write("\n");
             }
             writer.flush();
+        }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

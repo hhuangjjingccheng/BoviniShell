@@ -23,6 +23,7 @@ import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
@@ -265,7 +266,10 @@ public class JsonSessionRepository implements SessionRepository {
                 log.info("Successfully synced {} sessions to dev workspace: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);
@@ -292,10 +296,10 @@ public class JsonSessionRepository implements SessionRepository {
         }
         try {
             Files.move(tmpFile.toPath(), file.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
         } catch (Exception moveEx) {
-            Files.move(tmpFile.toPath(), file.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

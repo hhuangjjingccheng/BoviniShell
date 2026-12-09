@@ -43,6 +43,7 @@ import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import java.lang.ref.WeakReference;
 
 /**
  * 本机 Git 环境检测与原生 CLI 指令编排服务。
@@ -209,7 +210,7 @@ public class GitEnvironmentService {
     private static final List<GitCommandLogEntry> COMMAND_LOGS = new CopyOnWriteArrayList<>();
     private static final List<WeakCommandLogListener> WEAK_COMMAND_LOG_LISTENERS = new CopyOnWriteArrayList<>();
 
-    private record WeakCommandLogListener(java.lang.ref.WeakReference<Object> ownerRef, Runnable delegate) {
+    private record WeakCommandLogListener(WeakReference<Object> ownerRef, Runnable delegate) {
         boolean isDead() {
             return ownerRef.get() == null;
         }
@@ -241,7 +242,7 @@ public class GitEnvironmentService {
     public static void addWeakCommandLogListener(Object owner, Runnable listener) {
         if (owner != null && listener != null) {
             WEAK_COMMAND_LOG_LISTENERS.removeIf(WeakCommandLogListener::isDead);
-            WEAK_COMMAND_LOG_LISTENERS.add(new WeakCommandLogListener(new java.lang.ref.WeakReference<>(owner), listener));
+            WEAK_COMMAND_LOG_LISTENERS.add(new WeakCommandLogListener(new WeakReference<>(owner), listener));
         }
     }
 

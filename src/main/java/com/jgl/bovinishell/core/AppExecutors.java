@@ -25,6 +25,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.ScheduledFuture;
 
 /**
  * 全局统一并发与虚拟线程调度中心 (AppExecutors)。
@@ -207,7 +208,7 @@ public final class AppExecutors {
      * @param unit         时间单位
      * @return 可取消的定时任务句柄
      */
-    public static java.util.concurrent.ScheduledFuture<?> scheduleMonitorWithFixedDelay(
+    public static ScheduledFuture<?> scheduleMonitorWithFixedDelay(
             Runnable command, long initialDelay, long delay, TimeUnit unit) {
         return MONITOR_SCHEDULER.scheduleWithFixedDelay(command, initialDelay, delay, unit);
     }

@@ -58,7 +58,7 @@ public class JsonKeyRepository implements KeyRepository {
     private final Gson gson;
     private final List<KeyConfig> cache = new CopyOnWriteArrayList<>();
     private final ReentrantLock ioLock = new ReentrantLock();
-    private final Object persistChainLock = new Object();
+    private final ReentrantLock persistChainLock = new ReentrantLock();
     private CompletableFuture<Void> pendingPersist = CompletableFuture.completedFuture(null);
     private final AtomicLong version = new AtomicLong(0);
     private long lastPersistedVersion = 0;
@@ -260,13 +260,14 @@ public class JsonKeyRepository implements KeyRepository {
     }
 
     private void persistAsync(List<KeyConfig> list, long v) {
-        synchronized (persistChainLock) {
-            try {
-                pendingPersist = AppExecutors.trackAsyncIoWrite(
-                        pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io()));
-            } catch (Throwable t) {
-                persistSync(list, v);
-            }
+        persistChainLock.lock();
+        try {
+            pendingPersist = AppExecutors.trackAsyncIoWrite(
+                    pendingPersist.thenRunAsync(() -> persistSync(list, v), AppExecutors.io()));
+        } catch (Throwable t) {
+            persistSync(list, v);
+        } finally {
+            persistChainLock.unlock();
         }
     }
 
@@ -275,8 +276,11 @@ public class JsonKeyRepository implements KeyRepository {
      */
     public void awaitPendingWrites(long timeout, TimeUnit unit) {
         CompletableFuture<Void> tail;
-        synchronized (persistChainLock) {
+        persistChainLock.lock();
+        try {
             tail = pendingPersist;
+        } finally {
+            persistChainLock.unlock();
         }
         try {
             tail.get(timeout, unit);
@@ -318,7 +322,10 @@ public class JsonKeyRepository implements KeyRepository {
                 log.info("Successfully synced {} keys to dev workspace: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);

@@ -1,15 +1,11 @@
 package com.jgl.bovinishell.config;
 
-import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.model.AreaType;
-import com.jgl.bovinishell.repository.ProjectRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Color;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -236,44 +232,6 @@ public class AppConfig {
     }
 
     /**
-     * 获取项目/分类列表。
-     *
-     * @deprecated 已迁移至独立的 {@link com.jgl.bovinishell.repository.ProjectRepository} 及 project_management.json
-     * @return 项目名称列表
-     */
-    @Deprecated
-    public List<String> getFolders() {
-        try {
-            ProjectRepository repo = AppContext.getService(ProjectRepository.class);
-            if (repo != null) {
-                return repo.findAll();
-            }
-        } catch (Exception ignored) {
-        }
-        List<String> fallback = new ArrayList<>();
-        fallback.add(AppConstants.DEFAULT_FOLDER);
-        return fallback;
-    }
-
-    /**
-     * 设置项目/分类列表。
-     *
-     * @deprecated 已迁移至独立的 {@link com.jgl.bovinishell.repository.ProjectRepository} 及 project_management.json
-     * @param folders 项目列表
-     */
-    @Deprecated
-    public void setFolders(List<String> folders) {
-        try {
-            ProjectRepository repo = AppContext.getService(ProjectRepository.class);
-            if (repo != null) {
-                repo.saveAll(folders);
-            }
-        } catch (Exception e) {
-            log.debug("兼容保存项目列表异常: {}", e.getMessage());
-        }
-    }
-
-    /**
      * 获取用户自定义的 Java 运行环境路径。
      */
     public String getJavaHome() {
@@ -479,7 +437,7 @@ public class AppConfig {
      * {@code 0} 表示禁用客户端空闲强踢，正整数范围 {@code [1, 1440]}。
      */
     public int getSshIdleTimeoutMinutes() {
-        return Math.max(0, Math.min(sshIdleTimeoutMinutes, 1440));
+        return Math.clamp(sshIdleTimeoutMinutes, 0, 1440);
     }
 
     /**
@@ -487,7 +445,7 @@ public class AppConfig {
      * {@code <= 0} 自动归零（禁用），超过 1440 分钟自动封顶至 1440 分钟。
      */
     public void setSshIdleTimeoutMinutes(int sshIdleTimeoutMinutes) {
-        this.sshIdleTimeoutMinutes = Math.max(0, Math.min(sshIdleTimeoutMinutes, 1440));
+        this.sshIdleTimeoutMinutes = Math.clamp(sshIdleTimeoutMinutes, 0, 1440);
     }
 
     public String getSshHostKeyPolicy() {

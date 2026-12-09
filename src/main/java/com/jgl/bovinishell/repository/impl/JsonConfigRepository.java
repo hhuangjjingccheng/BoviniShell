@@ -2,6 +2,8 @@ package com.jgl.bovinishell.repository.impl;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.google.inject.name.Named;
@@ -125,9 +127,9 @@ public class JsonConfigRepository implements ConfigRepository {
         try {
             File runtimeFile = new File(baseDir, CONFIG_FILE_NAME);
             if (runtimeFile.exists()) {
-                String raw = java.nio.file.Files.readString(runtimeFile.toPath(), StandardCharsets.UTF_8);
+                String raw = Files.readString(runtimeFile.toPath(), StandardCharsets.UTF_8);
                 if (raw.contains("\"terminalFontFamily\"") && !raw.contains("\"terminal\"")) {
-                    com.google.gson.JsonObject obj = com.google.gson.JsonParser.parseString(raw).getAsJsonObject();
+                    JsonObject obj = JsonParser.parseString(raw).getAsJsonObject();
                     TerminalConfig tc = config.getTerminal();
                     if (obj.has("terminalFontFamily")) tc.setFontFamily(obj.get("terminalFontFamily").getAsString());
                     if (obj.has("terminalFontSize")) tc.setFontSize(obj.get("terminalFontSize").getAsInt());
@@ -236,7 +238,10 @@ public class JsonConfigRepository implements ConfigRepository {
                 log.info("Successfully synced app_config to dev workspace: {}", devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, config);

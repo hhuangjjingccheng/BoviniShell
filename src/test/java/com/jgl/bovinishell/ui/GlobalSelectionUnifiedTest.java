@@ -8,6 +8,7 @@ import com.jgl.bovinishell.ui.sync.BranchTreeCellRenderer;
 import com.jgl.bovinishell.ui.sync.CommitFileListCellRenderer;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,8 +30,13 @@ public class GlobalSelectionUnifiedTest {
 
     @BeforeAll
     static void setUpAll() {
-        I18nUtils.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
+        I18nUtils.setLocale(Locale.of("zh", "CN"));
         ThemeUtils.initLookAndFeel();
+    }
+
+    @AfterEach
+    void restoreDefaultLocale() {
+        I18nUtils.setLocale(Locale.of("zh", "CN"));
     }
 
     @Test

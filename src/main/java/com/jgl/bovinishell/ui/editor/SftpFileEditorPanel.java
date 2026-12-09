@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
@@ -22,6 +23,7 @@ import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -49,6 +51,10 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
+import java.awt.geom.Rectangle2D;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Locale;
 
 /**
  * 远程 SFTP 配置文件在线编辑器面板 (SftpFileEditorPanel)
@@ -173,7 +179,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
     }
 
     private boolean isLogFile() {
-        return fileName != null && fileName.toLowerCase(java.util.Locale.ROOT).endsWith(".log");
+        return fileName != null && fileName.toLowerCase(Locale.ROOT).endsWith(".log");
     }
 
     private void initComponents() {
@@ -199,7 +205,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         nameLabel.setForeground(UIManager.getColor("Label.foreground"));
         nameLabel.setVerticalAlignment(SwingConstants.CENTER);
 
-        dirtyBadgeLabel = new JLabel("● 未保存");
+        dirtyBadgeLabel = new JLabel(I18nUtils.getString(I18nKeys.EDITOR_UI_DIRTY_BADGE));
         dirtyBadgeLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10.5f));
         dirtyBadgeLabel.setForeground(ThemeUtils.getDangerColor());
         dirtyBadgeLabel.setVisible(false);
@@ -217,7 +223,9 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         JLabel pathLabel = new JLabel(remotePath);
         pathLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         pathLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        pathLabel.setToolTipText((localFile != null ? "本地路径: " : "远程路径: ") + remotePath);
+        pathLabel.setToolTipText((localFile != null
+                ? I18nUtils.getString(I18nKeys.EDITOR_UI_LOCAL_PATH_PREFIX)
+                : I18nUtils.getString(I18nKeys.EDITOR_UI_REMOTE_PATH_PREFIX)) + remotePath);
         pathLabel.setVerticalAlignment(SwingConstants.CENTER);
         pathLabel.setMinimumSize(new Dimension(0, 16));
 
@@ -328,11 +336,11 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 new EmptyBorder(0, 10, 0, 10)
         ));
 
-        statusLabel = new JLabel("准备就绪");
+        statusLabel = new JLabel(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_READY));
         statusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         statusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
-        lineColLabel = new JLabel("行: 1, 列: 1 | UTF-8 | " + formatSize(fileSize));
+        lineColLabel = new JLabel(I18nUtils.getString(I18nKeys.EDITOR_UI_LINE_COL, 1, 1, formatSize(fileSize)));
         lineColLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         lineColLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
@@ -419,7 +427,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         JPanel leftControls = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
         leftControls.setOpaque(false);
 
-        JLabel filterLbl = new JLabel("视图:");
+        JLabel filterLbl = new JLabel(I18nUtils.getString(I18nKeys.EDITOR_UI_LABEL_VIEW));
         filterLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         filterLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
 
@@ -433,28 +441,28 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             }
         });
 
-        JButton prevErrBtn = new JButton("▲ 上条异常");
+        JButton prevErrBtn = new JButton(I18nUtils.getString(I18nKeys.EDITOR_UI_BTN_PREV_ERR), AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
         prevErrBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         prevErrBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         prevErrBtn.setFocusable(false);
-        prevErrBtn.setToolTipText("跳转到上一条异常 / 告警 / 鉴权拦截日志");
+        prevErrBtn.setToolTipText(I18nUtils.getString(I18nKeys.EDITOR_UI_TOOLTIP_PREV_ERR));
         prevErrBtn.addActionListener(e -> jumpToNextError(false));
 
-        JButton nextErrBtn = new JButton("▼ 下条异常");
+        JButton nextErrBtn = new JButton(I18nUtils.getString(I18nKeys.EDITOR_UI_BTN_NEXT_ERR), AppIcons.ARROW_DOWN.get(AppIcons.SIZE_TINY));
         nextErrBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         nextErrBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         nextErrBtn.setFocusable(false);
-        nextErrBtn.setToolTipText("跳转到下一条异常 / 告警 / 鉴权拦截日志");
+        nextErrBtn.setToolTipText(I18nUtils.getString(I18nKeys.EDITOR_UI_TOOLTIP_NEXT_ERR));
         nextErrBtn.addActionListener(e -> jumpToNextError(true));
 
-        JButton tailBtn = new JButton("跳至最新");
+        JButton tailBtn = new JButton(I18nUtils.getString(I18nKeys.EDITOR_UI_BTN_TAIL_LATEST));
         tailBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         tailBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         tailBtn.setFocusable(false);
-        tailBtn.setToolTipText("滚动到日志最底部查看最新记录");
+        tailBtn.setToolTipText(I18nUtils.getString(I18nKeys.EDITOR_UI_TOOLTIP_TAIL_LATEST));
         tailBtn.addActionListener(e -> jumpToLogTail());
 
-        wordWrapCheck = new JCheckBox("自动换行", isLogFile());
+        wordWrapCheck = new JCheckBox(I18nUtils.getString(I18nKeys.EDITOR_UI_CHECK_WORD_WRAP), isLogFile());
         wordWrapCheck.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         wordWrapCheck.setOpaque(false);
         wordWrapCheck.setFocusable(false);
@@ -511,9 +519,9 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 SwingUtilities.invokeLater(gutter::syncSize);
             }
             if (effective == McpLogAnalyzer.LogFilterMode.ALL) {
-                statusLabel.setText("已恢复完整日志视图");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_FULL_LOG_RESTORED));
             } else {
-                statusLabel.setText("当前过滤视图: " + effective.getDisplayName() + "（只读预览，双击审计卡片自动恢复全量）");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_FILTERED_VIEW, effective.getDisplayName()));
             }
         } finally {
             isLoading = prevLoading;
@@ -546,7 +554,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         }
         int targetLine = McpLogAnalyzer.findNextErrorOrWarnLine(text, currentLine, forward);
         if (targetLine < 0) {
-            statusLabel.setText("当前日志中未发现异常或告警记录");
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_NO_ISSUES));
             return false;
         }
         try {
@@ -564,7 +572,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 textArea.setCaretPosition(selStart);
             }
             updateCaretPosition();
-            statusLabel.setText("已定位至异常/告警日志第 " + (targetLine + 1) + " 行");
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_JUMPED_ISSUE, (targetLine + 1)));
             SwingUtilities.invokeLater(() -> scrollOffsetIntoView(selStart));
             return true;
         } catch (Exception e) {
@@ -606,17 +614,17 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         searchField.putClientProperty("JTextField.placeholderText", "查找关键字...");
         searchField.addActionListener(e -> findNext(true));
 
-        JButton prevBtn = new JButton("上一个");
+        JButton prevBtn = new JButton(I18nUtils.getString(I18nKeys.EDITOR_UI_BTN_PREV_MATCH));
         prevBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         prevBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         prevBtn.addActionListener(e -> findNext(false));
 
-        JButton nextBtn = new JButton("下一个");
+        JButton nextBtn = new JButton(I18nUtils.getString(I18nKeys.EDITOR_UI_BTN_NEXT_MATCH));
         nextBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         nextBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         nextBtn.addActionListener(e -> findNext(true));
 
-        matchCaseCheck = new JCheckBox("区分大小写");
+        matchCaseCheck = new JCheckBox(I18nUtils.getString(I18nKeys.EDITOR_UI_CHECK_MATCH_CASE));
         matchCaseCheck.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         matchCaseCheck.setOpaque(false);
 
@@ -767,13 +775,13 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         if (localFile != null) {
             isLoading = true;
             try {
-                if (localFile.isFile() && localFile.length() > com.jgl.bovinishell.ssh.SftpServiceImpl.MAX_READ_TEXT_FILE_BYTES) {
-                    statusLabel.setText(String.format("文件体积过大 (%.2f MB)，超过编辑器安全上限 (10 MB)",
-                            localFile.length() / (1024.0 * 1024.0)));
+                if (localFile.isFile() && localFile.length() > SftpServiceImpl.MAX_READ_TEXT_FILE_BYTES) {
+                    statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_FILE_TOO_LARGE,
+                            String.format("%.2f", localFile.length() / (1024.0 * 1024.0))));
                     return;
                 }
                 String content = localFile.isFile()
-                        ? java.nio.file.Files.readString(localFile.toPath(), java.nio.charset.StandardCharsets.UTF_8)
+                        ? Files.readString(localFile.toPath(), StandardCharsets.UTF_8)
                         : "";
                 refreshLogSummary(content);
                 String displayContent = (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL)
@@ -786,14 +794,14 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 setDirty(false);
                 saveBtn.setEnabled(true);
                 reloadBtn.setEnabled(true);
-                statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOADED, LocalTime.now().format(TIME_FMT)));
                 updateCaretPosition();
                 findAndInitGitTracking(content);
                 if (gutter != null) {
                     SwingUtilities.invokeLater(gutter::syncSize);
                 }
             } catch (Exception ex) {
-                statusLabel.setText("加载文件失败: " + ex.getMessage());
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOAD_FAILED, ex.getMessage()));
             } finally {
                 isLoading = false;
             }
@@ -803,11 +811,11 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         SftpService activeSftp = this.sftpService;
         if (activeSsh == null || activeSftp == null || !activeSsh.isConnected()
                 || activeSsh.getSession() == null || activeSsh.getSession().isClosed()) {
-            statusLabel.setText("未连接远程会话");
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_DISCONNECTED));
             return;
         }
         isLoading = true;
-        statusLabel.setText("正在从远程服务器加载文件: " + fileName + "...");
+        statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOADING_REMOTE, fileName));
         saveBtn.setEnabled(false);
         reloadBtn.setEnabled(false);
 
@@ -825,7 +833,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 setDirty(false);
                 saveBtn.setEnabled(true);
                 reloadBtn.setEnabled(true);
-                statusLabel.setText("文件加载完成 (" + LocalTime.now().format(TIME_FMT) + ")");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOADED, LocalTime.now().format(TIME_FMT)));
                 updateCaretPosition();
                 findAndInitGitTracking(content);
             });
@@ -841,8 +849,8 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 isLoading = false;
                 saveBtn.setEnabled(true);
                 reloadBtn.setEnabled(true);
-                statusLabel.setText("加载文件失败: " + causeMsg);
-                ToastUtils.showToast(this, "无法读取远程文件: " + causeMsg);
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOAD_FAILED, causeMsg));
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_READ_REMOTE_FAILED, causeMsg));
             });
             return null;
         });
@@ -860,18 +868,18 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
     public void saveFile() {
         if (isLoading) return;
         if (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL) {
-            ToastUtils.showToast(this, "当前处于日志过滤只读视图，请切回“全部日志”后再保存");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_READONLY_FILTER));
             return;
         }
         if (localFile != null) {
             CompletableFuture.runAsync(() -> {
                 try {
                     String content = textArea.getText();
-                    java.nio.file.Files.writeString(localFile.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
+                    Files.writeString(localFile.toPath(), content, StandardCharsets.UTF_8);
                     SwingUtilities.invokeLater(() -> {
                         setDirty(false);
                         String timeStr = LocalTime.now().format(TIME_FMT);
-                        statusLabel.setText("保存成功 (" + timeStr + ")");
+                        statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVED_TIME, timeStr));
                         if (onSavedCallback != null) {
                             onSavedCallback.run();
                         }
@@ -879,7 +887,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                             this.baseContent = content;
                         }
                         triggerRecomputeDiff();
-                        ToastUtils.showToast(this, "文件已保存: " + fileName);
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_SAVED_LOCAL, fileName));
                     });
                 } catch (Exception ex) {
                     SwingUtilities.invokeLater(() -> {
@@ -894,11 +902,11 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         SftpService activeSftp = this.sftpService;
         if (activeSsh == null || activeSftp == null || !activeSsh.isConnected()
                 || activeSsh.getSession() == null || activeSsh.getSession().isClosed()) {
-            ToastUtils.showToast(this, "未连接远程会话，无法保存");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_DISCONNECTED_CANNOT_SAVE));
             return;
         }
         String content = textArea.getText();
-        statusLabel.setText("正在保存至远程服务器...");
+        statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVING_REMOTE));
         saveBtn.setEnabled(false);
 
         activeSftp.writeTextFile(remotePath, content).thenRun(() -> {
@@ -906,19 +914,19 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 setDirty(false);
                 saveBtn.setEnabled(true);
                 String timeStr = LocalTime.now().format(TIME_FMT);
-                statusLabel.setText("保存成功 (" + timeStr + ")");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVED_TIME, timeStr));
                 if (!isGitTracked) {
                     this.baseContent = content;
                 }
                 triggerRecomputeDiff();
-                ToastUtils.showToast(this, "文件已保存至服务器: " + fileName);
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_SAVED_REMOTE, fileName));
             });
         }).exceptionally(ex -> {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
             log.error("Failed to save remote file {}: {}", remotePath, cause.getMessage(), cause);
             SwingUtilities.invokeLater(() -> {
                 saveBtn.setEnabled(true);
-                statusLabel.setText("保存失败: " + cause.getMessage());
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVE_FAILED, cause.getMessage()));
                 JOptionPane.showMessageDialog(this,
                         "保存文件失败:\n" + cause.getMessage(),
                         "保存错误",
@@ -998,16 +1006,16 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
      */
     public boolean saveFileSync() {
         if (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL) {
-            ToastUtils.showToast(this, "当前处于日志过滤只读视图，请切回“全部日志”后再保存");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_READONLY_FILTER));
             return false;
         }
         if (localFile != null) {
             try {
                 String content = textArea.getText();
-                java.nio.file.Files.writeString(localFile.toPath(), content, java.nio.charset.StandardCharsets.UTF_8);
+                Files.writeString(localFile.toPath(), content, StandardCharsets.UTF_8);
                 setDirty(false);
                 String timeStr = LocalTime.now().format(TIME_FMT);
-                statusLabel.setText("保存成功 (" + timeStr + ")");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVED_TIME, timeStr));
                 if (onSavedCallback != null) {
                     onSavedCallback.run();
                 }
@@ -1015,16 +1023,16 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                     this.baseContent = content;
                 }
                 triggerRecomputeDiff();
-                ToastUtils.showToast(this, "文件已保存: " + fileName);
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_SAVED_LOCAL, fileName));
                 return true;
             } catch (Exception ex) {
-                statusLabel.setText("保存失败: " + ex.getMessage());
-                ToastUtils.showError(this, "保存文件失败: " + ex.getMessage());
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVE_FAILED, ex.getMessage()));
+                ToastUtils.showError(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_SAVE_FAILED, ex.getMessage()));
                 return false;
             }
         }
         if (sshService == null || !sshService.isConnected()) {
-            ToastUtils.showToast(this, "未连接远程会话，无法保存");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_DISCONNECTED_CANNOT_SAVE));
             return false;
         }
 
@@ -1032,7 +1040,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         final boolean[] success = new boolean[]{false};
         final String[] errorMsg = new String[]{null};
         String content = textArea.getText();
-        statusLabel.setText("正在保存至远程服务器...");
+        statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVING_REMOTE));
 
         if (GraphicsEnvironment.isHeadless() || !SwingUtilities.isEventDispatchThread()) {
             try {
@@ -1049,7 +1057,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             progressDialog.getRootPane().setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1));
             JPanel box = new JPanel(new BorderLayout(10, 10));
             box.setBorder(new EmptyBorder(16, 20, 16, 20));
-            JLabel info = new JLabel("正在保存文件至远程服务器: " + fileName);
+            JLabel info = new JLabel(I18nUtils.getString(I18nKeys.EDITOR_UI_LABEL_SAVING_REMOTE_FILE, fileName));
             info.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
             JProgressBar bar = new JProgressBar();
             bar.setIndeterminate(true);
@@ -1059,7 +1067,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             progressDialog.pack();
             progressDialog.setLocationRelativeTo(owner);
 
-            java.util.concurrent.CompletableFuture<Void> future = sftpService.writeTextFile(remotePath, content);
+            CompletableFuture<Void> future = sftpService.writeTextFile(remotePath, content);
             future.whenComplete((res, ex) -> {
                 if (ex != null) {
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
@@ -1095,7 +1103,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         } else {
             String err = errorMsg[0] != null ? errorMsg[0] : "未知错误";
             log.error("Failed to save remote file synchronously {}: {}", remotePath, err);
-            statusLabel.setText("保存失败: " + err);
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_SAVE_FAILED, err));
             JOptionPane.showMessageDialog(this,
                     "保存文件失败:\n" + err,
                     "保存错误",
@@ -1150,9 +1158,9 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         if (idx != -1) {
             textArea.setSelectionStart(idx);
             textArea.setSelectionEnd(idx + query.length());
-            statusLabel.setText("已匹配到关键词: " + query);
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_MATCH_FOUND, query));
         } else {
-            statusLabel.setText("未找到关键词: " + query);
+            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_MATCH_NOT_FOUND, query));
         }
     }
 
@@ -1197,7 +1205,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             int pos = textArea.getCaretPosition();
             int line = textArea.getLineOfOffset(pos) + 1;
             int col = pos - textArea.getLineStartOffset(line - 1) + 1;
-            lineColLabel.setText("行: " + line + ", 列: " + col + " | UTF-8 | " + formatSize(textArea.getText().length()));
+            lineColLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_LINE_COL, line, col, formatSize(textArea.getText().length())));
         } catch (Exception e) {
             log.trace("更新光标行列号异常: {}", e.getMessage());
         }
@@ -1346,11 +1354,11 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             int displayStart = resolvedStartLine + 1;
             int displayEnd = resolvedEndLine + 1;
             if (stepCount > 1) {
-                statusLabel.setText("已定位至第 " + displayStart + "~" + displayEnd + " 行（本次共 " + stepCount + " 步执行日志）");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOCATED_RANGE_STEPS, displayStart, displayEnd, stepCount));
             } else if (displayEnd > displayStart) {
-                statusLabel.setText("已定位至第 " + displayStart + "~" + displayEnd + " 行");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOCATED_RANGE, displayStart, displayEnd));
             } else {
-                statusLabel.setText("已定位至第 " + displayStart + " 行");
+                statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOCATED_LINE, displayStart));
             }
 
             final int finalStart = selStart;
@@ -1368,7 +1376,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             return;
         }
         try {
-            java.awt.geom.Rectangle2D viewRect = textArea.modelToView2D(offset);
+            Rectangle2D viewRect = textArea.modelToView2D(offset);
             if (viewRect == null) {
                 return;
             }
@@ -1613,7 +1621,7 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
                 textArea.getDocument().insertString(offset, insertion, null);
             }
             triggerRecomputeDiff();
-            ToastUtils.showToast(this, "已回滚第 " + chunk.startLine() + " 行修改");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.EDITOR_UI_TOAST_ROLLED_BACK_LINE, chunk.startLine()));
         } catch (Exception ex) {
             log.error("Failed to rollback chunk: {}", ex.getMessage(), ex);
         }

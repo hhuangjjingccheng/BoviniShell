@@ -17,16 +17,19 @@ import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
+import com.jediterm.terminal.TtyConnector;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +38,9 @@ import java.util.concurrent.CompletableFuture;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ActiveSessionRestorationTest {
+
+    @TempDir
+    Path tempDir;
 
     private TerminalModel model;
     private JTabbedPane tabbedPane;
@@ -54,7 +60,7 @@ class ActiveSessionRestorationTest {
                     @Override public String getId() { return "mock"; }
                     @Override public SessionConfig getConfig() { return config; }
                     @Override public Object getNativeHandle() { return null; }
-                    @Override public com.jediterm.terminal.TtyConnector getTtyConnector() { return null; }
+                    @Override public TtyConnector getTtyConnector() { return null; }
                     @Override public void disconnect() {}
                     @Override public boolean isConnected() { return false; }
                     @Override public void addStateListener(ConnectionStateListener l) {}
@@ -64,10 +70,8 @@ class ActiveSessionRestorationTest {
             }
         });
         manager = new TerminalSessionManager(model, tabbedPane, null, mockConnManager);
-        snapshotFile = new File(TerminalSessionManager.ACTIVE_SESSIONS_FILE);
-        if (snapshotFile.exists()) {
-            snapshotFile.delete();
-        }
+        snapshotFile = tempDir.resolve("active_sessions.json").toFile();
+        manager.setActiveSessionsFileForTesting(snapshotFile);
     }
 
     @AfterEach

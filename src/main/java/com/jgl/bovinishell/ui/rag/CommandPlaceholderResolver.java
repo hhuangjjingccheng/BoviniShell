@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import javax.swing.JComponent;
 
 /**
  * 运维排查命令/脚本占位符解析与轻量交互填参工具 ({@code CommandPlaceholderResolver})。
@@ -265,7 +266,7 @@ public final class CommandPlaceholderResolver {
                     dialog.dispose();
                 },
                 KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
-                javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW
+                JComponent.WHEN_IN_FOCUSED_WINDOW
         );
 
         DialogWallpaperSupport.install(dialog);

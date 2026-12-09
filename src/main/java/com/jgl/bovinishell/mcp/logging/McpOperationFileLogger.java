@@ -200,18 +200,23 @@ public class McpOperationFileLogger {
         this.clock = clock != null ? clock : Clock.systemDefaultZone();
     }
 
+    private static final ReentrantLock DEFAULT_INSTANCE_LOCK = new ReentrantLock();
+
     /**
      * 获取进程级默认实例（供非 Guice 构造的兼容路径或客户端连接器使用）。
      */
     public static McpOperationFileLogger getDefaultInstance() {
         McpOperationFileLogger inst = defaultInstance;
         if (inst == null) {
-            synchronized (McpOperationFileLogger.class) {
+            DEFAULT_INSTANCE_LOCK.lock();
+            try {
                 inst = defaultInstance;
                 if (inst == null) {
                     inst = new McpOperationFileLogger();
                     defaultInstance = inst;
                 }
+            } finally {
+                DEFAULT_INSTANCE_LOCK.unlock();
             }
         }
         return inst;

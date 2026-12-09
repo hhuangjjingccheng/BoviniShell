@@ -34,6 +34,7 @@ import java.awt.Window;
 import java.util.Map;
 import java.util.StringJoiner;
 import java.util.concurrent.atomic.AtomicReference;
+import java.awt.Insets;
 
 /**
  * 双端云同步冲突消解决策模态对话框。
@@ -215,7 +216,7 @@ public class CloudSyncConflictDialog extends JDialog {
                 if (w > 0 && getUI() != null) {
                     View rootView = getUI().getRootView(this);
                     if (rootView != null) {
-                        java.awt.Insets ins = getInsets();
+                        Insets ins = getInsets();
                         float innerW = Math.max(40f, w - ins.left - ins.right);
                         rootView.setSize(innerW, Float.MAX_VALUE);
                         int h = (int) Math.ceil(rootView.getPreferredSpan(View.Y_AXIS)) + ins.top + ins.bottom + 2;

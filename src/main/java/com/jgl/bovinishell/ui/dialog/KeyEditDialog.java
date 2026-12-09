@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
@@ -318,7 +319,7 @@ public class KeyEditDialog extends JDialog {
         ));
 
         String shortcutKey = MacWindowUtils.isMac() ? "⌘+Enter" : "Ctrl+Enter";
-        JLabel shortcutHint = new JLabel("按 " + shortcutKey + " 快速保存");
+        JLabel shortcutHint = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_UI_HINT_QUICK_SAVE, shortcutKey));
         shortcutHint.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         shortcutHint.setForeground(UIManager.getColor("Label.disabledForeground"));
         shortcutHint.setIcon(AppIcons.KEY.get(12, ThemeUtils.getInfoColor()));
@@ -392,29 +393,37 @@ public class KeyEditDialog extends JDialog {
             return;
         }
 
-        File pub = new File(path + ".pub");
-        if (!pub.exists() && path.endsWith(".pem")) {
-            File altPub = new File(path.substring(0, path.length() - 4) + ".pub");
-            if (altPub.exists()) pub = altPub;
-        }
-
-        if (pub.exists() && pub.isFile()) {
-            try {
-                String content = Files.readString(pub.toPath()).trim();
-                pubPreviewArea.setText(content);
-                pubPreviewArea.setCaretPosition(0);
-            } catch (Exception e) {
-                pubPreviewArea.setText("(无法读取公钥内容: " + e.getMessage() + ")");
+        final String targetPath = path;
+        AppExecutors.io().execute(() -> {
+            File pub = new File(targetPath + ".pub");
+            if (!pub.exists() && targetPath.endsWith(".pem")) {
+                File altPub = new File(targetPath.substring(0, targetPath.length() - 4) + ".pub");
+                if (altPub.exists()) {
+                    pub = altPub;
+                }
             }
-        } else {
-            File priv = new File(path);
-            if (priv.exists()) {
-                pubPreviewArea.setText("私钥文件有效: " + priv.getAbsolutePath()
-                        + "\n(未在同级目录下检测到对应 .pub 公钥文件，SSH 连接时将直接解析私钥公钥参数)");
+            String previewText;
+            if (pub.exists() && pub.isFile()) {
+                try {
+                    previewText = Files.readString(pub.toPath()).trim();
+                } catch (Exception e) {
+                    previewText = "(无法读取公钥内容: " + e.getMessage() + ")";
+                }
             } else {
-                pubPreviewArea.setText("⚠️ 指定的私钥文件在本地不存在: " + path);
+                File priv = new File(targetPath);
+                if (priv.exists()) {
+                    previewText = "私钥文件有效: " + priv.getAbsolutePath()
+                            + "\n(未在同级目录下检测到对应 .pub 公钥文件，SSH 连接时将直接解析私钥公钥参数)";
+                } else {
+                    previewText = "⚠️ 指定的私钥文件在本地不存在: " + targetPath;
+                }
             }
-        }
+            String finalPreview = previewText;
+            SwingUtilities.invokeLater(() -> {
+                pubPreviewArea.setText(finalPreview);
+                pubPreviewArea.setCaretPosition(0);
+            });
+        });
     }
 
     private void initShortcuts() {
@@ -432,14 +441,14 @@ public class KeyEditDialog extends JDialog {
     private void onSave() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            ToastUtils.showToast(this, "密钥别名不能为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_ALIAS_EMPTY));
             nameField.requestFocusInWindow();
             return;
         }
 
         String path = pathField.getText().trim();
         if (path.isEmpty()) {
-            ToastUtils.showToast(this, "私钥路径不能为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_PATH_EMPTY));
             pathField.requestFocusInWindow();
             return;
         }

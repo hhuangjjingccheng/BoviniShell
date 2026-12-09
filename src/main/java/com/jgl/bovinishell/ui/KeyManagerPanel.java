@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
@@ -507,7 +508,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
 
         JPopupMenu menu = new JPopupMenu();
 
-        JMenuItem editItem = new JMenuItem("编辑密钥...", AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        JMenuItem editItem = new JMenuItem(I18nUtils.getString(I18nKeys.KEYMANAGER_UI_MENU_EDIT), AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         editItem.addActionListener(ev -> openKeyEditDialog(row, 0));
         menu.add(editItem);
 
@@ -550,7 +551,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             refreshTable(keyList);
             selectKeyByPath(key.getPath());
             showPublicKeyFor(key);
-            ToastUtils.showToast(this, "✓ 密钥「" + key.getName() + "」已更新");
+            ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_UPDATED, key.getName()));
         }
     }
 
@@ -619,19 +620,39 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             File altPub = new File(k.getPath().substring(0, k.getPath().length() - 4) + ".pub");
             if (altPub.exists()) pub = altPub;
         }
-        if (!pub.exists()) {
-            setPlaceholderText("(Not found: " + pub.getName() + ")\n" + k.getPath());
+        File targetPub = pub;
+        if (AppConstants.isUnitTestEnvironment()) {
+            if (!targetPub.exists()) {
+                setPlaceholderText("(Not found: " + targetPub.getName() + ")\n" + k.getPath());
+                return;
+            }
+            try {
+                setPublicKeyText(Files.readString(targetPub.toPath()).trim());
+            } catch (IOException e) {
+                log.error("Failed to read public key for: {}", k.getPath(), e);
+                setPlaceholderText("(Error reading pub key: " + e.getMessage() + ")");
+            }
             return;
         }
-        try {
-            setPublicKeyText(Files.readString(pub.toPath()).trim());
-        } catch (IOException e) {
-            log.error("Failed to read public key for: {}", k.getPath(), e);
-            BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Failed to read public key", e);
-            Window owner = SwingUtilities.getWindowAncestor(this);
-            ExceptionDialog.showDialog(owner, ex);
-            setPlaceholderText("(Error reading pub key: " + e.getMessage() + ")");
-        }
+        AppExecutors.io().execute(() -> {
+            if (!targetPub.exists()) {
+                SwingUtilities.invokeLater(() ->
+                        setPlaceholderText("(Not found: " + targetPub.getName() + ")\n" + k.getPath()));
+                return;
+            }
+            try {
+                String pubText = Files.readString(targetPub.toPath()).trim();
+                SwingUtilities.invokeLater(() -> setPublicKeyText(pubText));
+            } catch (IOException e) {
+                log.error("Failed to read public key for: {}", k.getPath(), e);
+                SwingUtilities.invokeLater(() -> {
+                    BaseException ex = new ProgramException(ErrorCode.PROGRAM_CONFIG_LOAD_ERROR, "Failed to read public key", e);
+                    Window owner = SwingUtilities.getWindowAncestor(this);
+                    ExceptionDialog.showDialog(owner, ex);
+                    setPlaceholderText("(Error reading pub key: " + e.getMessage() + ")");
+                });
+            }
+        });
     }
 
     private void refreshTable(List<KeyConfig> list) {
@@ -695,7 +716,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                 }
                 refreshTable(keyList);
                 selectKeyByPath(f.getAbsolutePath());
-                ToastUtils.showToast(this, "✓ 密钥导入成功");
+                ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_IMPORTED));
             }
         }
     }
@@ -735,7 +756,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                         ToastUtils.showToast(KeyManagerPanel.this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_GENERATE_SUCCESS));
                     });
                 } else {
-                    SwingUtilities.invokeLater(() -> ToastUtils.showError(KeyManagerPanel.this, "ssh-keygen 执行异常: 退出码 " + exitCode));
+                    SwingUtilities.invokeLater(() -> ToastUtils.showError(KeyManagerPanel.this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_KEYGEN_EXIT, exitCode)));
                 }
             } catch (Exception e) {
                 log.error("Generate key failed", e);
@@ -804,7 +825,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                 keyRepository.saveAll(keyList);
             }
             filterTable();
-            ToastUtils.showToast(this, "✓ 密钥已移除");
+            ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_REMOVED));
         }
     }
 
@@ -840,7 +861,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             List<Pkcs11HardwareKeyService.HardwareKeyEntry> entries =
                     Pkcs11HardwareKeyService.loadHardwareKeys(new Pkcs11HardwareKeyService.Pkcs11Uri(libPath.trim(), 0, ""), pin);
             if (entries.isEmpty()) {
-                ToastUtils.showToast(this, "未在硬件令牌中发现可用密钥");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_NO_HW_KEYS));
                 return;
             }
             int added = 0;

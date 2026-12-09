@@ -68,6 +68,16 @@ import java.text.MessageFormat;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
+import com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import javax.swing.SwingConstants;
 
 /**
  * 系统设置中心内的「云端同步 (Cloud Sync)」专属配置与交互面板。
@@ -282,7 +292,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         statusBadgeLabel.setIcon(AppIcons.CLOUD_SYNC.get(AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         statusBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         statusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        statusBadgeLabel.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+        statusBadgeLabel.setHorizontalAlignment(SwingConstants.RIGHT);
         statusBadgeLabel.setMinimumSize(new Dimension(0, 20));
         topRow.add(statusBadgeLabel, BorderLayout.CENTER);
         card.add(topRow, BorderLayout.NORTH);
@@ -385,17 +395,17 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
         fetchRepoInfoBtn.addActionListener(e -> fetchRepoMetadataFromUi(true));
 
-        repoRemoteUrlField.addFocusListener(new java.awt.event.FocusAdapter() {
+        repoRemoteUrlField.addFocusListener(new FocusAdapter() {
             @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
+            public void focusLost(FocusEvent e) {
                 parseRepoUrlAndFetchIfNeeded();
             }
         });
         repoRemoteUrlField.addActionListener(e -> fetchRepoMetadataFromUi(true));
 
-        repoTokenField.addFocusListener(new java.awt.event.FocusAdapter() {
+        repoTokenField.addFocusListener(new FocusAdapter() {
             @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
+            public void focusLost(FocusEvent e) {
                 String token = new String(repoTokenField.getPassword()).trim();
                 if (!token.isBlank() && !repoRemoteUrlField.getText().trim().isBlank()) {
                     fetchRepoMetadataFromUi(false);
@@ -403,9 +413,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             }
         });
 
-        java.awt.event.FocusAdapter repoUrlAdapter = new java.awt.event.FocusAdapter() {
+        FocusAdapter repoUrlAdapter = new FocusAdapter() {
             @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
+            public void focusLost(FocusEvent e) {
                 splitRepoUrlIfNeeded();
             }
         };
@@ -413,9 +423,9 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         repoNameField.addFocusListener(repoUrlAdapter);
 
         // 防御性纠错：如果用户误将远端仓库地址粘贴到同步存储文件输入框中，自动纠正
-        repoPathField.addFocusListener(new java.awt.event.FocusAdapter() {
+        repoPathField.addFocusListener(new FocusAdapter() {
             @Override
-            public void focusLost(java.awt.event.FocusEvent e) {
+            public void focusLost(FocusEvent e) {
                 String val = repoPathField.getText().trim();
                 if (val.contains("github.com") || val.contains("gitee.com") || val.contains("gitlab.com")
                         || (val.contains("://") && val.endsWith(".git"))
@@ -530,7 +540,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         addFormRow(card, 0, I18nUtils.getString(I18nKeys.CLOUD_SYNC_GIT_FIELD_EXECUTABLE), execPathBox);
 
         // 行 1: Git 探活状态徽标显示行 (仿 IDEA Test 结果高亮呈现)
-        gitStatusBadgeLabel = new JLabel("正在检测本机 Git 环境...");
+        gitStatusBadgeLabel = new JLabel(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_GIT_DETECTING));
         gitStatusBadgeLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         gitStatusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
 
@@ -912,7 +922,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         remoteIdentityOnLoad = buildRemoteIdentity(cfg);
         fetchedMetadataInSession = false;
 
-        if (!autoSyncOnApplyEnabled || java.awt.GraphicsEnvironment.isHeadless()) {
+        if (!autoSyncOnApplyEnabled || GraphicsEnvironment.isHeadless()) {
             return;
         }
         CloudSyncService service = getSyncServiceSafely();
@@ -1092,7 +1102,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         }
 
         // 根据 URL 智能切换 GitHub / Gitee / GitLab
-        String lowerUrl = urlText.toLowerCase(java.util.Locale.ROOT);
+        String lowerUrl = urlText.toLowerCase(Locale.ROOT);
         if (lowerUrl.contains("gitee.com") && providerSelectBtn != null) {
             if (providerSelectBtn.getSelectedItem() != CloudSyncProviderType.GITEE_REPO) {
                 providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITEE_REPO);
@@ -1135,7 +1145,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (owner.isBlank() || repo.isBlank()) {
             if (manualTrigger) {
                 Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
-                ToastUtils.showWarning(target, "请先填写远端仓库路径或仓库所属者与仓库名称");
+                ToastUtils.showWarning(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_WARN_REPO_EMPTY));
             }
             return;
         }
@@ -1147,7 +1157,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
         if (fetchRepoInfoBtn != null) {
             fetchRepoInfoBtn.setEnabled(false);
-            fetchRepoInfoBtn.setText("拉取中...");
+            fetchRepoInfoBtn.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_BTN_FETCHING));
         }
 
         CloudSyncService service = getSyncServiceSafely();
@@ -1212,7 +1222,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         if (remoteUrl.isBlank()) {
             if (manualTrigger) {
                 Window target = ownerWindow != null ? ownerWindow : SwingUtilities.getWindowAncestor(this);
-                ToastUtils.showWarning(target, "请先填写仓库远端地址");
+                ToastUtils.showWarning(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_WARN_REMOTE_URL_EMPTY));
             }
             return;
         }
@@ -1223,7 +1233,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
 
         if (fetchGitNativeInfoBtn != null) {
             fetchGitNativeInfoBtn.setEnabled(false);
-            fetchGitNativeInfoBtn.setText("拉取中...");
+            fetchGitNativeInfoBtn.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_BTN_FETCHING));
         }
 
         CloudSyncService service = getSyncServiceSafely();
@@ -1232,7 +1242,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             future = service.fetchRepoMetadataAsync(draft);
         } else {
             future = runFallbackFetchWithBottomProgress(
-                    () -> new com.jgl.bovinishell.sync.provider.impl.GitNativeSyncProvider(new GitEnvironmentService())
+                    () -> new GitNativeSyncProvider(new GitEnvironmentService())
                             .fetchRepoMetadata(draft));
         }
 
@@ -1286,16 +1296,16 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     }
 
     private static CompletableFuture<RepoMetadata> runFallbackFetchWithBottomProgress(
-            java.util.function.Supplier<RepoMetadata> supplier) {
-        java.util.concurrent.atomic.AtomicBoolean finished = new java.util.concurrent.atomic.AtomicBoolean(false);
-        java.util.concurrent.atomic.AtomicReference<CompletableFuture<RepoMetadata>> futureRef =
-                new java.util.concurrent.atomic.AtomicReference<>();
+            Supplier<RepoMetadata> supplier) {
+        AtomicBoolean finished = new AtomicBoolean(false);
+        AtomicReference<CompletableFuture<RepoMetadata>> futureRef =
+                new AtomicReference<>();
         Runnable finishOnce = () -> {
             if (finished.compareAndSet(false, true)) {
-                EventBusManager.post(com.jgl.bovinishell.core.event.GitTaskProgressEvent.finish());
+                EventBusManager.post(GitTaskProgressEvent.finish());
             }
         };
-        EventBusManager.post(com.jgl.bovinishell.core.event.GitTaskProgressEvent.start("Updating branches...", () -> {
+        EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", () -> {
             CompletableFuture<RepoMetadata> f = futureRef.get();
             if (f != null) {
                 f.cancel(true);
@@ -1891,12 +1901,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
     private void runTestGitEnv() {
         GitEnvironmentService gitService = getGitEnvServiceSafely();
         if (gitService == null) {
-            if (gitStatusBadgeLabel != null) gitStatusBadgeLabel.setText("Git 服务未就绪");
+            if (gitStatusBadgeLabel != null) gitStatusBadgeLabel.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_GIT_NOT_READY));
             return;
         }
         if (testGitBtn != null) testGitBtn.setEnabled(false);
         if (gitStatusBadgeLabel != null) {
-            gitStatusBadgeLabel.setText("正在执行 Git 探活与配置探测...");
+            gitStatusBadgeLabel.setText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_GIT_PROBING));
             gitStatusBadgeLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         }
 
@@ -1907,7 +1917,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             if (ex != null || res == null || !res.available()) {
                 gitStatusBadgeLabel.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getDangerColor()));
                 gitStatusBadgeLabel.setForeground(ThemeUtils.getDangerColor());
-                gitStatusBadgeLabel.setText(res != null ? res.getFormattedSummary() : "Git 检测失败: " + (ex != null ? ex.getMessage() : ""));
+                gitStatusBadgeLabel.setText(res != null ? res.getFormattedSummary() : I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_GIT_DETECT_FAILED, (ex != null ? ex.getMessage() : "")));
             } else {
                 gitStatusBadgeLabel.setIcon(AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getSuccessColor()));
                 gitStatusBadgeLabel.setForeground(ThemeUtils.getSuccessColor());

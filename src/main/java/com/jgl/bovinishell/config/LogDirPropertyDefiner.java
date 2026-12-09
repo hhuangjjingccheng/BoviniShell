@@ -77,7 +77,7 @@ public class LogDirPropertyDefiner extends PropertyDefinerBase {
         }
     }
 
-    private static void ensureDirectoryExists(String path) {
+    private void ensureDirectoryExists(String path) {
         if (path == null || path.isBlank()) {
             return;
         }
@@ -87,8 +87,8 @@ public class LogDirPropertyDefiner extends PropertyDefinerBase {
                 dir.mkdirs();
             }
         } catch (Exception e) {
-            // Logback 初始化阶段尚未就绪，输出标准错误兜底
-            System.err.println("[LogDirPropertyDefiner] 创建日志目录失败: " + e.getMessage());
+            // 通过 Logback StatusManager 上报引导期目录创建失败，避免 System.err 裸打
+            addWarn("[LogDirPropertyDefiner] 创建日志目录失败: " + e.getMessage(), e);
         }
     }
 }

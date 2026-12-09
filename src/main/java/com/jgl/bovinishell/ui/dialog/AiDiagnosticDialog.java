@@ -173,7 +173,7 @@ public class AiDiagnosticDialog extends JDialog {
         suggestedCmdField.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 3,6,3,6;");
         cmdRow.add(suggestedCmdField, BorderLayout.CENTER);
 
-        copyCmdBtn = new JButton("复制", AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        copyCmdBtn = new JButton(I18nUtils.getString(I18nKeys.AI_DIAG_BTN_COPY), AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         copyCmdBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         copyCmdBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         cmdRow.add(copyCmdBtn, BorderLayout.EAST);

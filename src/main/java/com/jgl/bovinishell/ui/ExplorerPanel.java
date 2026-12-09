@@ -64,6 +64,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.beans.Beans;
 import java.util.List;
+import java.awt.GraphicsEnvironment;
 
 /**
  * 左侧会话资源管理器 (ExplorerPanel)
@@ -227,7 +228,7 @@ public class ExplorerPanel extends RoundedCardPanel implements ThemeRefreshable 
         addBtn.addActionListener(e -> EventBusManager.post(new OpenNewSessionDialogEvent()));
 
         sessionTree.addTreeSelectionListener(e -> {
-            Point p = java.awt.GraphicsEnvironment.isHeadless() ? null : sessionTree.getMousePosition();
+            Point p = GraphicsEnvironment.isHeadless() ? null : sessionTree.getMousePosition();
             if (p != null) {
                 int row = getTreeRowForLocation(p.x, p.y);
                 if (row >= 0 && sessionTree.isRowSelected(row)) {

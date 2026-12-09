@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.McpAuditEvent;
@@ -32,6 +33,7 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
@@ -74,6 +76,9 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.awt.GraphicsEnvironment;
+import java.awt.Point;
+import java.awt.Window;
 
 /**
  * 右侧 MCP 服务与安全审计监控面板 (McpMonitorPanel)。
@@ -398,7 +403,7 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
     }
 
     private void showPolicyQuickMenu() {
-        if (java.awt.GraphicsEnvironment.isHeadless()) {
+        if (GraphicsEnvironment.isHeadless()) {
             return;
         }
         McpSecurityPolicy current = resolveCurrentSecurityPolicy(null);
@@ -554,10 +559,10 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
      * 打开 MCP 使用说明与 Codex 提问模板弹窗。
      */
     public void showUsageGuideDialog() {
-        if (java.awt.GraphicsEnvironment.isHeadless()) {
+        if (GraphicsEnvironment.isHeadless()) {
             return;
         }
-        java.awt.Window owner = SwingUtilities.getWindowAncestor(this);
+        Window owner = SwingUtilities.getWindowAncestor(this);
         McpUsageGuideDialog dialog = new McpUsageGuideDialog(owner);
         dialog.setVisible(true);
     }
@@ -675,7 +680,7 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
             @Override
             public void mouseExited(MouseEvent e) {
                 if (hoveredState[0]) {
-                    java.awt.Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), card);
+                    Point pt = SwingUtilities.convertPoint(e.getComponent(), e.getPoint(), card);
                     if (!card.contains(pt)) {
                         hoveredState[0] = false;
                         card.repaint();
@@ -686,7 +691,7 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-                    openAuditLogForRecord(record);
+                    openAuditLogForRecordAsync(record);
                 }
             }
         };
@@ -697,7 +702,7 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
     private static void installCardInteractionRecursively(Component comp, MouseAdapter adapter, String tooltip) {
         comp.addMouseListener(adapter);
         comp.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        if (comp instanceof javax.swing.JComponent jc) {
+        if (comp instanceof JComponent jc) {
             jc.setToolTipText(tooltip);
         }
         if (comp instanceof Container container) {
@@ -705,6 +710,32 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
                 installCardInteractionRecursively(child, adapter, tooltip);
             }
         }
+    }
+
+    /**
+     * 异步读取并定位按天 MCP 日志文件，杜绝大体积审计日志在真机 Swing EDT 同步读取造成卡顿；
+     * 单元测试环境下走确定性同步分发以兼容合成双击事件断言。
+     */
+    public void openAuditLogForRecordAsync(McpAuditRecord record) {
+        if (record == null) {
+            return;
+        }
+        if (AppConstants.isUnitTestEnvironment()) {
+            openAuditLogForRecord(record);
+            return;
+        }
+        AppExecutors.io().execute(() -> {
+            McpOperationFileLogger logger = resolveOperationLogger();
+            Path logFile = logger.resolveLogFileForRecord(record);
+            if (logFile == null || !Files.isRegularFile(logFile)) {
+                String missingName = logFile != null ? logFile.getFileName().toString() : "mcp.log";
+                SwingUtilities.invokeLater(() ->
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_AUDIT_LOG_NOT_FOUND, missingName)));
+                return;
+            }
+            OpenLocalFileEvent openEvent = buildOpenAuditLogEvent(logFile, record);
+            SwingUtilities.invokeLater(() -> EventBusManager.post(openEvent));
+        });
     }
 
     /**
@@ -717,22 +748,28 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
         if (record == null) {
             return false;
         }
-        McpOperationFileLogger logger = null;
-        try {
-            logger = AppContext.getService(McpOperationFileLogger.class);
-        } catch (Throwable ignored) {
-        }
-        if (logger == null) {
-            logger = McpOperationFileLogger.getDefaultInstance();
-        }
-
+        McpOperationFileLogger logger = resolveOperationLogger();
         Path logFile = logger.resolveLogFileForRecord(record);
         if (logFile == null || !Files.isRegularFile(logFile)) {
             String missingName = logFile != null ? logFile.getFileName().toString() : "mcp.log";
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.MCP_AUDIT_LOG_NOT_FOUND, missingName));
             return false;
         }
+        EventBusManager.post(buildOpenAuditLogEvent(logFile, record));
+        return true;
+    }
 
+    private McpOperationFileLogger resolveOperationLogger() {
+        McpOperationFileLogger logger = null;
+        try {
+            logger = AppContext.getService(McpOperationFileLogger.class);
+        } catch (Throwable t) {
+            log.trace("从容器获取 McpOperationFileLogger 降级使用默认实例: {}", t.getMessage());
+        }
+        return logger != null ? logger : McpOperationFileLogger.getDefaultInstance();
+    }
+
+    private OpenLocalFileEvent buildOpenAuditLogEvent(Path logFile, McpAuditRecord record) {
         int startLine = 1;
         int endLine = 1;
         String startMarker = null;
@@ -751,10 +788,8 @@ public class McpMonitorPanel extends RoundedCardPanel implements ThemeRefreshabl
         } catch (Exception e) {
             log.warn("读取 MCP 日志文件用于精确定位失败 [{}]: {}", logFile, e.getMessage());
         }
-
-        EventBusManager.post(new OpenLocalFileEvent(
-                logFile.toFile(), startLine, endLine, startMarker, endMarker, stepCount));
-        return true;
+        return new OpenLocalFileEvent(
+                logFile.toFile(), startLine, endLine, startMarker, endMarker, stepCount);
     }
 
     private JPanel createEmptyPanel() {

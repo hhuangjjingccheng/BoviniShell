@@ -49,6 +49,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.nio.file.StandardCopyOption;
 
 /**
  * 本机文件浏览器组件 (LocalFileBrowserWidget)。
@@ -333,7 +334,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
                 if (dir.exists() && dir.isDirectory()) {
                     loadDirectory(dir);
                 } else {
-                    ToastUtils.showToast(this, "路径不存在或不是目录: " + path);
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_INVALID_DIR, path));
                 }
             }
         });
@@ -458,7 +459,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
                 }
             }
         } else {
-            Files.copy(source, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -727,7 +728,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
     private void triggerUploadSelected() {
         List<File> files = getSelectedFiles();
         if (files.isEmpty()) {
-            ToastUtils.showToast(this, "请先选择需要上传的本地文件");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_SELECT_UPLOAD));
             return;
         }
         if (uploadToRemoteConsumer != null) {
@@ -751,7 +752,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
             if (newDir.mkdir()) {
                 refresh();
             } else {
-                ToastUtils.showToast(this, "创建文件夹失败");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_MKDIR_FAILED));
             }
         }
     }
@@ -767,10 +768,10 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
                 if (newFile.createNewFile()) {
                     refresh();
                 } else {
-                    ToastUtils.showToast(this, "文件已存在或创建失败");
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_FILE_EXISTS_OR_FAILED));
                 }
             } catch (IOException e) {
-                ToastUtils.showToast(this, "创建失败: " + e.getMessage());
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_CREATE_FAILED, e.getMessage()));
             }
         }
     }
@@ -785,14 +786,14 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
             if (item.getFile().renameTo(dest)) {
                 refresh();
             } else {
-                ToastUtils.showToast(this, "重命名失败");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_RENAME_FAILED));
             }
         }
     }
 
     private void deleteSelected() {
         if (deleteInProgress.get()) {
-            ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_BATCH_DELETING));
             return;
         }
         List<File> files = getSelectedFiles();
@@ -806,7 +807,7 @@ public class LocalFileBrowserWidget extends JPanel implements ThemeRefreshable {
                 JOptionPane.WARNING_MESSAGE);
         if (res == JOptionPane.YES_OPTION) {
             if (!deleteInProgress.compareAndSet(false, true)) {
-                ToastUtils.showToast(this, "正在执行批量删除，请稍候...");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.LOCAL_BROWSER_UI_BATCH_DELETING));
                 return;
             }
             fileTable.getSelectionModel().clearSelection();

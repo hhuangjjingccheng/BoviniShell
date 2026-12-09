@@ -37,7 +37,7 @@ public class ProgressManager {
             try {
                 task.execute();
             } catch (Throwable e) {
-                log.error("Task failed: " + task.getDescription(), e);
+                log.error("Task failed: {}", task.getDescription(), e);
                 task.cancel();
             } finally {
                 unregisterTask(task);

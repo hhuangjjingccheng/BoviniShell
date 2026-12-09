@@ -164,7 +164,7 @@ public class PlaybookStepEditDialog extends JDialog {
         panel.setOpaque(false);
         panel.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel label = new JLabel("步骤名称:");
+        JLabel label = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_NAME));
         label.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         label.setForeground(UIManager.getColor("Label.foreground"));
         panel.add(label, BorderLayout.NORTH);
@@ -194,12 +194,12 @@ public class PlaybookStepEditDialog extends JDialog {
         JPanel headerRow = new JPanel(new BorderLayout());
         headerRow.setOpaque(false);
 
-        JLabel label = new JLabel("执行命令:");
+        JLabel label = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_COMMAND));
         label.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         label.setForeground(UIManager.getColor("Label.foreground"));
         headerRow.add(label, BorderLayout.WEST);
 
-        JLabel hint = new JLabel("支持管道重定向及 ${VAR} 变量插值");
+        JLabel hint = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_VAR_HINT));
         hint.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         hint.setForeground(UIManager.getColor("Label.disabledForeground"));
         headerRow.add(hint, BorderLayout.EAST);
@@ -282,7 +282,7 @@ public class PlaybookStepEditDialog extends JDialog {
         gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.fill = GridBagConstraints.NONE;
-        JLabel timeoutLabel = new JLabel("超时限制:");
+        JLabel timeoutLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_TIMEOUT));
         timeoutLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         card.add(timeoutLabel, gbc);
 
@@ -292,7 +292,7 @@ public class PlaybookStepEditDialog extends JDialog {
         card.add(timeoutSpinner, gbc);
 
         gbc.gridx = 2;
-        JLabel secLabel = new JLabel("秒");
+        JLabel secLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_SECONDS));
         secLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         secLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         card.add(secLabel, gbc);
@@ -301,7 +301,7 @@ public class PlaybookStepEditDialog extends JDialog {
         gbc.gridx = 3;
         gbc.weightx = 1.0;
         gbc.insets = new Insets(3, 16, 3, 4);
-        ignoreFailureCheckBox = new JCheckBox("执行失败时忽略并继续后续步骤");
+        ignoreFailureCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_IGNORE_FAILURE));
         ignoreFailureCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         ignoreFailureCheckBox.setSelected(step.isIgnoreFailure());
         ignoreFailureCheckBox.setOpaque(false);
@@ -312,7 +312,7 @@ public class PlaybookStepEditDialog extends JDialog {
         gbc.gridy = 1;
         gbc.weightx = 0.0;
         gbc.insets = new Insets(6, 4, 3, 4);
-        JLabel preCheckLabel = new JLabel("前置检查命令:");
+        JLabel preCheckLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_PRECHECK));
         preCheckLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         preCheckLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         card.add(preCheckLabel, gbc);
@@ -333,7 +333,7 @@ public class PlaybookStepEditDialog extends JDialog {
         gbc.gridwidth = 1;
         gbc.weightx = 0.0;
         gbc.fill = GridBagConstraints.NONE;
-        JLabel regexLabel = new JLabel("期望输出正则:");
+        JLabel regexLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_EXPECT_REGEX));
         regexLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         regexLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         card.add(regexLabel, gbc);
@@ -405,7 +405,7 @@ public class PlaybookStepEditDialog extends JDialog {
         ));
 
         String shortcutKey = MacWindowUtils.isMac() ? "⌘+Enter" : "Ctrl+Enter";
-        JLabel shortcutHint = new JLabel("按 " + shortcutKey + " 快速保存");
+        JLabel shortcutHint = new JLabel(I18nUtils.getString(I18nKeys.KEYMANAGER_UI_HINT_QUICK_SAVE, shortcutKey));
         shortcutHint.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         shortcutHint.setForeground(UIManager.getColor("Label.disabledForeground"));
         shortcutHint.setIcon(AppIcons.KEY.get(12, ThemeUtils.getInfoColor()));
@@ -447,14 +447,14 @@ public class PlaybookStepEditDialog extends JDialog {
     private void onSave() {
         String name = nameField.getText().trim();
         if (name.isEmpty()) {
-            ToastUtils.showToast(this, "步骤名称不能为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_NAME_EMPTY));
             nameField.requestFocusInWindow();
             return;
         }
 
         String command = commandArea.getText().trim();
         if (command.isEmpty()) {
-            ToastUtils.showToast(this, "执行命令不能为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEP_CMD_EMPTY));
             commandArea.requestFocusInWindow();
             return;
         }

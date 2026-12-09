@@ -32,6 +32,9 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.util.ArrayList;
 
 /**
  * 现代化双栏 SFTP 文件管理卡片容器 (SftpPanelWrapper)。
@@ -211,10 +214,10 @@ public class SftpPanelWrapper extends RoundedCardPanel implements ThemeRefreshab
         }
         updateSftpView(null);
 
-        addComponentListener(new java.awt.event.ComponentAdapter() {
+        addComponentListener(new ComponentAdapter() {
             private boolean initialized = false;
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 if (!initialized && getWidth() > 0) {
                     splitPane.setDividerLocation(0.5);
                     initialized = true;
@@ -362,7 +365,7 @@ public class SftpPanelWrapper extends RoundedCardPanel implements ThemeRefreshab
         }
 
         if (terminalAreaController != null && terminalAreaController.getModel() != null) {
-            java.util.List<SftpBrowserWidget> removedWidgets = new java.util.ArrayList<>();
+            List<SftpBrowserWidget> removedWidgets = new ArrayList<>();
             widgetCache.entrySet().removeIf(entry -> {
                 boolean missing = terminalAreaController.getModel().getTab(entry.getKey()) == null;
                 if (missing) {

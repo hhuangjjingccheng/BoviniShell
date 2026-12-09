@@ -44,6 +44,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.border.Border;
 
 /**
  * 底部命令编辑器面板 (CommandEditorPanel)
@@ -1245,7 +1246,7 @@ public class CommandEditorPanel extends RoundedCardPanel {
         return wrapper;
     }
 
-    private static JScrollPane createTransparentScrollPane(Component view, javax.swing.border.Border border) {
+    private static JScrollPane createTransparentScrollPane(Component view, Border border) {
         JScrollPane sp = new JScrollPane(view);
         sp.setBorder(border);
         sp.setOpaque(false);

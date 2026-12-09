@@ -75,6 +75,13 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
+import com.jgl.bovinishell.ui.components.FileChooserScrollSupport;
+import java.awt.GraphicsEnvironment;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.util.Objects;
+import java.util.function.Function;
+import javax.swing.event.ChangeListener;
 
 /**
  * 参考 IntelliJ IDEA 架构重构的现代化系统设置中心 (SettingsDialog)
@@ -330,7 +337,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     private TreePath lastSelectedNavPath;
     private String lastSelectedNavTitle = "";
     private String lastSelectedCardKey = "";
-    private java.util.function.Function<String, UnsavedChangesChoice> unsavedChangesPromptHandler;
+    private Function<String, UnsavedChangesChoice> unsavedChangesPromptHandler;
 
     /**
      * 节点数据模型
@@ -1293,7 +1300,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             }
         });
 
-        javax.swing.event.ChangeListener rgbSpinnerListener = e -> {
+        ChangeListener rgbSpinnerListener = e -> {
             if (suppressFrameTranslucencySync) {
                 return;
             }
@@ -1493,7 +1500,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             }
         });
 
-        javax.swing.event.ChangeListener rgbSpinnerListener = e -> {
+        ChangeListener rgbSpinnerListener = e -> {
             if (suppressGlobalSelectionSync) {
                 return;
             }
@@ -2067,7 +2074,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 : (state.opacity > 0 ? state.opacity : 25);
 
         if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
-            g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            g2.clip(new RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
             int imgW = img.getWidth();
             int imgH = img.getHeight();
             String style = state.style != null ? state.style.toUpperCase() : "COVER";
@@ -2111,7 +2118,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         }
 
         // 2. 内部拟真骨架
-        g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+        g2.clip(new RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
         g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
         g2.fillRect(r.x, r.y, r.width, 20);
 
@@ -2410,7 +2417,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         btn.setOpaque(false);
         btn.setFocusable(false);
         btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        btn.setToolTipText("一键导入整套壁纸文件夹，自动识别匹配主体（左/中/右/下）与弹框（窗/菜/浮）");
+        btn.setToolTipText(I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_TOOLTIP_IMPORT_SUITE));
         btn.addActionListener(e -> handleImportThemePackage());
         return btn;
     }
@@ -2729,7 +2736,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 : (state.opacity > 0 ? state.opacity : 25);
 
         if (img != null && img.getWidth() > 0 && img.getHeight() > 0) {
-            g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+            g2.clip(new RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
             int imgW = img.getWidth();
             int imgH = img.getHeight();
             String style = state.style != null ? state.style.toUpperCase() : "COVER";
@@ -2780,7 +2787,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         }
 
         // 3. 绘制区块内的拟真 UI 骨架与空间方位标题（左 / 中 / 右 / 下）
-        g2.clip(new java.awt.geom.RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
+        g2.clip(new RoundRectangle2D.Float(r.x + 1, r.y + 1, r.width - 2, r.height - 2, 7, 7));
 
         // 区块顶部微缩半透明栏
         g2.setColor(isDark ? new Color(0, 0, 0, 95) : new Color(240, 243, 248, 195));
@@ -4198,7 +4205,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         if (lastSelectedCardKey != null && !lastSelectedCardKey.isBlank()) {
             return hasUnsavedChangesForCard(lastSelectedCardKey);
         }
-        return !java.util.Objects.equals(
+        return !Objects.equals(
                 COMPARABLE_GSON.toJson(baselineComparableConfig),
                 COMPARABLE_GSON.toJson(captureComparableConfig()));
     }
@@ -4224,7 +4231,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             return null;
         }
         return switch (cardKey) {
-            case CARD_APPEARANCE -> COMPARABLE_GSON.toJson(java.util.List.of(
+            case CARD_APPEARANCE -> COMPARABLE_GSON.toJson(List.of(
                     nonNull(cfg.getTheme()), nonNull(cfg.getLanguage()),
                     nonNull(cfg.getUiFontFamily()), cfg.getUiFontSize(),
                     cfg.isCompactMode(), nonNull(cfg.getFrameBackgroundColor()),
@@ -4233,7 +4240,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                     cfg.getCustomIconColors()
             ));
             case CARD_AREA_WALLPAPERS -> {
-                java.util.List<Object> vals = new java.util.ArrayList<>();
+                List<Object> vals = new ArrayList<>();
                 for (AreaType area : new AreaType[]{AreaType.EXPLORER, AreaType.SYSTEM_INFO, AreaType.SFTP, AreaType.TERMINAL}) {
                     vals.add(nonNull(cfg.getAreaBackgroundImagePath(area)));
                     vals.add(nonNull(cfg.getAreaBackgroundStyle(area)));
@@ -4242,7 +4249,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 yield COMPARABLE_GSON.toJson(vals);
             }
             case CARD_DIALOG_WALLPAPER -> {
-                java.util.List<Object> vals = new java.util.ArrayList<>();
+                List<Object> vals = new ArrayList<>();
                 for (AreaType area : new AreaType[]{AreaType.DIALOG, AreaType.POPUP_MENU, AreaType.FLOATING_POPOVER}) {
                     vals.add(nonNull(cfg.getAreaBackgroundImagePath(area)));
                     vals.add(nonNull(cfg.getAreaBackgroundStyle(area)));
@@ -4250,11 +4257,11 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 }
                 yield COMPARABLE_GSON.toJson(vals);
             }
-            case CARD_SYSTEM -> COMPARABLE_GSON.toJson(java.util.List.of(
+            case CARD_SYSTEM -> COMPARABLE_GSON.toJson(List.of(
                     cfg.isRestoreActiveSessions(), cfg.isConfirmExit(), cfg.isAutoCheckUpdate(),
                     cfg.getFileChooserHorizontalScrollSpeed()
             ));
-            case CARD_TERMINAL_DISPLAY -> COMPARABLE_GSON.toJson(java.util.List.of(
+            case CARD_TERMINAL_DISPLAY -> COMPARABLE_GSON.toJson(List.of(
                     nonNull(cfg.getTerminalFontFamily()), cfg.getTerminalFontSize(),
                     nonNull(cfg.getTerminalCursorShape()), cfg.isTerminalCursorBlink(),
                     cfg.isTerminalInlineAutocomplete(), cfg.isTerminalKeywordHighlight(),
@@ -4262,13 +4269,13 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                     cfg.isTerminalAiErrorInterceptEnabled(), nonNull(cfg.getTerminalSelectionMode()),
                     nonNull(cfg.getTerminalSelectionColor()), Math.round(cfg.getTerminalSelectionOpacity() * 100f)
             ));
-            case CARD_TERMINAL_CONN -> COMPARABLE_GSON.toJson(java.util.List.of(
+            case CARD_TERMINAL_CONN -> COMPARABLE_GSON.toJson(List.of(
                     cfg.getDefaultPort(), cfg.getSshTimeoutSeconds(),
                     cfg.getSshKeepAliveInterval(), cfg.getSshIdleTimeoutMinutes(),
                     nonNull(cfg.getSshHostKeyPolicy())
             ));
             case CARD_JAVA_ENV -> COMPARABLE_GSON.toJson(nonNull(cfg.getJavaHome()));
-            case CARD_SCRIPT_EDITOR -> COMPARABLE_GSON.toJson(java.util.List.of(
+            case CARD_SCRIPT_EDITOR -> COMPARABLE_GSON.toJson(List.of(
                     cfg.isClearAfterSend(), cfg.isAppendCR(),
                     nonNull(cfg.getCustomShfmtPath()), nonNull(cfg.getPlaybookFailurePolicy())
             ));
@@ -4285,7 +4292,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     /**
      * 注入未保存变更提示回调（供单元测试无头验证使用）。
      */
-    public void setUnsavedChangesPromptHandler(java.util.function.Function<String, UnsavedChangesChoice> handler) {
+    public void setUnsavedChangesPromptHandler(Function<String, UnsavedChangesChoice> handler) {
         this.unsavedChangesPromptHandler = handler;
     }
 
@@ -4294,7 +4301,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             UnsavedChangesChoice custom = unsavedChangesPromptHandler.apply(sectionTitle);
             return custom != null ? custom : UnsavedChangesChoice.CANCEL;
         }
-        if (java.awt.GraphicsEnvironment.isHeadless() || !isShowing()) {
+        if (GraphicsEnvironment.isHeadless() || !isShowing()) {
             return UnsavedChangesChoice.DISCARD;
         }
         String titleDisplay = (sectionTitle != null && !sectionTitle.isBlank()) ? sectionTitle : "当前页面";
@@ -4420,9 +4427,9 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         restoreDefaultsBtn.addActionListener(e -> restoreDefaults());
 
         // 底部动作按钮
-        addWindowListener(new java.awt.event.WindowAdapter() {
+        addWindowListener(new WindowAdapter() {
             @Override
-            public void windowClosing(java.awt.event.WindowEvent e) {
+            public void windowClosing(WindowEvent e) {
                 AppConfig saved = loadConfig();
                 ThemeUtils.applySelectionColors(saved);
                 IconUtils.applyIconColorConfig(saved);
@@ -4688,7 +4695,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         FontUtils.reloadFonts();
 
         // 实时同步文件/文件夹选择器水平滚动速度缓存（无需重启立即生效）
-        com.jgl.bovinishell.ui.components.FileChooserScrollSupport.updateCachedSpeedPercent(
+        FileChooserScrollSupport.updateCachedSpeedPercent(
                 config.getFileChooserHorizontalScrollSpeed());
 
         // 派发全局配置更新事件（供主窗口、工具栏、脚本编辑器即时响应紧凑排版与发送选项等）

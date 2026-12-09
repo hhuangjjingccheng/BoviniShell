@@ -207,8 +207,16 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
 
             @Override
             public boolean isUsingAlternateBuffer() {
-                return jediTermWidget != null && jediTermWidget.getTerminalTextBuffer() != null
-                        && jediTermWidget.getTerminalTextBuffer().isUsingAlternateBuffer();
+                if (jediTermWidget == null || jediTermWidget.getTerminalTextBuffer() == null) {
+                    return false;
+                }
+                TerminalTextBuffer buffer = jediTermWidget.getTerminalTextBuffer();
+                buffer.lock();
+                try {
+                    return buffer.isUsingAlternateBuffer();
+                } finally {
+                    buffer.unlock();
+                }
             }
 
             @Override
@@ -2041,8 +2049,10 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             return null;
         }
         SubstringFinder finder = new SubstringFinder(pattern, !matchCase);
+        textBuffer.lock();
         try {
-            textBuffer.processHistoryAndScreenLines(-textBuffer.getHistoryLinesCount(), -1, new StyledTextConsumer() {
+            int historyCount = textBuffer.getHistoryLinesCount();
+            textBuffer.processHistoryAndScreenLines(-historyCount, -1, new StyledTextConsumer() {
                 @Override
                 public void consume(int x, int y, TextStyle style, CharBuffer characters, int startRow) {
                     int offset = 0;
@@ -2069,6 +2079,8 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             });
         } catch (Exception e) {
             log.debug("search processHistoryAndScreenLines caught exception: ", e);
+        } finally {
+            textBuffer.unlock();
         }
         SubstringFinder.FindResult result = finder.getResult();
         TerminalPanel panel = jediTermWidget.getTerminalPanel();

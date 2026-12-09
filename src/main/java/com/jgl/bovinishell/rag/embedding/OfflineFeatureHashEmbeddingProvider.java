@@ -5,6 +5,7 @@ import com.jgl.bovinishell.utils.PinyinUtils;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.ArrayList;
 
 /**
  * 零网络依赖、纯离线 512 维带符号特征哈希投影向量化引擎 (OfflineFeatureHashEmbeddingProvider)。
@@ -58,7 +59,7 @@ public class OfflineFeatureHashEmbeddingProvider implements EmbeddingProvider {
     }
 
     public static List<String> tokenizeForProjection(String lower) {
-        java.util.ArrayList<String> out = new java.util.ArrayList<>(64);
+        ArrayList<String> out = new ArrayList<>(64);
         StringBuilder asciiBuf = new StringBuilder();
         StringBuilder pinyinCluster = new StringBuilder();
         char prevCjk = 0;

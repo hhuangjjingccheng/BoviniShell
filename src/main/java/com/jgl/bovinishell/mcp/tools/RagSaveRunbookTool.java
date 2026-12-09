@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.io.File;
 
 /**
  * MCP 工具：将排障经验与标准修复 SOP 沉淀保存至本地私有运维 Runbook 知识库 (`bovini_rag_save_runbook`)。
@@ -80,7 +81,7 @@ public class RagSaveRunbookTool implements McpToolHandler {
         String targetPathHint = targetDir.resolve(title + ".md").toString();
         String existingContent = null;
         try {
-            for (java.io.File f : ragEngine.listRunbookFiles()) {
+            for (File f : ragEngine.listRunbookFiles()) {
                 if (f.getName().equalsIgnoreCase(title + ".md")) {
                     existingContent = Files.readString(f.toPath(), StandardCharsets.UTF_8);
                     targetPathHint = f.getAbsolutePath();

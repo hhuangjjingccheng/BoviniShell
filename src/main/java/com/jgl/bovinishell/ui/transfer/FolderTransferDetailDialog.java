@@ -2,11 +2,13 @@ package com.jgl.bovinishell.ui.transfer;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FileUtils;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -28,6 +30,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * 文件夹传输内容详情对话框 (FolderTransferDetailDialog)
@@ -79,7 +82,7 @@ public class FolderTransferDetailDialog extends JDialog {
         DialogTitleBarPanel titleBarPanel = new DialogTitleBarPanel(this, task.getFileName(),
                 AppIcons.FOLDER.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
         summaryCountLabel = titleBarPanel.getBadgeLabel();
-        summaryCountLabel.setText("加载中...");
+        summaryCountLabel.setText(I18nUtils.getString(I18nKeys.TRANSFER_UI_LOADING));
         summaryCountLabel.setVisible(true);
         northWrapper.add(titleBarPanel, BorderLayout.NORTH);
 
@@ -88,8 +91,10 @@ public class FolderTransferDetailDialog extends JDialog {
         topPanel.setOpaque(false);
         topPanel.setBorder(new EmptyBorder(8, 16, 10, 16));
 
-        JLabel pathHintLabel = new JLabel((task.getType() == TransferTask.Type.UPLOAD ? "本地源路径: " : "保存路径: ")
-                + task.getLocalPath() + "  →  远程目标: " + task.getRemotePath());
+        JLabel pathHintLabel = new JLabel((task.getType() == TransferTask.Type.UPLOAD
+                ? I18nUtils.getString(I18nKeys.TRANSFER_UI_SOURCE_PATH)
+                : I18nUtils.getString(I18nKeys.TRANSFER_UI_SAVE_PATH))
+                + task.getLocalPath() + "  →  " + task.getRemotePath());
         pathHintLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         pathHintLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         topPanel.add(pathHintLabel, BorderLayout.NORTH);
@@ -243,7 +248,7 @@ public class FolderTransferDetailDialog extends JDialog {
         bottomPanel.setOpaque(false);
         bottomPanel.setBorder(new EmptyBorder(10, 16, 12, 16));
 
-        JButton openLocalBtn = new JButton("在访达/资源管理器中打开");
+        JButton openLocalBtn = new JButton(I18nUtils.getString(I18nKeys.TRANSFER_UI_BTN_OPEN_IN_OS));
         openLocalBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         openLocalBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6;");
         openLocalBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_TINY));
@@ -252,7 +257,7 @@ public class FolderTransferDetailDialog extends JDialog {
         openLocalBtn.addActionListener(e -> openLocalFolder());
         bottomPanel.add(openLocalBtn, BorderLayout.WEST);
 
-        JButton closeBtn = new JButton("关闭");
+        JButton closeBtn = new JButton(I18nUtils.getString(I18nKeys.ABOUT_CLOSE));
         closeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6;");
         closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         closeBtn.addActionListener(e -> dispose());
@@ -304,7 +309,7 @@ public class FolderTransferDetailDialog extends JDialog {
             });
         }
 
-        summaryCountLabel.setText("共 " + fileCount + " 个文件, " + dirCount + " 个子目录 (" + completedCount + " 项已完成)");
+        summaryCountLabel.setText(I18nUtils.getString(I18nKeys.TRANSFER_UI_SUMMARY_COUNTS, fileCount, dirCount, completedCount));
     }
 
     private void filter() {
@@ -312,19 +317,19 @@ public class FolderTransferDetailDialog extends JDialog {
         if (query.isEmpty()) {
             sorter.setRowFilter(null);
         } else {
-            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + java.util.regex.Pattern.quote(query)));
+            sorter.setRowFilter(RowFilter.regexFilter("(?i)" + Pattern.quote(query)));
         }
     }
 
     private void openLocalFolder() {
         String path = task.getLocalPath();
         if (path == null || path.isEmpty()) {
-            ToastUtils.showToast(this, "本地路径不存在");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_PATH_MISSING));
             return;
         }
         File f = new File(path);
         if (!f.exists()) {
-            ToastUtils.showToast(this, "本地文件夹尚未创建: " + f.getName());
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_DIR_NOT_CREATED, f.getName()));
             return;
         }
         FileUtils.openFileOrDirectory(this, f);
@@ -365,7 +370,7 @@ public class FolderTransferDetailDialog extends JDialog {
                 menu.add(PopupMenuUtils.createMenuItem("复制本地路径", AppIcons.CASE, evt -> {
                     StringSelection sel = new StringSelection(target.getAbsolutePath());
                     Toolkit.getDefaultToolkit().getSystemClipboard().setContents(sel, sel);
-                    ToastUtils.showToast(this, "已复制路径到剪贴板");
+                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_PATH_COPIED));
                 }));
                 menu.show(contentTable, e.getX(), e.getY());
             }

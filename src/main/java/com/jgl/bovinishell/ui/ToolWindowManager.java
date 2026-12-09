@@ -44,11 +44,11 @@ public class ToolWindowManager {
         this.rightAnchor = rightAnchor;
         this.bottomAnchor = bottomAnchor;
         this.mainWindow = mainWindow;
-        EventBusManager.subscribeWeak(this, ToggleToolWindowEvent.class, event -> {
-            SwingUtilities.invokeLater(() -> toggleToolWindow(event.getToolWindowId()));
+        EventBusManager.subscribeWeak(this, ToggleToolWindowEvent.class, (self, event) -> {
+            SwingUtilities.invokeLater(() -> self.toggleToolWindow(event.getToolWindowId()));
         });
-        EventBusManager.subscribeWeak(this, ToggleTerminalMaximizeEvent.class, event -> {
-            SwingUtilities.invokeLater(this::toggleMaximizeTerminalArea);
+        EventBusManager.subscribeWeak(this, ToggleTerminalMaximizeEvent.class, (self, event) -> {
+            SwingUtilities.invokeLater(self::toggleMaximizeTerminalArea);
         });
         // Initially hide right and bottom to remove empty space and dividers
         hideRight();

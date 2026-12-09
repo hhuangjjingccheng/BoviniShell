@@ -56,6 +56,7 @@ import java.awt.event.KeyEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.util.Locale;
 import java.util.Map;
+import java.awt.event.ActionEvent;
 
 /**
  * 现代 IDEA 风格 Git 提交与推送对话框 (GitCommitDialog)。
@@ -537,7 +538,7 @@ public class GitCommitDialog extends JDialog {
             messageTextArea.getInputMap(JComponent.WHEN_FOCUSED).put(commitShortcut, "commitAndPush");
             messageTextArea.getActionMap().put("commitAndPush", new AbstractAction() {
                 @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
+                public void actionPerformed(ActionEvent e) {
                     onCommitAndPush();
                 }
             });

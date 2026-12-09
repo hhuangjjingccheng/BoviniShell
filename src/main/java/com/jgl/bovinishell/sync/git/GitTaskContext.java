@@ -1,5 +1,8 @@
 package com.jgl.bovinishell.sync.git;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -11,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 并触发已注册的取消监听器（如回滚变基状态、刷新视图等）。
  */
 public class GitTaskContext {
+    private static final Logger log = LoggerFactory.getLogger(GitTaskContext.class);
     private volatile Process currentProcess;
     private final AtomicBoolean cancelled = new AtomicBoolean(false);
     private final List<Runnable> cancelListeners = new CopyOnWriteArrayList<>();
@@ -26,7 +30,8 @@ public class GitTaskContext {
         if (cancelled.get() && process != null) {
             try {
                 process.destroyForcibly();
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                log.trace("取消态强制销毁已注册 Git 进程异常: {}", e.getMessage());
             }
         }
     }
@@ -40,13 +45,15 @@ public class GitTaskContext {
             if (p != null) {
                 try {
                     p.destroyForcibly();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.trace("取消 Git 任务终止底层进程异常: {}", e.getMessage());
                 }
             }
             for (Runnable listener : cancelListeners) {
                 try {
                     listener.run();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("执行 Git 取消回调监听器异常: {}", e.getMessage());
                 }
             }
         }
@@ -72,7 +79,8 @@ public class GitTaskContext {
             if (cancelled.get()) {
                 try {
                     listener.run();
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.debug("补触发已取消 Git 任务监听器异常: {}", e.getMessage());
                 }
             }
         }

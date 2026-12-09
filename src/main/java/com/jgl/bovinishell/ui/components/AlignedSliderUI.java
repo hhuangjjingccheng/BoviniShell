@@ -14,6 +14,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.event.MouseEvent;
 
 /**
  * 严格对齐滑块 UI (AlignedSliderUI)。
@@ -50,7 +51,7 @@ public class AlignedSliderUI extends FlatSliderUI {
     protected TrackListener createTrackListener(JSlider slider) {
         return new TrackListener() {
             @Override
-            public void mousePressed(java.awt.event.MouseEvent e) {
+            public void mousePressed(MouseEvent e) {
                 if (!slider.isEnabled()) {
                     return;
                 }

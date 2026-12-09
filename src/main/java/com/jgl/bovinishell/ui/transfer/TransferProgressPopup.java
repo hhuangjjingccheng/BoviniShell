@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.awt.geom.RoundRectangle2D;
 
 /**
  * 传输任务展开浮窗组件 (TransferProgressPopup)
@@ -457,9 +458,9 @@ public class TransferProgressPopup extends JWindow {
         }
 
         if (runningCount > 0) {
-            countBadgeLabel.setText("(" + runningCount + " 进行中 / 共 " + totalCount + " 项)");
+            countBadgeLabel.setText(I18nUtils.getString(I18nKeys.TRANSFER_UI_BADGE_RUNNING, runningCount, totalCount));
         } else if (totalCount > 0) {
-            countBadgeLabel.setText("(共 " + totalCount + " 项已就绪)");
+            countBadgeLabel.setText(I18nUtils.getString(I18nKeys.TRANSFER_UI_BADGE_READY, totalCount));
         } else {
             countBadgeLabel.setText("");
         }
@@ -499,7 +500,7 @@ public class TransferProgressPopup extends JWindow {
         setSize(POPUP_WIDTH, totalHeight);
         try {
             if (!GraphicsEnvironment.isHeadless()) {
-                setShape(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.getCardArc()));
+                setShape(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), ThemeUtils.getCardArc(), ThemeUtils.getCardArc()));
             }
         } catch (Exception e) {
             log.trace("设置浮窗圆角形状异常: {}", e.getMessage());

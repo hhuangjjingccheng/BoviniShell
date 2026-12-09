@@ -22,6 +22,7 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.MouseWheelListener;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntSupplier;
+import javax.swing.JComponent;
 
 /**
  * 文件/文件夹选择器 ({@link JFileChooser}) 水平滚动速度控制器 ({@code FileChooserScrollSupport})。
@@ -147,7 +148,7 @@ public final class FileChooserScrollSupport {
         if (container instanceof JScrollPane sp) {
             installOnScrollPane(sp, speedSupplier);
         }
-        if (container instanceof javax.swing.JComponent jc
+        if (container instanceof JComponent jc
                 && !Boolean.TRUE.equals(jc.getClientProperty(PROP_CONTAINER_HOOKED))) {
             jc.putClientProperty(PROP_CONTAINER_HOOKED, Boolean.TRUE);
             container.addContainerListener(new ContainerAdapter() {

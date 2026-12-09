@@ -12,7 +12,7 @@
 4. **UI 弱引用事件订阅**：`ui/**` 下所有组件订阅 `EventBusManager` **必须使用 `EventBusManager.subscribeWeak(this, ...)`**，严禁强引用 `subscribe(` 引发已关闭标签页内存泄漏。
 5. **终端与堆外内存安全**：读写 JediTerm `TerminalTextBuffer` 必须在 `try-finally` 中配对 `buffer.lock()` / `buffer.unlock()`；关闭 `MappedByteBuffer` / DirectBuffer 必须显式调用 `DirectBufferCleaner.clean(buffer)`（防 Windows 文件句柄锁死）。
 6. **零生吞异常与零控制台裸打**：主源码严禁空 `catch`、严禁 `.printStackTrace()`、严禁 `System.out.print*` / `System.err.print*`、严禁提交未完成的 `// TODO` / `// FIXME` 桩代码；统一使用 SLF4J 参数化日志与 `BaseException` 体系。
-7. **FlatLaf 点号语法与纯矢量图标**：`FlatClientProperties.STYLE` 必须使用点号属性名（如 `default.background`），严禁驼峰；UI 按钮严禁用 `"+"`/`"x"`/`"..."` 等纯文本充当图标，统一走 `AppIcons` / `FlatSVGIcon`。
+7. **FlatLaf 点号限定语法与纯矢量图标**：`FlatClientProperties.STYLE` 中状态/子组件限定键必须使用点号语法（如 `default.background`、`icon.borderColor`），严禁拼造无效驼峰状态名（如 `defaultBackground`）；UI 按钮与状态指示器严禁用 `"+"`/`"x"`/`"..."`/`"✓"`/`"✕"` 等纯文本符号充当图标，统一走 `AppIcons` / `FlatSVGIcon`。
 8. **国际化双语单源同步**：禁止硬编码 UI 中英文字符串；同步维护 `src/main/resources/messages.properties`（**英文根包**）与 `messages_zh_CN.properties`（简体中文，1:1 键对齐，`MessageFormat` 单引号双写 `''{0}''`），修改后执行 `sh sh/generate_i18n_keys.sh` 刷新 `I18nKeys.java`。
 9. **原子落盘与零信任安全**：JSON 持久化必须走 `DataStorageService`（`.tmp` + `ATOMIC_MOVE`）；严禁将 `.master.key`、`app_config.json`、`logs/` 或真实生产 IP/密码提交至 Git 或回写污染 `src/main/resources/json/`；外部命令与 ZIP 解压须经过风险分级拦截与 Zip Slip 校验。
 10. **无头单测与沙箱隔离**：所有测试须兼容 `-Dbovinishell.test.mode=true -Djava.awt.headless=true`；文件 I/O 测试必须绑定 `@TempDir`；修改过 `I18nUtils.setLocale` 的测试必须在 `@AfterEach` 恢复 `Locale.of("zh", "CN")`。

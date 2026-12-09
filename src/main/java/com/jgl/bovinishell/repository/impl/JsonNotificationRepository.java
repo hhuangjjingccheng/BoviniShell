@@ -25,6 +25,8 @@ import java.io.OutputStreamWriter;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -56,7 +58,7 @@ public class JsonNotificationRepository implements NotificationRepository {
     private final Gson gson;
     private final List<NotificationItem> cache = new CopyOnWriteArrayList<>();
     private final ReentrantLock ioLock = new ReentrantLock();
-    private final Object persistChainLock = new Object();
+    private final ReentrantLock persistChainLock = new ReentrantLock();
     private CompletableFuture<Void> pendingPersist = CompletableFuture.completedFuture(null);
     private volatile EventBusManager.Subscription notificationSubscription;
     private volatile boolean loaded = false;
@@ -239,14 +241,15 @@ public class JsonNotificationRepository implements NotificationRepository {
     }
 
     private void persistAsync(List<NotificationItem> list) {
-        synchronized (persistChainLock) {
-            try {
-                pendingPersist = AppExecutors.trackAsyncIoWrite(
-                        pendingPersist.thenRunAsync(() -> persistSync(list), AppExecutors.io()));
-            } catch (Throwable t) {
-                // 线程池停机或测试环境兜底直接同步写入
-                persistSync(list);
-            }
+        persistChainLock.lock();
+        try {
+            pendingPersist = AppExecutors.trackAsyncIoWrite(
+                    pendingPersist.thenRunAsync(() -> persistSync(list), AppExecutors.io()));
+        } catch (Throwable t) {
+            // 线程池停机或测试环境兜底直接同步写入
+            persistSync(list);
+        } finally {
+            persistChainLock.unlock();
         }
     }
 
@@ -255,8 +258,11 @@ public class JsonNotificationRepository implements NotificationRepository {
      */
     public void awaitPendingWrites(long timeout, TimeUnit unit) {
         CompletableFuture<Void> tail;
-        synchronized (persistChainLock) {
+        persistChainLock.lock();
+        try {
             tail = pendingPersist;
+        } finally {
+            persistChainLock.unlock();
         }
         try {
             tail.get(timeout, unit);
@@ -306,7 +312,10 @@ public class JsonNotificationRepository implements NotificationRepository {
                 log.debug("Successfully synced {} notifications to dev workspace file: {}", list.size(), devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetClassFile = findTargetClassJsonFile();
                 if (targetClassFile != null && targetClassFile.exists() && targetClassFile.canWrite()) {
                     writeJsonToFile(targetClassFile, list);
@@ -321,7 +330,8 @@ public class JsonNotificationRepository implements NotificationRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
             } else {
@@ -329,6 +339,13 @@ public class JsonNotificationRepository implements NotificationRepository {
                 writer.write("\n");
             }
             writer.flush();
+        }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

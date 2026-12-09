@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.LinkedHashSet;
 
 /**
  * 面向中英文运维排障语料的紧凑型 BM25F 词法倒排索引 (SreBm25InvertedIndex)。
@@ -97,7 +98,7 @@ public class SreBm25InvertedIndex {
             }
             double[] scores = new double[totalDocs];
             List<String> queryTokens = OfflineFeatureHashEmbeddingProvider.tokenizeForProjection(query.toLowerCase(Locale.ROOT));
-            java.util.LinkedHashSet<String> uniqueTerms = new java.util.LinkedHashSet<>(queryTokens);
+            LinkedHashSet<String> uniqueTerms = new LinkedHashSet<>(queryTokens);
 
             for (String term : uniqueTerms) {
                 List<Posting> postings = postingsMap.get(term);

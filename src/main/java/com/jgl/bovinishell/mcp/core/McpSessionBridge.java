@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.SwingUtilities;
 
 /**
  * MCP 后台服务与前台 Swing 终端会话模型的线程安全桥接器。
@@ -206,10 +207,10 @@ public class McpSessionBridge {
         if (mw == null || scriptContent == null || scriptContent.isBlank()) {
             return false;
         }
-        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+        if (SwingUtilities.isEventDispatchThread()) {
             return mw.openCommandEditorWithDraft(scriptTitle, scriptContent);
         }
-        javax.swing.SwingUtilities.invokeLater(() -> mw.openCommandEditorWithDraft(scriptTitle, scriptContent));
+        SwingUtilities.invokeLater(() -> mw.openCommandEditorWithDraft(scriptTitle, scriptContent));
         return true;
     }
 

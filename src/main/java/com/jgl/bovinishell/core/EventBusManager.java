@@ -11,16 +11,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 全局 EventBus 管理器，自研微内核极简实现。
  * <p>
- * 支持主线程自动调度、无反射开销，并提供 {@link Subscription} 反注册句柄防止长期运行下的内存泄漏。
+ * 支持主线程自动调度、无反射开销，并提供 {@link Subscription} 反注册句柄与零强引用闭环的弱引用订阅能力，
+ * 彻底杜绝 Lambda 捕获 {@code this} 引发的 UI 组件树内存泄漏。
  */
 @Singleton
 public class EventBusManager {
     private static final Logger log = LoggerFactory.getLogger(EventBusManager.class);
+    private static final String CLIENT_PROP_EVENTBUS_ANCHORS = "bovinishell.eventbus.listenerAnchors";
+    private static final ReentrantLock ANCHOR_INIT_LOCK = new ReentrantLock();
+
     // 订阅关系表
     private final Map<Class<?>, CopyOnWriteArrayList<EventSubscription<?>>> listeners = new ConcurrentHashMap<>();
 
@@ -41,26 +47,24 @@ public class EventBusManager {
     }
 
     /**
-     * 订阅事件，默认在 MAIN 线程执行。
-     *
-     * @return 订阅凭据句柄
+     * 订阅事件，默认在 MAIN 线程执行（强引用常驻订阅，仅用于应用级全局服务）。
      */
     public static <T> Subscription subscribe(Class<T> eventType, Consumer<T> listener) {
         return subscribe(eventType, listener, ThreadMode.MAIN);
     }
 
     /**
-     * 订阅事件，指定线程模式。
-     *
-     * @return 订阅凭据句柄
+     * 订阅事件，指定线程模式（强引用常驻订阅）。
      */
     public static <T> Subscription subscribe(Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
         return AppContext.getService(EventBusManager.class).doSubscribe(eventType, listener, threadMode);
     }
 
     /**
-     * 弱引用订阅事件（指定拥有者对象，如 UI 面板或控制器）。
-     * 当拥有者被 GC 回收后，事件发布时会自动剔除失效订阅，彻底防止因未显式调用 unsubscribe 而造成的内存泄漏。
+     * 弱引用订阅事件（指定拥有者对象，如 UI 面板或窗口）。
+     * <p>
+     * 若拥有者为 {@link JComponent} 或 {@link RootPaneContainer}，回调实例将被锚定至组件自身属性表，
+     * 事件总线内部仅保留对拥有者与回调的双弱引用，即使 Lambda 捕获了 {@code this} 亦可在组件关闭脱树后被 GC 完整回收。
      */
     public static <T> Subscription subscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener) {
         return subscribeWeak(owner, eventType, listener, ThreadMode.MAIN);
@@ -71,6 +75,21 @@ public class EventBusManager {
      */
     public static <T> Subscription subscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
         return AppContext.getService(EventBusManager.class).doSubscribeWeak(owner, eventType, listener, threadMode);
+    }
+
+    /**
+     * 零捕获弱引用订阅重载（推荐非 JComponent 控制器使用，如 {@code MyController::onEvent} 或 {@code (self, e) -> ...}）。
+     * 回调本身不捕获 {@code owner} 强引用，适用于任意普通 Java 对象拥有者。
+     */
+    public static <O, T> Subscription subscribeWeak(O owner, Class<T> eventType, BiConsumer<O, T> handler) {
+        return subscribeWeak(owner, eventType, handler, ThreadMode.MAIN);
+    }
+
+    /**
+     * 零捕获弱引用订阅重载，指定线程模式。
+     */
+    public static <O, T> Subscription subscribeWeak(O owner, Class<T> eventType, BiConsumer<O, T> handler, ThreadMode threadMode) {
+        return AppContext.getService(EventBusManager.class).doSubscribeWeakBi(owner, eventType, handler, threadMode);
     }
 
     /**
@@ -95,19 +114,74 @@ public class EventBusManager {
 
     @SuppressWarnings("unchecked")
     public <T> Subscription doSubscribeWeak(Object owner, Class<T> eventType, Consumer<T> listener, ThreadMode threadMode) {
-        EventSubscription<T> subscription = new EventSubscription<>(listener, threadMode, owner);
+        JComponent anchorTarget = resolveAnchorComponent(owner);
+        CopyOnWriteArrayList<Object> anchorList = null;
+        boolean holdWeakListenerOnly = false;
+        if (owner != null && anchorTarget != null) {
+            anchorList = getOrCreateAnchorList(anchorTarget);
+            anchorList.add(listener);
+            holdWeakListenerOnly = true;
+        }
+
+        EventSubscription<T> subscription = EventSubscription.forConsumer(listener, threadMode, owner, holdWeakListenerOnly);
         listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
                 .add((EventSubscription<Object>) subscription);
 
+        CopyOnWriteArrayList<Object> finalAnchorList = anchorList;
         return () -> {
-            CopyOnWriteArrayList<EventSubscription<?>> list = listeners.get(eventType);
-            if (list != null) {
-                list.remove(subscription);
-                if (list.isEmpty()) {
-                    listeners.remove(eventType);
-                }
+            if (finalAnchorList != null) {
+                finalAnchorList.remove(listener);
             }
+            removeSubscription(eventType, subscription);
         };
+    }
+
+    @SuppressWarnings("unchecked")
+    public <O, T> Subscription doSubscribeWeakBi(O owner, Class<T> eventType, BiConsumer<O, T> handler, ThreadMode threadMode) {
+        EventSubscription<T> subscription = EventSubscription.forBiConsumer(owner, handler, threadMode);
+        listeners.computeIfAbsent(eventType, k -> new CopyOnWriteArrayList<>())
+                .add((EventSubscription<Object>) subscription);
+        return () -> removeSubscription(eventType, subscription);
+    }
+
+    private void removeSubscription(Class<?> eventType, EventSubscription<?> subscription) {
+        CopyOnWriteArrayList<EventSubscription<?>> list = listeners.get(eventType);
+        if (list != null) {
+            list.remove(subscription);
+            if (list.isEmpty()) {
+                listeners.remove(eventType, list);
+            }
+        }
+    }
+
+    private static JComponent resolveAnchorComponent(Object owner) {
+        if (owner instanceof JComponent jc) {
+            return jc;
+        }
+        if (owner instanceof RootPaneContainer rpc) {
+            return rpc.getRootPane();
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static CopyOnWriteArrayList<Object> getOrCreateAnchorList(JComponent component) {
+        Object existing = component.getClientProperty(CLIENT_PROP_EVENTBUS_ANCHORS);
+        if (existing instanceof CopyOnWriteArrayList<?> list) {
+            return (CopyOnWriteArrayList<Object>) list;
+        }
+        ANCHOR_INIT_LOCK.lock();
+        try {
+            existing = component.getClientProperty(CLIENT_PROP_EVENTBUS_ANCHORS);
+            if (existing instanceof CopyOnWriteArrayList<?> list) {
+                return (CopyOnWriteArrayList<Object>) list;
+            }
+            CopyOnWriteArrayList<Object> created = new CopyOnWriteArrayList<>();
+            component.putClientProperty(CLIENT_PROP_EVENTBUS_ANCHORS, created);
+            return created;
+        } finally {
+            ANCHOR_INIT_LOCK.unlock();
+        }
     }
 
     public void doPost(Object event) {
@@ -141,9 +215,7 @@ public class EventBusManager {
     private void dispatch(Object event, EventSubscription<?> subscription) {
         Runnable task = () -> {
             try {
-                @SuppressWarnings("unchecked")
-                Consumer<Object> consumer = (Consumer<Object>) subscription.listener;
-                consumer.accept(event);
+                subscription.invoke(event);
             } catch (Exception e) {
                 log.error("Error dispatching event: {}", event.getClass().getSimpleName(), e);
             }
@@ -166,21 +238,69 @@ public class EventBusManager {
     }
 
     /**
-     * 内部订阅包装类（支持弱引用拥有者生命周期感应）
+     * 内部订阅包装类（支持双弱引用组件锚定与零捕获 BiConsumer 两种无泄漏模式）
      */
-    private static class EventSubscription<T> {
-        final Consumer<T> listener;
+    private static final class EventSubscription<T> {
+        final Consumer<T> strongListener;
+        final WeakReference<Consumer<T>> weakListenerRef;
+        final BiConsumer<Object, T> biHandler;
         final ThreadMode threadMode;
         final WeakReference<Object> ownerRef;
 
-        EventSubscription(Consumer<T> listener, ThreadMode threadMode, Object owner) {
-            this.listener = listener;
+        private EventSubscription(Consumer<T> strongListener,
+                                  WeakReference<Consumer<T>> weakListenerRef,
+                                  BiConsumer<Object, T> biHandler,
+                                  ThreadMode threadMode,
+                                  WeakReference<Object> ownerRef) {
+            this.strongListener = strongListener;
+            this.weakListenerRef = weakListenerRef;
+            this.biHandler = biHandler;
             this.threadMode = threadMode;
-            this.ownerRef = owner != null ? new WeakReference<>(owner) : null;
+            this.ownerRef = ownerRef;
+        }
+
+        static <T> EventSubscription<T> forConsumer(Consumer<T> listener,
+                                                    ThreadMode threadMode,
+                                                    Object owner,
+                                                    boolean holdWeakListenerOnly) {
+            WeakReference<Object> oRef = owner != null ? new WeakReference<>(owner) : null;
+            if (holdWeakListenerOnly) {
+                return new EventSubscription<>(null, new WeakReference<>(listener), null, threadMode, oRef);
+            }
+            return new EventSubscription<>(listener, null, null, threadMode, oRef);
+        }
+
+        @SuppressWarnings("unchecked")
+        static <O, T> EventSubscription<T> forBiConsumer(O owner, BiConsumer<O, T> handler, ThreadMode threadMode) {
+            WeakReference<Object> oRef = owner != null ? new WeakReference<>(owner) : null;
+            return new EventSubscription<>(null, null, (BiConsumer<Object, T>) handler, threadMode, oRef);
         }
 
         boolean isDead() {
-            return ownerRef != null && ownerRef.get() == null;
+            if (ownerRef != null && ownerRef.get() == null) {
+                return true;
+            }
+            return weakListenerRef != null && weakListenerRef.get() == null;
+        }
+
+        @SuppressWarnings("unchecked")
+        void invoke(Object rawEvent) {
+            if (ownerRef != null) {
+                Object owner = ownerRef.get();
+                if (owner == null) {
+                    return;
+                }
+                if (biHandler != null) {
+                    biHandler.accept(owner, (T) rawEvent);
+                    return;
+                }
+            }
+            Consumer<T> target = strongListener != null
+                    ? strongListener
+                    : (weakListenerRef != null ? weakListenerRef.get() : null);
+            if (target != null) {
+                target.accept((T) rawEvent);
+            }
         }
     }
 }

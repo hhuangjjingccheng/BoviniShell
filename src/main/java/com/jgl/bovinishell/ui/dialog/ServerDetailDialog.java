@@ -49,6 +49,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 
 /**
  * 资深运维服务器深度诊断独立窗口 (ServerDetailDialog - 方案 C)。
@@ -544,7 +547,7 @@ public class ServerDetailDialog extends JFrame {
         p.setOpaque(false);
         p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
-        hideVirtualFsCheckBox = new JCheckBox("隐藏虚拟挂载 (overlay / tmpfs / snap)", true);
+        hideVirtualFsCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_HIDE_VIRTUAL_FS), true);
         hideVirtualFsCheckBox.setOpaque(false);
         hideVirtualFsCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         hideVirtualFsCheckBox.addActionListener(e -> populateDiskTable());
@@ -635,7 +638,14 @@ public class ServerDetailDialog extends JFrame {
         p.add(createInlineHeaderRow("监听端口与进程映射 (ss -tulnp)", portSearchField));
         p.add(Box.createVerticalStrut(6));
 
-        portTableModel = new DefaultTableModel(new String[]{"协议", "监听地址", "端口", "状态", "PID", "关联进程"}, 0) {
+        portTableModel = new DefaultTableModel(new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_PROTO),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_LISTEN_ADDR),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_PORT),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_STATE),
+                "PID",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_PROCESS)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -672,7 +682,11 @@ public class ServerDetailDialog extends JFrame {
         p.setOpaque(false);
         p.setBorder(new EmptyBorder(12, 16, 16, 16));
 
-        failedSvcTableModel = new DefaultTableModel(new String[]{"失败服务 Unit", "Load", "Active", "Sub", "说明"}, 0) {
+        failedSvcTableModel = new DefaultTableModel(new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_FAILED_UNIT),
+                "Load", "Active", "Sub",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_DESC)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -681,7 +695,14 @@ public class ServerDetailDialog extends JFrame {
         p.add(wrapTitledTable("异常 / 失败的 Systemd 服务（右键一键看日志）", failedSvcTable));
         p.add(Box.createVerticalStrut(10));
 
-        containerTableModel = new DefaultTableModel(new String[]{"运行时", "容器 ID", "名称", "镜像", "状态", "端口映射"}, 0) {
+        containerTableModel = new DefaultTableModel(new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_RUNTIME),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_CONTAINER_ID),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_NAME),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_IMAGE),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_STATE),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_PORTS)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -690,7 +711,11 @@ public class ServerDetailDialog extends JFrame {
         p.add(wrapTitledTable("Docker / Podman 容器列表（右键查看日志/资源）", containerTable));
         p.add(Box.createVerticalStrut(10));
 
-        jvmTableModel = new DefaultTableModel(new String[]{"PID", "JVM 主类 / Jar", "启动参数"}, 0) {
+        jvmTableModel = new DefaultTableModel(new String[]{
+                "PID",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_JVM_MAIN),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_JVM_ARGS)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -699,7 +724,14 @@ public class ServerDetailDialog extends JFrame {
         p.add(wrapTitledTable("JVM 进程探测 (jps，右键一键 jstat / jstack)", jvmTable));
         p.add(Box.createVerticalStrut(10));
 
-        gpuTableModel = new DefaultTableModel(new String[]{"GPU#", "型号", "算力%", "显存(MB)", "温度(°C)", "功耗"}, 0) {
+        gpuTableModel = new DefaultTableModel(new String[]{
+                "GPU#",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_GPU_MODEL),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_GPU_UTIL),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_GPU_MEM),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_GPU_TEMP),
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_GPU_POWER)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -707,7 +739,11 @@ public class ServerDetailDialog extends JFrame {
         p.add(wrapTitledTable("NVIDIA GPU 硬件状态 (nvidia-smi)", gpuTable));
         p.add(Box.createVerticalStrut(10));
 
-        activeSvcTableModel = new DefaultTableModel(new String[]{"运行中服务 Unit", "Load", "Active", "Sub", "说明"}, 0) {
+        activeSvcTableModel = new DefaultTableModel(new String[]{
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_ACTIVE_UNIT),
+                "Load", "Active", "Sub",
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COL_DESC)
+        }, 0) {
             @Override
             public boolean isCellEditable(int r, int c) { return false; }
         };
@@ -783,8 +819,8 @@ public class ServerDetailDialog extends JFrame {
             } catch (Exception ex) {
                 log.warn("采集服务器深度巡检信息失败: {}", ex.getMessage());
                 SwingUtilities.invokeLater(() -> {
-                    footerStatusLabel.setText("采集失败: " + ex.getMessage());
-                    ToastUtils.showError(this, "服务器信息采集失败: " + ex.getMessage());
+                    footerStatusLabel.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COLLECT_FAILED_SHORT, ex.getMessage()));
+                    ToastUtils.showError(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_COLLECT_FAILED_TOAST, ex.getMessage()));
                 });
             } finally {
                 collecting.set(false);
@@ -835,7 +871,9 @@ public class ServerDetailDialog extends JFrame {
     private void renderOverview(ServerInspectionSnapshot s) {
         alertsContainer.removeAll();
         if (s.getHealthAlerts().isEmpty()) {
-            JLabel okLabel = new JLabel("✓ 未检测到高危基线异常（CPU、内存、Swap、Inode、Socket、Systemd 与 OOM 均正常）");
+            JLabel okLabel = new JLabel(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_BASELINE_ALL_OK),
+                    AppIcons.CHECK_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getSuccessColor()),
+                    SwingConstants.LEFT);
             okLabel.setForeground(ThemeUtils.getSuccessColor());
             okLabel.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
             JPanel okCard = wrapCardBorder(okLabel);
@@ -1010,7 +1048,7 @@ public class ServerDetailDialog extends JFrame {
         tcpSynVal.setText(String.valueOf(t.synRecv()));
         tcpTotalVal.setText(String.valueOf(t.total()));
 
-        routeDnsLabel.setText("默认路由: " + s.getDefaultRoute() + "   |   DNS: "
+        routeDnsLabel.setText(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_DEFAULT_ROUTE_PREFIX) + s.getDefaultRoute() + "   |   DNS: "
                 + (s.getDnsServers().isEmpty() ? "—" : String.join(", ", s.getDnsServers())));
 
         portTableModel.setRowCount(0);
@@ -1070,7 +1108,7 @@ public class ServerDetailDialog extends JFrame {
         }
         syncTableScrollHeight(gpuTable);
 
-        cronArea.setText(normalizeDisplayLogText(s.getCronSummary(), "当前用户无 Crontab 定时任务"));
+        cronArea.setText(normalizeDisplayLogText(s.getCronSummary(), I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_NO_CRONTAB)));
         cronArea.setCaretPosition(0);
         syncLogAreaHeight(cronArea);
     }
@@ -1092,13 +1130,13 @@ public class ServerDetailDialog extends JFrame {
         addKvItem(kernelSpecGrid, "SSH 近期认证失败计数", String.valueOf(s.getSshFailedLoginCount()));
         addKvItem(kernelSpecGrid, "OOM Killer 记录数", String.valueOf(s.getOomEvents().size()));
 
-        oomLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getOomEvents()), "未检测到 OOM Killer 记录"));
+        oomLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getOomEvents()), I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_NO_OOM)));
         oomLogArea.setCaretPosition(0);
         syncLogAreaHeight(oomLogArea);
-        kernelErrLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getKernelErrors()), "未检测到内核严重报错"));
+        kernelErrLogArea.setText(normalizeDisplayLogText(String.join("\n", s.getKernelErrors()), I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_NO_KERNEL_ERR)));
         kernelErrLogArea.setCaretPosition(0);
         syncLogAreaHeight(kernelErrLogArea);
-        recentLoginArea.setText(normalizeDisplayLogText(String.join("\n", s.getRecentLogins()), "无最近登录记录"));
+        recentLoginArea.setText(normalizeDisplayLogText(String.join("\n", s.getRecentLogins()), I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_NO_RECENT_LOGIN)));
         recentLoginArea.setCaretPosition(0);
         syncLogAreaHeight(recentLoginArea);
     }
@@ -1290,10 +1328,10 @@ public class ServerDetailDialog extends JFrame {
         }
         if (terminalCommandSender != null) {
             terminalCommandSender.accept(command);
-            ToastUtils.showSuccess(this, "已发送指令至当前终端");
+            ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_CMD_SENT));
         } else {
             copyToClipboard(command);
-            ToastUtils.showToast(this, "未定位到活动终端，已将指令复制到剪贴板");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_CMD_COPIED_FALLBACK));
         }
     }
 
@@ -1301,13 +1339,13 @@ public class ServerDetailDialog extends JFrame {
 
     private void showExportMenu() {
         if (latestSnapshot == null) {
-            ToastUtils.showWarning(this, "尚未采集到服务器数据，请先点击刷新");
+            ToastUtils.showWarning(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_REFRESH_FIRST));
             return;
         }
         JPopupMenu menu = new JPopupMenu();
         menu.add(createMenuItem("复制 Markdown 巡检报告到剪贴板", () -> {
             copyToClipboard(latestSnapshot.toMarkdownReport());
-            ToastUtils.showSuccess(this, "已复制 Markdown 巡检报告");
+            ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_MD_COPIED));
         }));
         menu.add(createMenuItem("导出 Markdown 文件 (.md)...", () -> saveReportToFile("md", latestSnapshot.toMarkdownReport())));
         menu.add(createMenuItem("导出 JSON 结构化数据 (.json)...", () -> saveReportToFile("json", latestSnapshot.toJsonReport())));
@@ -1315,19 +1353,22 @@ public class ServerDetailDialog extends JFrame {
     }
 
     private void saveReportToFile(String ext, String content) {
-        JFileChooser chooser = new JFileChooser(com.jgl.bovinishell.ssh.SftpBrowserWidget.getDefaultDownloadDir());
-        chooser.setDialogTitle("导出服务器巡检报告");
+        JFileChooser chooser = new JFileChooser(SftpBrowserWidget.getDefaultDownloadDir());
+        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_EXPORT_TITLE));
         String safeHost = hostIp.replaceAll("[^a-zA-Z0-9._-]", "_");
-        chooser.setSelectedFile(new File(com.jgl.bovinishell.ssh.SftpBrowserWidget.getDefaultDownloadDir(),
+        chooser.setSelectedFile(new File(SftpBrowserWidget.getDefaultDownloadDir(),
                 "server-inspect-" + safeHost + "." + ext));
         chooser.setFileFilter(new FileNameExtensionFilter(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext));
         if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-            try {
-                Files.writeString(chooser.getSelectedFile().toPath(), content, StandardCharsets.UTF_8);
-                ToastUtils.showSuccess(this, "已导出至: " + chooser.getSelectedFile().getName());
-            } catch (Exception ex) {
-                ToastUtils.showError(this, "导出失败: " + ex.getMessage());
-            }
+            File selectedFile = chooser.getSelectedFile();
+            AppExecutors.io().execute(() -> {
+                try {
+                    Files.writeString(selectedFile.toPath(), content, StandardCharsets.UTF_8);
+                    SwingUtilities.invokeLater(() -> ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_EXPORTED, selectedFile.getName())));
+                } catch (Exception ex) {
+                    SwingUtilities.invokeLater(() -> ToastUtils.showError(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_EXPORT_FAILED, ex.getMessage())));
+                }
+            });
         }
     }
 
@@ -1716,11 +1757,11 @@ public class ServerDetailDialog extends JFrame {
         sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
         ScrollBarUtils.applyIdeaScrollBar(sp);
         installWheelForwarding(sp);
-        sp.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+        sp.getViewport().addComponentListener(new ComponentAdapter() {
             private int lastWidth = -1;
 
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 int w = sp.getViewport().getWidth();
                 if (w > 0 && w != lastWidth) {
                     lastWidth = w;
@@ -1929,7 +1970,7 @@ public class ServerDetailDialog extends JFrame {
         if (text == null) return;
         try {
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
-            ToastUtils.showToast(this, "已复制到剪贴板");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_COPIED));
         } catch (Exception ignored) {
         }
     }

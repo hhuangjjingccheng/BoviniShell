@@ -51,8 +51,8 @@ class IconColorCustomizationTest {
     @DisplayName("验证全量 SVG 图标盘点完整性：60 个独立 SVG 均存在对应资源文件、分类与双语标签，且别名键归一化一致")
     void testSvgIconInventoryCompletenessAndAliasNormalization() {
         List<AppIcons> distinct = AppIcons.getDistinctSvgIcons();
-        assertEquals(60, distinct.size(), "AppIcons 去重后应完整覆盖 60 个独立 SVG 矢量图标");
-        assertEquals(62, AppIcons.values().length, "AppIcons 枚举总数应为 62（含 CLOSE_SMALL / GIT_COMMIT 别名）");
+        assertEquals(61, distinct.size(), "AppIcons 去重后应完整覆盖 61 个独立 SVG 矢量图标");
+        assertEquals(63, AppIcons.values().length, "AppIcons 枚举总数应为 63（含 CLOSE_SMALL / GIT_COMMIT 别名）");
 
         for (AppIcons icon : distinct) {
             assertNotNull(icon.getCategory(), icon.name() + " 缺少分类");
@@ -134,15 +134,15 @@ class IconColorCustomizationTest {
                 new TitledSeparator("SVG 图标颜色自定义")
         );
 
-        assertEquals(60, section.getTotalDistinctIconTileCount(), "图标画廊应渲染全部 60 个独立 SVG 图标");
-        assertEquals(60, section.getVisibleIconTileCount(), "初始无筛选时应全部展示 60 个图标");
+        assertEquals(61, section.getTotalDistinctIconTileCount(), "图标画廊应渲染全部 61 个独立 SVG 图标");
+        assertEquals(61, section.getVisibleIconTileCount(), "初始无筛选时应全部展示 61 个图标");
 
         // 搜索过滤验证
         section.getGallerySearchField().setText("folder");
         int filteredCount = section.getVisibleIconTileCount();
-        assertTrue(filteredCount >= 3 && filteredCount < 60, "搜索 folder 应命中所有文件夹类 SVG 图标 (实际=" + filteredCount + ")");
+        assertTrue(filteredCount >= 3 && filteredCount < 61, "搜索 folder 应命中所有文件夹类 SVG 图标 (实际=" + filteredCount + ")");
         section.getGallerySearchField().setText("");
-        assertEquals(60, section.getVisibleIconTileCount(), "清空搜索框后应恢复全部 60 个图标");
+        assertEquals(61, section.getVisibleIconTileCount(), "清空搜索框后应恢复全部 61 个图标");
 
         // 全局与单图标自定义颜色写入 & 实时预览生效验证
         section.setGlobalIconColorHex("#A855F7", true);

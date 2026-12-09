@@ -208,7 +208,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         stepsHeader.setPreferredSize(new Dimension(-1, 24));
         stepsHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 24));
 
-        JLabel stepsTitle = new JLabel("编排步骤清单:");
+        JLabel stepsTitle = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_STEPS_TITLE));
         stepsTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         stepsTitle.setForeground(ThemeUtils.isDark() ? new Color(160, 165, 175) : new Color(90, 95, 105));
         stepsHeader.add(stepsTitle, BorderLayout.WEST);
@@ -224,11 +224,11 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         removeStepBtn.putClientProperty("JButton.buttonType", "toolBarButton");
 
         moveUpBtn = new JButton(AppIcons.ARROW_UP.get(AppIcons.SIZE_TINY));
-        moveUpBtn.setToolTipText("上移步骤");
+        moveUpBtn.setToolTipText(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_MOVE_UP));
         moveUpBtn.putClientProperty("JButton.buttonType", "toolBarButton");
 
         moveDownBtn = new JButton(AppIcons.ARROW_DOWN.get(AppIcons.SIZE_TINY));
-        moveDownBtn.setToolTipText("下移步骤");
+        moveDownBtn.setToolTipText(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_MOVE_DOWN));
         moveDownBtn.putClientProperty("JButton.buttonType", "toolBarButton");
 
         stepBtns.add(addStepBtn);
@@ -239,7 +239,11 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         stepsPanel.add(stepsHeader, BorderLayout.NORTH);
 
         // 步骤数据表格 (双击名称或命令弹出大屏编辑弹窗，禁用局促的单元格行内编辑)
-        stepsTableModel = new DefaultTableModel(new Object[]{"#", "名称", "命令"}, 0) {
+        stepsTableModel = new DefaultTableModel(new Object[]{
+                "#",
+                I18nUtils.getString(I18nKeys.PLAYBOOK_UI_COL_NAME),
+                I18nUtils.getString(I18nKeys.PLAYBOOK_UI_COL_COMMAND)
+        }, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -357,7 +361,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         targetRow.setPreferredSize(new Dimension(-1, 28));
         targetRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 28));
 
-        JLabel targetLabel = new JLabel("目标环境:");
+        JLabel targetLabel = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_TARGET_ENV));
         targetLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         targetLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
         targetRow.add(targetLabel, BorderLayout.WEST);
@@ -409,12 +413,12 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         consoleHeader.setPreferredSize(new Dimension(-1, 22));
         consoleHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, 22));
 
-        JLabel consoleTitle = new JLabel("执行日志监视:");
+        JLabel consoleTitle = new JLabel(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_CONSOLE_TITLE));
         consoleTitle.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         consoleTitle.setForeground(UIManager.getColor("Label.disabledForeground"));
         consoleHeader.add(consoleTitle, BorderLayout.WEST);
 
-        clearConsoleBtn = new JButton("清空");
+        clearConsoleBtn = new JButton(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_BTN_CLEAR));
         clearConsoleBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         clearConsoleBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
         clearConsoleBtn.setForeground(ThemeUtils.getInfoColor());
@@ -535,7 +539,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
         // 绑定右键重命名菜单
         JPopupMenu playbookMenu = new JPopupMenu();
-        JMenuItem renameItem = new JMenuItem("重命名当前剧本...");
+        JMenuItem renameItem = new JMenuItem(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_MENU_RENAME));
         renameItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         renameItem.addActionListener(e -> renameCurrentPlaybook());
         playbookMenu.add(renameItem);
@@ -684,7 +688,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             if (playbookRepository != null) {
                 playbookRepository.save(currentPlaybook);
             }
-            ToastUtils.showToast(this, "步骤已更新");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_UI_TOAST_STEP_UPDATED));
         }
     }
 
@@ -734,7 +738,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             if (idx >= 0 && idx < playbookComboBox.getItemCount()) {
                 playbookComboBox.setSelectedIndex(idx);
             }
-            ToastUtils.showToast(this, "剧本已重命名为: " + currentPlaybook.getName());
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_UI_TOAST_RENAMED, currentPlaybook.getName()));
         }
     }
 
@@ -760,7 +764,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             appendConsoleLog("  1. 请在左侧会话列表中双击目标 Linux 服务器，建立活动终端连接；\n");
             appendConsoleLog("  2. 若需在本地机器执行，请将上方「目标环境」切换为「本地系统终端」。\n");
             appendConsoleLog("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
-            ToastUtils.showToast(this, "无活跃 SSH 连接，剧本已安全拦截！");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_UI_TOAST_NO_ACTIVE_SSH));
             return;
         }
 

@@ -1,8 +1,10 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
@@ -135,12 +137,12 @@ public class GitDiffDialog extends JDialog {
 
         prevChunkBtn = new JButton(AppIcons.ARROW_UP.get(AppIcons.SIZE_SMALL));
         prevChunkBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        prevChunkBtn.setToolTipText("上一处差异");
+        prevChunkBtn.setToolTipText(I18nUtils.getString(I18nKeys.GIT_DIFF_TOOLTIP_PREV_CHUNK));
         prevChunkBtn.setFocusable(false);
 
         nextChunkBtn = new JButton(AppIcons.ARROW_DOWN.get(AppIcons.SIZE_SMALL));
         nextChunkBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        nextChunkBtn.setToolTipText("下一处差异");
+        nextChunkBtn.setToolTipText(I18nUtils.getString(I18nKeys.GIT_DIFF_TOOLTIP_NEXT_CHUNK));
         nextChunkBtn.setFocusable(false);
 
         leftTools.add(prevChunkBtn);

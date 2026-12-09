@@ -132,7 +132,8 @@ public class ContainerDiscoveryService {
                             lines.add(line);
                         }
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    log.trace("读取本地容器探测输出流结束或中断: {}", e.getMessage());
                 }
             });
 
@@ -162,26 +163,31 @@ public class ContainerDiscoveryService {
             process.descendants().forEach(child -> {
                 try {
                     child.destroyForcibly();
-                } catch (Throwable ignored) {
+                } catch (Throwable t) {
+                    log.trace("终止容器探测子进程忽略异常: {}", t.getMessage());
                 }
             });
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("遍历容器探测子进程树忽略异常: {}", t.getMessage());
         }
         try {
             process.destroyForcibly();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            log.trace("强制终止容器探测进程忽略异常: {}", t.getMessage());
+        }
+        closeQuietly(process.getInputStream());
+        closeQuietly(process.getErrorStream());
+        closeQuietly(process.getOutputStream());
+    }
+
+    private static void closeQuietly(AutoCloseable closeable) {
+        if (closeable == null) {
+            return;
         }
         try {
-            process.getInputStream().close();
-        } catch (Throwable ignored) {
-        }
-        try {
-            process.getErrorStream().close();
-        } catch (Throwable ignored) {
-        }
-        try {
-            process.getOutputStream().close();
-        } catch (Throwable ignored) {
+            closeable.close();
+        } catch (Exception e) {
+            log.trace("关闭进程流忽略异常: {}", e.getMessage());
         }
     }
 }

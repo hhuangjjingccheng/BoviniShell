@@ -56,6 +56,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 
 /**
  * 左侧通知面板 (NotificationPanel) - 采用纯正 IntelliJ IDEA 卡片流设计规范。
@@ -170,9 +172,9 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
         ScrollBarUtils.applyIdeaScrollBar(scroll);
         
         // 监听视口拉伸，动态重新排版自适应换行
-        scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+        scroll.getViewport().addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 listPanel.revalidate();
                 listPanel.repaint();
             }
@@ -539,26 +541,33 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
      */
     private Icon createStatusIcon(NotificationItem item) {
         NotificationItem.NotificationType type = item.getType();
-        String title = item.getTitle() != null ? item.getTitle() : "";
-        String sub = item.getSubtitle() != null ? item.getSubtitle() : "";
+        if (type == NotificationItem.NotificationType.ERROR) {
+            return new CircularStatusIcon(CircularStatusIcon.StatusType.ERROR);
+        }
+        if (type == NotificationItem.NotificationType.WARNING) {
+            return new CircularStatusIcon(CircularStatusIcon.StatusType.WARNING);
+        }
+        if (type == NotificationItem.NotificationType.SUCCESS) {
+            return new CircularStatusIcon(CircularStatusIcon.StatusType.SUCCESS);
+        }
 
+        String titleLower = (item.getTitle() != null ? item.getTitle() : "").toLowerCase();
+        String subLower = (item.getSubtitle() != null ? item.getSubtitle() : "").toLowerCase();
         CircularStatusIcon.StatusType statusType;
-
-        if (type == NotificationItem.NotificationType.ERROR
-                || title.toLowerCase().contains("fail") || title.toLowerCase().contains("error") || title.toLowerCase().contains("disconnect")
-                || title.contains("失败") || title.contains("断开")
-                || sub.toLowerCase().contains("error") || sub.toLowerCase().contains("disconnect") || sub.contains("失败") || sub.contains("断开")) {
+        if (titleLower.contains("fail") || titleLower.contains("error") || titleLower.contains("disconnect")
+                || subLower.contains("error") || subLower.contains("disconnect")
+                || titleLower.contains("失败") || titleLower.contains("断开")
+                || subLower.contains("失败") || subLower.contains("断开")) {
             statusType = CircularStatusIcon.StatusType.ERROR;
-        } else if (type == NotificationItem.NotificationType.WARNING
-                || title.toLowerCase().contains("warn") || sub.toLowerCase().contains("warn") || title.contains("警告") || sub.contains("警告")) {
+        } else if (titleLower.contains("warn") || subLower.contains("warn")
+                || titleLower.contains("警告") || subLower.contains("警告")) {
             statusType = CircularStatusIcon.StatusType.WARNING;
-        } else if (type == NotificationItem.NotificationType.SUCCESS
-                || title.toLowerCase().contains("success") || sub.toLowerCase().contains("success") || title.contains("成功") || sub.contains("完成")) {
+        } else if (titleLower.contains("success") || subLower.contains("success")
+                || titleLower.contains("成功") || subLower.contains("完成")) {
             statusType = CircularStatusIcon.StatusType.SUCCESS;
         } else {
             statusType = CircularStatusIcon.StatusType.INFO;
         }
-
         return new CircularStatusIcon(statusType);
     }
 

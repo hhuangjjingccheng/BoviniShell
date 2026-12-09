@@ -840,14 +840,14 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                 } else {
                     arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE, Color.decode("#3574F0")));
                 }
-                arrangeBtn.setToolTipText("还原标签模式");
+                arrangeBtn.setToolTipText(I18nUtils.getString(I18nKeys.TOPBAR_ARRANGE_RESTORE_TABS));
             } else {
                 if (arrangeBtn instanceof CircularToolbarButton circular) {
                     circular.setActiveAccent(false);
                 } else {
                     arrangeBtn.setIcon(AppIcons.ARRANGE.get(TOOLBAR_ICON_SIZE));
                 }
-                arrangeBtn.setToolTipText("平铺排版");
+                arrangeBtn.setToolTipText(I18nUtils.getString(I18nKeys.TOPBAR_ARRANGE_TILE_GRID));
             }
             rightBox.revalidate();
             rightBox.repaint();

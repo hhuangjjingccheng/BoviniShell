@@ -26,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.lang.ref.SoftReference;
 
 /**
  * 壁纸图片选择器右侧「照片预览面板 (Accessory)」支持组件。
@@ -88,12 +89,12 @@ public final class ImageHoverPreviewSupport {
         }
     }
 
-    private static final Map<String, java.lang.ref.SoftReference<ImagePreviewMeta>> THUMB_CACHE = Collections.synchronizedMap(
+    private static final Map<String, SoftReference<ImagePreviewMeta>> THUMB_CACHE = Collections.synchronizedMap(
             new LinkedHashMap<>(24, 0.75f, true) {
                 @Override
-                protected boolean removeEldestEntry(Map.Entry<String, java.lang.ref.SoftReference<ImagePreviewMeta>> eldest) {
+                protected boolean removeEldestEntry(Map.Entry<String, SoftReference<ImagePreviewMeta>> eldest) {
                     if (size() > 32) {
-                        java.lang.ref.SoftReference<ImagePreviewMeta> ref = eldest.getValue();
+                        SoftReference<ImagePreviewMeta> ref = eldest.getValue();
                         ImagePreviewMeta old = ref != null ? ref.get() : null;
                         if (old != null && old.getThumbnail() != null) {
                             old.getThumbnail().flush();
@@ -313,7 +314,7 @@ public final class ImageHoverPreviewSupport {
     private static void loadAndDisplayPreview(File file, PreviewCanvasPanel accessoryCanvas) {
         if (file == null || accessoryCanvas == null) return;
         String key = buildCacheKey(file);
-        java.lang.ref.SoftReference<ImagePreviewMeta> ref = THUMB_CACHE.get(key);
+        SoftReference<ImagePreviewMeta> ref = THUMB_CACHE.get(key);
         ImagePreviewMeta cached = ref != null ? ref.get() : null;
         if (cached != null) {
             accessoryCanvas.showPreview(cached);
@@ -325,7 +326,7 @@ public final class ImageHoverPreviewSupport {
         AppExecutors.io().execute(() -> {
             ImagePreviewMeta meta = decodeThumbnailMeta(file);
             if (meta != null) {
-                THUMB_CACHE.put(key, new java.lang.ref.SoftReference<>(meta));
+                THUMB_CACHE.put(key, new SoftReference<>(meta));
             }
             SwingUtilities.invokeLater(() -> {
                 if (meta != null && file.equals(accessoryCanvas.getTargetFile())) {

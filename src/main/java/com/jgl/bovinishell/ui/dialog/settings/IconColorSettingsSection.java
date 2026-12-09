@@ -28,6 +28,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import javax.swing.event.ChangeListener;
 
 /**
  * 外观设置 - SVG 图标颜色自定义区块 (IconColorSettingsSection)
@@ -171,7 +172,7 @@ public class IconColorSettingsSection {
         globalIconGSpinner = rgbSpinnerFactory.apply(initColor.getGreen());
         globalIconBSpinner = rgbSpinnerFactory.apply(initColor.getBlue());
 
-        javax.swing.event.ChangeListener rgbListener = e -> {
+        ChangeListener rgbListener = e -> {
             if (suppressSync) {
                 return;
             }

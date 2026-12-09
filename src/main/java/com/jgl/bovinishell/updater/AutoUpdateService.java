@@ -7,6 +7,8 @@ import com.google.gson.JsonParser;
 import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.core.AppLifecycleManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -386,7 +388,7 @@ public final class AutoUpdateService {
                 log.info("Update package downloaded and verified successfully: {} (SHA-256: {})", finalFile.getAbsolutePath(), actualSha256);
                 return finalFile;
             } catch (Exception e) {
-                throw new RuntimeException(e.getMessage(), e);
+                throw new ProgramException(ErrorCode.PROGRAM_FILE_IO_ERROR, e.getMessage(), e);
             }
         }, AppExecutors.virtualExecutor());
     }

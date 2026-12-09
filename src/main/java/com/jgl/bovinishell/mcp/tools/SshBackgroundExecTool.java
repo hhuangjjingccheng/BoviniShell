@@ -6,6 +6,8 @@ import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.mcp.core.McpExecutionContext;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
@@ -113,7 +115,7 @@ public class SshBackgroundExecTool implements McpToolHandler {
                 try {
                     return sshService.executeRemoteCommand(cmdToRun);
                 } catch (Exception e) {
-                    throw new RuntimeException(e.getMessage(), e);
+                    throw new ServerException(ErrorCode.SERVER_COMMAND_EXECUTION_ERROR, e.getMessage(), e);
                 }
             }, AppExecutors.virtualExecutor());
 

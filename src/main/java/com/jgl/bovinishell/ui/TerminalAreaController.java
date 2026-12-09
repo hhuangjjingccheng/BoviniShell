@@ -48,6 +48,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyAdapter;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
+import javax.swing.plaf.UIResource;
 
 /**
  * Swing 版本的终端区域控制器。
@@ -148,7 +153,7 @@ public class TerminalAreaController implements ThemeRefreshable {
                 if (view != null && !(view instanceof AbstractButton)) {
                     bindTabStripMouseAdapter(view);
                 }
-            } else if (child instanceof javax.swing.plaf.UIResource && !(child instanceof AbstractButton)) {
+            } else if (child instanceof UIResource && !(child instanceof AbstractButton)) {
                 bindTabStripMouseAdapter(child);
             }
         }
@@ -734,14 +739,14 @@ public class TerminalAreaController implements ThemeRefreshable {
         newSessionBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         newSessionBtn.setPreferredSize(new Dimension(200, 40));
         newSessionBtn.addActionListener(e -> showNewSessionDialog());
-        newSessionBtn.addMouseListener(new java.awt.event.MouseAdapter() {
+        newSessionBtn.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseEntered(java.awt.event.MouseEvent e) {
+            public void mouseEntered(MouseEvent e) {
                 newSessionBtn.repaint();
             }
 
             @Override
-            public void mouseExited(java.awt.event.MouseEvent e) {
+            public void mouseExited(MouseEvent e) {
                 newSessionBtn.repaint();
             }
         });
@@ -766,9 +771,9 @@ public class TerminalAreaController implements ThemeRefreshable {
         DefaultListModel<String> listModel = new DefaultListModel<>();
         JList<String> sessionList = new JList<>(listModel);
         sessionList.setCellRenderer(new SessionListCellRenderer());
-        sessionList.addMouseListener(new java.awt.event.MouseAdapter() {
+        sessionList.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
+            public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2) {
                     int index = sessionList.locationToIndex(e.getPoint());
                     if (index >= 0) {
@@ -802,7 +807,7 @@ public class TerminalAreaController implements ThemeRefreshable {
         connectionStatusBtn.addActionListener(e -> reconnectCurrentSession());
 
         // 键盘上下键切换历史
-        commandInputField.addKeyListener(new java.awt.event.KeyAdapter() {
+        commandInputField.addKeyListener(new KeyAdapter() {
             @Override
             public void keyTyped(KeyEvent e) {
                 if (e.getKeyChar() != KeyEvent.VK_ENTER && e.getKeyChar() != KeyEvent.VK_ESCAPE) {
@@ -857,24 +862,24 @@ public class TerminalAreaController implements ThemeRefreshable {
         // 区分大小写切换
         searchMatchCaseBtn.addActionListener(e -> performSearch());
         // 搜索输入变化
-        searchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+        searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+            public void insertUpdate(DocumentEvent e) {
                 performSearch();
             }
 
             @Override
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+            public void removeUpdate(DocumentEvent e) {
                 performSearch();
             }
 
             @Override
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+            public void changedUpdate(DocumentEvent e) {
                 performSearch();
             }
         });
         // 搜索框回车与上下方向键导航
-        searchField.addKeyListener(new java.awt.event.KeyAdapter() {
+        searchField.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
@@ -903,24 +908,24 @@ public class TerminalAreaController implements ThemeRefreshable {
         // 历史清除
         clearHistoryBtn.addActionListener(e -> clearHistory());
         // 历史搜索过滤
-        historySearchField.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+        historySearchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
-            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+            public void insertUpdate(DocumentEvent e) {
                 filterHistory();
             }
 
             @Override
-            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+            public void removeUpdate(DocumentEvent e) {
                 filterHistory();
             }
 
             @Override
-            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+            public void changedUpdate(DocumentEvent e) {
                 filterHistory();
             }
         });
         // 历史搜索框按键联动（上下键选择、Enter 执行、Shift+Enter 填入、Esc 关闭）
-        historySearchField.addKeyListener(new java.awt.event.KeyAdapter() {
+        historySearchField.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_UP) {
@@ -962,9 +967,9 @@ public class TerminalAreaController implements ThemeRefreshable {
             }
         });
         // 历史列表交互（双击执行、右键菜单）
-        historyListView.addMouseListener(new java.awt.event.MouseAdapter() {
+        historyListView.addMouseListener(new MouseAdapter() {
             @Override
-            public void mouseClicked(java.awt.event.MouseEvent e) {
+            public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
                     String selected = historyListView.getSelectedValue();
                     if (selected != null) {
@@ -983,7 +988,7 @@ public class TerminalAreaController implements ThemeRefreshable {
             }
         });
         // 历史列表回车执行与 Esc 关闭
-        historyListView.addKeyListener(new java.awt.event.KeyAdapter() {
+        historyListView.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 if (e.getKeyCode() == KeyEvent.VK_ENTER) {
@@ -1060,7 +1065,7 @@ public class TerminalAreaController implements ThemeRefreshable {
         commandInputField.getInputMap(JComponent.WHEN_FOCUSED).put(ctrlF, "openSearch");
         commandInputField.getActionMap().put("openSearch", new AbstractAction() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+            public void actionPerformed(ActionEvent e) {
                 toggleSearchOverlay();
             }
         });
@@ -1070,7 +1075,7 @@ public class TerminalAreaController implements ThemeRefreshable {
             comp.getInputMap(JComponent.WHEN_FOCUSED).put(esc, "closeOverlay");
             comp.getActionMap().put("closeOverlay", new AbstractAction() {
                 @Override
-                public void actionPerformed(java.awt.event.ActionEvent e) {
+                public void actionPerformed(ActionEvent e) {
                     boolean fromCommandBar = (e.getSource() == commandInputField) || commandInputField.isFocusOwner();
                     hideSearchOverlay();
                     hideHistoryOverlay();
@@ -1083,69 +1088,69 @@ public class TerminalAreaController implements ThemeRefreshable {
     }
 
     private void subscribeEvents() {
-        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, this::onOpenSession);
-        EventBusManager.subscribeWeak(this, ShowExplorerViewEvent.class, this::onShowExplorerView);
-        EventBusManager.subscribeWeak(this, MountSftpEvent.class, this::onMountSftp);
-        EventBusManager.subscribeWeak(this, OpenDetailedSystemInfoEvent.class, this::onOpenDetailedSystemInfo);
-        EventBusManager.subscribeWeak(this, CommandExecutedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, TerminalAreaController::onOpenSession);
+        EventBusManager.subscribeWeak(this, ShowExplorerViewEvent.class, TerminalAreaController::onShowExplorerView);
+        EventBusManager.subscribeWeak(this, MountSftpEvent.class, TerminalAreaController::onMountSftp);
+        EventBusManager.subscribeWeak(this, OpenDetailedSystemInfoEvent.class, TerminalAreaController::onOpenDetailedSystemInfo);
+        EventBusManager.subscribeWeak(this, CommandExecutedEvent.class, (self, event) -> {
             if (event != null && event.getCommand() != null) {
                 SwingUtilities.invokeLater(() -> {
-                    if (historyRepository != null) {
-                        historyRepository.addHistory(event.getCommand());
+                    if (self.historyRepository != null) {
+                        self.historyRepository.addHistory(event.getCommand());
                     }
-                    if (historyPopup != null && historyPopup.isShowing()) {
-                        filterHistory();
+                    if (self.historyPopup != null && self.historyPopup.isShowing()) {
+                        self.filterHistory();
                     }
                 });
             }
         });
-        EventBusManager.subscribeWeak(this, SendCommandEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, SendCommandEvent.class, (self, event) -> {
             SwingUtilities.invokeLater(() -> {
-                CommandExecutionContext ctx = executePipeline(event.getCommand(), event.getTarget());
+                CommandExecutionContext ctx = self.executePipeline(event.getCommand(), event.getTarget());
                 if (ctx == null) {
                     return;
                 }
                 if (ctx.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
-                    sessionManager.sendCommandToAll(ctx.getProcessedCommand());
+                    self.sessionManager.sendCommandToAll(ctx.getProcessedCommand());
                 } else {
-                    sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
+                    self.sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
                 }
-                if (historyRepository != null) {
-                    historyRepository.addHistory(ctx.getProcessedCommand());
+                if (self.historyRepository != null) {
+                    self.historyRepository.addHistory(ctx.getProcessedCommand());
                 }
-                if (historyPopup != null && historyPopup.isShowing()) {
-                    filterHistory();
+                if (self.historyPopup != null && self.historyPopup.isShowing()) {
+                    self.filterHistory();
                 }
             });
         });
-        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, this::onFolderSwitched);
-        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribeWeak(this, TerminalTabSwitchedEvent.class, event -> updateConnectionStatus());
-        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, TerminalAreaController::onFolderSwitched);
+        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, (self, event) -> self.updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, (self, event) -> self.updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, SessionSwitchedEvent.class, (self, event) -> self.updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, TerminalTabSwitchedEvent.class, (self, event) -> self.updateConnectionStatus());
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, (self, event) -> {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
-                    this.clearAfterSend = event.getConfig().isClearAfterSend();
+                    self.clearAfterSend = event.getConfig().isClearAfterSend();
                 }
                 AreaWallpaperRenderer.forArea(AreaType.TERMINAL).reloadWallpaperConfig();
-                DialogWallpaperSupport.syncAreaGlassStyle(terminalBottomBar, AreaType.TERMINAL);
-                DialogWallpaperSupport.syncAreaGlassStyle(searchOverlay, AreaType.TERMINAL);
-                terminalAreaView.repaint();
-                terminalTabbedPane.repaint();
-                terminalBottomBar.repaint();
-                tiledViewContainer.repaint();
-                tiledTerminalPanel.repaint();
-                tiledBottomBarCard.repaint();
-                if (tiledTerminalPanel != null) {
-                    for (TerminalTileCard card : tiledTerminalPanel.getTileCards()) {
+                DialogWallpaperSupport.syncAreaGlassStyle(self.terminalBottomBar, AreaType.TERMINAL);
+                DialogWallpaperSupport.syncAreaGlassStyle(self.searchOverlay, AreaType.TERMINAL);
+                self.terminalAreaView.repaint();
+                self.terminalTabbedPane.repaint();
+                self.terminalBottomBar.repaint();
+                self.tiledViewContainer.repaint();
+                self.tiledTerminalPanel.repaint();
+                self.tiledBottomBarCard.repaint();
+                if (self.tiledTerminalPanel != null) {
+                    for (TerminalTileCard card : self.tiledTerminalPanel.getTileCards()) {
                         if (card != null) {
                             card.repaint();
                         }
                     }
                 }
-                if (welcomeView != null) {
-                    welcomeView.repaint();
+                if (self.welcomeView != null) {
+                    self.welcomeView.repaint();
                 }
             });
         });

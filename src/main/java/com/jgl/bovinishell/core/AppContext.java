@@ -17,6 +17,7 @@ import com.jgl.bovinishell.repository.impl.JsonProjectRepository;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 
 /**
  * 包含 Guice 注入器的全局应用上下文。
@@ -95,7 +96,7 @@ public class AppContext {
         AppExecutors.awaitPendingIoWrites(5, TimeUnit.SECONDS);
     }
 
-    private static <T> void drainAsyncRepository(Injector injector, Class<T> type, java.util.function.Consumer<T> drainer) {
+    private static <T> void drainAsyncRepository(Injector injector, Class<T> type, Consumer<T> drainer) {
         try {
             Binding<T> binding = injector.getExistingBinding(Key.get(type));
             if (binding != null) {

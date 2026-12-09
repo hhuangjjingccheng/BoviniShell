@@ -24,6 +24,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 终端会话全景录制器 (SessionCastRecorder)。
@@ -46,7 +47,7 @@ public class SessionCastRecorder implements AutoCloseable {
     private final ReentrantLock recorderLock = new ReentrantLock();
     private final AtomicBoolean recording = new AtomicBoolean(false);
     private final AtomicBoolean closed = new AtomicBoolean(false);
-    private final java.util.concurrent.atomic.AtomicLong recordedEventCount = new java.util.concurrent.atomic.AtomicLong(0);
+    private final AtomicLong recordedEventCount = new AtomicLong(0);
 
     private long startNanoTime = 0L;
     private BufferedWriter writer;

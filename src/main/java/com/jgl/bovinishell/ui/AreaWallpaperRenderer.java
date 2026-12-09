@@ -245,7 +245,8 @@ public class AreaWallpaperRenderer {
     private AreaWallpaperRenderer(AreaType areaType) {
         this.areaType = areaType;
         reloadWallpaperConfig();
-        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> reloadWallpaperConfig());
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class,
+                (self, event) -> self.reloadWallpaperConfig());
     }
 
     public AreaType getAreaType() {
@@ -267,7 +268,7 @@ public class AreaWallpaperRenderer {
      */
     public void addWeakChangeListener(Object owner, Runnable listener) {
         if (owner == null || listener == null) return;
-        weakListeners.add(new WeakListener(new java.lang.ref.WeakReference<>(owner), listener));
+        weakListeners.add(new WeakListener(new WeakReference<>(owner), listener));
     }
 
     /**

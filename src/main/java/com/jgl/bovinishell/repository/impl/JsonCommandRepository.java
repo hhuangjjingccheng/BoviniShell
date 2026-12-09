@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
+import com.google.inject.name.Named;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
@@ -22,6 +23,8 @@ import java.io.OutputStreamWriter;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -56,7 +59,7 @@ public class JsonCommandRepository implements CommandRepository {
     private volatile File devFileOverride = null;
 
     @Inject
-    public JsonCommandRepository(DataStorageService storageService, @com.google.inject.name.Named("app.data.dir") String baseDir) {
+    public JsonCommandRepository(DataStorageService storageService, @Named("app.data.dir") String baseDir) {
         this.storageService = storageService;
         this.baseDir = baseDir != null && !baseDir.isEmpty() ? baseDir : AppConstants.APP_DATA_DIR;
         this.gson = new GsonBuilder()
@@ -359,7 +362,10 @@ public class JsonCommandRepository implements CommandRepository {
                 log.info("Synced commands to development workspace: {}", devFile.getAbsolutePath());
             }
 
-            if (AppConstants.APP_DATA_DIR.equals(baseDir) && devFileOverride == null && !AppConstants.isUnitTestEnvironment()) {
+            if (Boolean.getBoolean("bovinishell.dev.sync")
+                    && AppConstants.APP_DATA_DIR.equals(baseDir)
+                    && devFileOverride == null
+                    && !AppConstants.isUnitTestEnvironment()) {
                 File targetFile = findTargetClassJsonFile();
                 if (targetFile != null && targetFile.exists() && targetFile.canWrite()) {
                     writeJsonToFile(targetFile, snapshot);
@@ -374,7 +380,8 @@ public class JsonCommandRepository implements CommandRepository {
         if (file.getParentFile() != null && !file.getParentFile().exists()) {
             file.getParentFile().mkdirs();
         }
-        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
             if (list == null || list.isEmpty()) {
                 writer.write("[]\n");
             } else {
@@ -383,11 +390,21 @@ public class JsonCommandRepository implements CommandRepository {
             }
             writer.flush();
         }
+        try {
+            Files.move(tmpFile.toPath(), file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception moveEx) {
+            Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     private File findDevWorkspaceJsonFile() {
         if (devFileOverride != null) {
             return devFileOverride;
+        }
+        if (!Boolean.getBoolean("bovinishell.dev.sync")) {
+            return null;
         }
         File direct = new File("src/main/resources/json/command_management.json");
         if (direct.exists() && direct.isFile()) {

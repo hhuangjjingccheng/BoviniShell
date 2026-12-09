@@ -943,7 +943,7 @@ public class NewSessionDialog extends JDialog {
         if (lblHost != null) {
             lblHost.setVisible(showHost);
             if (isDocker) {
-                lblHost.setText("容器名称/ID:");
+                lblHost.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_CONTAINER_TARGET));
             } else if (isK8s) {
                 lblHost.setText("Pod 名称:");
             } else {
@@ -981,7 +981,7 @@ public class NewSessionDialog extends JDialog {
         if (lblUser != null) {
             lblUser.setVisible(showUser);
             if (isDocker) {
-                lblUser.setText("执行用户 (可选):");
+                lblUser.setText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_CONTAINER_USER));
             } else if (isK8s) {
                 lblUser.setText("容器名 (可选):");
             } else {

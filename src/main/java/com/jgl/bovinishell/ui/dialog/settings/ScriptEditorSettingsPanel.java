@@ -170,7 +170,7 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         // 4. 运维自动化剧本 (Playbook) 策略
         gbc.gridy = 8;
         gbc.insets = new Insets(14, 0, 8, 0);
-        form.add(new TitledSeparator("运维剧本编排策略"), gbc);
+        form.add(new TitledSeparator(I18nUtils.getString(I18nKeys.SETTINGS_SCRIPT_SECTION_PLAYBOOK_POLICY)), gbc);
 
         gbc.gridy = 9;
         gbc.insets = new Insets(4, 0, 8, 12);

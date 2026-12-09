@@ -362,7 +362,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         collapseToggleBtn.setMargin(new Insets(0, 0, 0, 0));
         collapseToggleBtn.setBorder(BorderFactory.createEmptyBorder());
         collapseToggleBtn.setPreferredSize(new Dimension(14, 14));
-        collapseToggleBtn.setToolTipText("折叠/展开变更列表");
+        collapseToggleBtn.setToolTipText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOOLTIP_COLLAPSE_CHANGES));
         collapseToggleBtn.addActionListener(e -> {
             toggleChangesCollapsed();
             if (headerRow != null) {
@@ -378,7 +378,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         masterChangesCheckBox.setFocusable(false);
         masterChangesCheckBox.setMargin(new Insets(0, 0, 0, 0));
         masterChangesCheckBox.setBorder(new EmptyBorder(0, 5, 0, 5));
-        masterChangesCheckBox.setToolTipText("全部暂存 / 取消暂存");
+        masterChangesCheckBox.setToolTipText(I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOOLTIP_STAGE_ALL));
         gbc.insets = new Insets(0, 0, 0, 0);
         leftCheckGroup.add(masterChangesCheckBox, gbc);
 
@@ -485,7 +485,9 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         amendCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         leftOpts.add(amendCheckBox);
 
-        lastCommitBtn = new JButton("last commit ▾");
+        lastCommitBtn = new JButton("last commit", AppIcons.CHEVRON_DOWN.get(AppIcons.SIZE_TINY, ThemeUtils.getInfoColor()));
+        lastCommitBtn.setHorizontalTextPosition(SwingConstants.LEFT);
+        lastCommitBtn.setIconTextGap(2);
         lastCommitBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         lastCommitBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 1,4,1,4;");
         lastCommitBtn.setFocusable(false);
@@ -1222,14 +1224,19 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                 chooser.setDialogTitle("Save Patch");
                 chooser.setSelectedFile(new File(repoDir, (change != null ? change.getFileName() : "changes") + ".patch"));
                 int ret = chooser.showSaveDialog(this);
-                if (ret == JFileChooser.APPROVE_OPTION) {
-                    try {
-                        Files.writeString(chooser.getSelectedFile().toPath(), patchText, StandardCharsets.UTF_8);
-                        ToastUtils.showSuccess(this, "Patch saved: " + chooser.getSelectedFile().getName());
-                    } catch (Exception ex) {
-                        log.error("Failed to save patch", ex);
-                        ToastUtils.showError(this, "Failed to save patch file: " + ex.getMessage());
-                    }
+                if (ret == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
+                    File selectedFile = chooser.getSelectedFile();
+                    AppExecutors.io().execute(() -> {
+                        try {
+                            Files.writeString(selectedFile.toPath(), patchText, StandardCharsets.UTF_8);
+                            SwingUtilities.invokeLater(() ->
+                                    ToastUtils.showSuccess(this, "Patch saved: " + selectedFile.getName()));
+                        } catch (Exception ex) {
+                            log.error("Failed to save patch", ex);
+                            SwingUtilities.invokeLater(() ->
+                                    ToastUtils.showError(this, "Failed to save patch file: " + ex.getMessage()));
+                        }
+                    });
                 }
             });
         }, AppExecutors.virtualExecutor());
@@ -1341,7 +1348,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
      */
     private void openDiffForSelectedOrChecked(String initialFilePath) {
         if (currentChanges.isEmpty()) {
-            ToastUtils.showToast(resolveOwnerWindow(), "当前工作区没有未提交的变更文件");
+            ToastUtils.showToast(resolveOwnerWindow(), I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_NO_UNCOMMITTED));
             return;
         }
         AppConfig appCfg = loadAppConfig();
@@ -1383,7 +1390,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
 
     private void rollbackCheckedFiles() {
         if (checkedPaths.isEmpty()) {
-            ToastUtils.showToast(resolveOwnerWindow(), "请先勾选需要回滚的文件");
+            ToastUtils.showToast(resolveOwnerWindow(), I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_SELECT_ROLLBACK));
             return;
         }
         rollbackSpecificFiles(new ArrayList<>(checkedPaths));
@@ -1409,7 +1416,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         if (mainWindow != null) {
             mainWindow.refreshData();
         }
-        ToastUtils.showSuccess(resolveOwnerWindow(), "已回滚 " + relativePaths.size() + " 个文件至 HEAD 版本");
+        ToastUtils.showSuccess(resolveOwnerWindow(), I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_ROLLED_BACK, relativePaths.size()));
         syncWorkingTreeAndReloadChangesAsync();
     }
 
@@ -1487,7 +1494,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         boolean amend = amendCheckBox.isSelected();
 
         if (filesToCommit.isEmpty() && !amend) {
-            ToastUtils.showWarning(owner, "请至少勾选一个需要提交的变更文件");
+            ToastUtils.showWarning(owner, I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_SELECT_COMMIT));
             return;
         }
 

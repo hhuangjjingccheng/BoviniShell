@@ -58,66 +58,52 @@ public class TerminalTabStatusDotTest {
         tabComp.paint(gDisconnected);
         gDisconnected.dispose();
 
-        // 导出对比快照
+        // 5. 无头兼容离屏对比渲染校验（无需实例化顶级 JFrame，100% 兼容 -Djava.awt.headless=true）
+        JTabbedPane pane = new JTabbedPane();
+        TerminalTab tabConn = new TerminalTab(1, "192.168.20.230", config, null);
+        tabConn.setConnected(true);
+        tabConn.setParentContext(pane, null);
+        JComponent compConn = tabConn.getTabComponent();
+
+        TerminalTab tabDisconn = new TerminalTab(2, "192.168.20.230", config, null);
+        tabDisconn.setConnected(false);
+        tabDisconn.setParentContext(pane, null);
+        JComponent compDisconn = tabDisconn.getTabComponent();
+
+        pane.addTab("", null);
+        pane.setTabComponentAt(0, compConn);
+        pane.addTab("", null);
+        pane.setTabComponentAt(1, compDisconn);
+        pane.setSelectedIndex(0);
+        pane.setBounds(0, 0, 300, 150);
+        pane.doLayout();
+
+        BufferedImage comparison = new BufferedImage(260, 90, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D gComp = comparison.createGraphics();
         try {
-            JTabbedPane pane = new JTabbedPane();
-            TerminalTab tabConn = new TerminalTab(1, "192.168.20.230", config, null);
-            tabConn.setConnected(true);
-            tabConn.setParentContext(pane, null);
-            JComponent compConn = tabConn.getTabComponent();
-
-            TerminalTab tabDisconn = new TerminalTab(2, "192.168.20.230", config, null);
-            tabDisconn.setConnected(false);
-            tabDisconn.setParentContext(pane, null);
-            JComponent compDisconn = tabDisconn.getTabComponent();
-
-            pane.addTab("", null);
-            pane.setTabComponentAt(0, compConn);
-            pane.addTab("", null);
-            pane.setTabComponentAt(1, compDisconn);
-            pane.setSelectedIndex(0); // 第一个为选中状态
-
-            JFrame frame = new JFrame();
-            frame.getContentPane().add(pane);
-            frame.addNotify();
-            frame.setBounds(0, 0, 300, 150);
-            frame.validate();
-
-            BufferedImage comparison = new BufferedImage(260, 90, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D gComp = comparison.createGraphics();
             gComp.setColor(new Color(25, 27, 30));
             gComp.fillRect(0, 0, 260, 90);
 
-            // 绘制卡片背景与边框（对标实际选中与未选中标签页）
-            // Tab 1 (选中态)
             compConn.setBounds(10, 10, 180, 28);
-            compConn.validate();
             compConn.doLayout();
-
             gComp.setColor(new Color(36, 43, 56));
             gComp.fillRoundRect(10, 10, 180, 28, 6, 6);
             gComp.setColor(new Color(53, 116, 240));
             gComp.drawRoundRect(10, 10, 179, 27, 6, 6);
-
             Graphics g1 = gComp.create(10, 10, 180, 28);
             compConn.paint(g1);
             g1.dispose();
 
-            // Tab 2 (未连接未选中态)
             compDisconn.setBounds(10, 50, 180, 28);
-            compDisconn.validate();
             compDisconn.doLayout();
-
             gComp.setColor(new Color(33, 35, 38));
             gComp.fillRoundRect(10, 50, 180, 28, 6, 6);
-
             Graphics g2 = gComp.create(10, 50, 180, 28);
             compDisconn.paint(g2);
             g2.dispose();
-
+        } finally {
             gComp.dispose();
-            frame.dispose();
-        } catch (Exception ignored) {
         }
+        assertEquals(260, comparison.getWidth());
     }
 }

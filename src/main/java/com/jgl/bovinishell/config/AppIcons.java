@@ -61,6 +61,7 @@ public enum AppIcons {
 
     // 编辑与操作
     ADD_ROUNDED("add-rounded.svg", IconCategory.ACTION_EDIT, "新建/添加", "Add"),
+    CHECK_ROUNDED("check-rounded.svg", IconCategory.ACTION_EDIT, "完成/确认", "Check"),
     MINUS("minus.svg", IconCategory.ACTION_EDIT, "删除/折叠", "Minus / Remove"),
     CLOSE_ROUNDED("close-rounded.svg", IconCategory.ACTION_EDIT, "关闭", "Close"),
     CLOSE_SMALL("close-rounded.svg", IconCategory.ACTION_EDIT, "关闭(小)", "Close Small"),

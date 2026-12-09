@@ -1,10 +1,14 @@
 package com.jgl.bovinishell.connection.impl;
 
+import com.google.inject.Inject;
+import com.google.inject.Provider;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionProvider;
 import com.jgl.bovinishell.connection.TerminalConnection;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ssh.SshTtyConnector;
 import org.slf4j.Logger;
@@ -19,6 +23,17 @@ import java.util.concurrent.CompletableFuture;
 public class SshConnectionProvider implements ConnectionProvider {
     private static final Logger log = LoggerFactory.getLogger(SshConnectionProvider.class);
     public static final String PROTOCOL_SSH = "SSH";
+
+    private final Provider<SshService> sshServiceProvider;
+
+    @Inject
+    public SshConnectionProvider(Provider<SshService> sshServiceProvider) {
+        this.sshServiceProvider = sshServiceProvider != null ? sshServiceProvider : SshService::new;
+    }
+
+    public SshConnectionProvider() {
+        this(SshService::new);
+    }
 
     @Override
     public String getProtocol() {
@@ -38,10 +53,11 @@ public class SshConnectionProvider implements ConnectionProvider {
         AppExecutors.connection().execute(() -> {
             try {
                 log.info("Establishing SSH connection to {}:{}...", config.getHost(), config.getPort());
-                SshService sshService = new SshService();
+                SshService sshService = sshServiceProvider.get();
                 boolean connected = sshService.connect(config);
                 if (!connected) {
-                    throw new RuntimeException("SSH connection failed or authentication rejected for " + config.getHost());
+                    throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED,
+                            "SSH connection failed or authentication rejected for " + config.getHost());
                 }
                 SshTtyConnector connector = new SshTtyConnector(config, sshService);
                 SshConnection connection = new SshConnection(config, sshService, connector);

@@ -44,6 +44,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 /**
  * Swing 版本的 SFTP 文件浏览器组件。
@@ -804,10 +805,10 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         return downloadDir;
     }
 
-    private java.util.function.Supplier<File> localDirectorySupplier;
+    private Supplier<File> localDirectorySupplier;
     private Runnable onDownloadCompletedCallback;
 
-    public void setLocalDirectorySupplier(java.util.function.Supplier<File> supplier) {
+    public void setLocalDirectorySupplier(Supplier<File> supplier) {
         this.localDirectorySupplier = supplier;
     }
 

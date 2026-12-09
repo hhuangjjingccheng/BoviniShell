@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 
 /**
  * 端到端加密信封内部的明文业务快照结构（序列化后经 GZIP 压缩与 AES-256-GCM 加密）。
@@ -219,7 +221,7 @@ public class SyncPlainSnapshot {
     private static int countJsonArray(String json) {
         if (json == null || json.isBlank()) return 0;
         try {
-            com.google.gson.JsonElement el = com.google.gson.JsonParser.parseString(json);
+            JsonElement el = JsonParser.parseString(json);
             if (el.isJsonArray()) {
                 return el.getAsJsonArray().size();
             }

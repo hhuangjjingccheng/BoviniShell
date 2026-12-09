@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Shell 脚本智能格式化引擎 (ShellCodeFormatter)
@@ -167,7 +168,7 @@ public final class ShellCodeFormatter {
                 return null;
             }
 
-            boolean finished = process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
+            boolean finished = process.waitFor(10, TimeUnit.SECONDS);
             errDrain.join(500);
             if (!finished) {
                 process.destroyForcibly();

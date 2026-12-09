@@ -71,6 +71,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * 本地轻量混合检索运维知识库侧边抽屉面板 (KnowledgeBaseSidePanel)。
@@ -406,7 +407,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
                 draftBtn.setToolTipText(I18nUtils.getString(I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(lineCount)));
             }
             draftBtn.addActionListener(e -> {
-                java.util.Optional<String> resolvedOpt = CommandPlaceholderResolver.promptAndResolve(
+                Optional<String> resolvedOpt = CommandPlaceholderResolver.promptAndResolve(
                         this, headingText, rawCmd);
                 if (resolvedOpt.isEmpty()) {
                     return;
@@ -506,7 +507,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
             }
         } catch (Throwable ignored) {
         }
-        java.awt.Window owner = SwingUtilities.getWindowAncestor(this);
+        Window owner = SwingUtilities.getWindowAncestor(this);
         if (owner instanceof MainWindow mw) {
             return mw.openCommandEditorWithDraft(scriptTitle, scriptContent);
         }

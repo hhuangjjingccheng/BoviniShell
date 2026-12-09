@@ -27,6 +27,7 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * 会话全景录像回放播放器对话框 (SessionReplayDialog)。
@@ -320,7 +321,10 @@ public class SessionReplayDialog extends JDialog {
             player.play();
         } catch (Exception e) {
             log.error("加载录像文件失败: {}", castPath, e);
-            JOptionPane.showMessageDialog(this, "加载录像失败: " + e.getMessage(), "错误", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,
+                    I18nUtils.getString(I18nKeys.REPLAY_UI_LOAD_FAILED, e.getMessage()),
+                    I18nUtils.getString(I18nKeys.COMMON_ERROR),
+                    JOptionPane.ERROR_MESSAGE);
             updateControlsState(false);
         }
     }
@@ -346,7 +350,7 @@ public class SessionReplayDialog extends JDialog {
         if (defDir.exists()) {
             fc.setCurrentDirectory(defDir);
         }
-        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Asciinema Cast (*.cast)", "cast"));
+        fc.setFileFilter(new FileNameExtensionFilter("Asciinema Cast (*.cast)", "cast"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             loadFile(fc.getSelectedFile().toPath());
         }

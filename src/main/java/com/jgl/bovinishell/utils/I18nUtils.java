@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.MissingResourceException;
 import java.util.ResourceBundle;
 import java.util.concurrent.locks.ReentrantLock;
+import java.text.MessageFormat;
 
 public class I18nUtils {
     private static volatile ResourceBundle mergedBundle;
@@ -114,12 +115,12 @@ public class I18nUtils {
         }
         try {
             if (format.contains("{0}") || format.contains("{1}") || format.contains("{2}")) {
-                return java.text.MessageFormat.format(format, args);
+                return MessageFormat.format(format, args);
             }
             return String.format(format, args);
         } catch (Exception e) {
             try {
-                return java.text.MessageFormat.format(format, args);
+                return MessageFormat.format(format, args);
             } catch (Exception ex) {
                 return format;
             }

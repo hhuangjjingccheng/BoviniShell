@@ -38,6 +38,8 @@ import java.io.Reader;
 import java.io.Writer;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -77,14 +79,14 @@ public class TerminalSessionManager {
         this.terminalTabbedPane.addChangeListener(e -> onTabSelectionChanged());
         // 启动时自动清理：扫描回滚缓存目录并清除历史残留的孤儿 MMAP 临时文件
         MmapScrollbackBuffer.cleanupOrphanBackingFiles();
-        // 订阅事件
-        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, this::onOpenSession);
-        EventBusManager.subscribeWeak(this, OpenRemoteFileEvent.class, this::onOpenRemoteFile);
-        EventBusManager.subscribeWeak(this, OpenLocalFileEvent.class, this::onOpenLocalFile);
-        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, this::onSshSessionStatus);
-        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, this::onConnectionStateChanged);
-        EventBusManager.subscribeWeak(this, CloseSessionTerminalsEvent.class, this::onCloseSessionTerminals);
-        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, this::onFolderSwitched);
+        // 订阅事件（采用无捕获方法引用 BiConsumer，杜绝控制器强引用驻留）
+        EventBusManager.subscribeWeak(this, OpenSessionEvent.class, TerminalSessionManager::onOpenSession);
+        EventBusManager.subscribeWeak(this, OpenRemoteFileEvent.class, TerminalSessionManager::onOpenRemoteFile);
+        EventBusManager.subscribeWeak(this, OpenLocalFileEvent.class, TerminalSessionManager::onOpenLocalFile);
+        EventBusManager.subscribeWeak(this, SshSessionStatusEvent.class, TerminalSessionManager::onSshSessionStatus);
+        EventBusManager.subscribeWeak(this, ConnectionStateChangedEvent.class, TerminalSessionManager::onConnectionStateChanged);
+        EventBusManager.subscribeWeak(this, CloseSessionTerminalsEvent.class, TerminalSessionManager::onCloseSessionTerminals);
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class, TerminalSessionManager::onFolderSwitched);
     }
 
     /**
@@ -1291,6 +1293,15 @@ public class TerminalSessionManager {
     }
 
     public static final String ACTIVE_SESSIONS_FILE = AppConstants.APP_DATA_DIR + File.separator + "active_sessions.json";
+    private volatile File activeSessionsFileOverride;
+
+    public void setActiveSessionsFileForTesting(File file) {
+        this.activeSessionsFileOverride = file;
+    }
+
+    private File resolveActiveSessionsFile() {
+        return activeSessionsFileOverride != null ? activeSessionsFileOverride : new File(ACTIVE_SESSIONS_FILE);
+    }
 
     /**
      * 获取当前所有活跃打开的会话快照列表（严格校验真实已连接状态）
@@ -1330,22 +1341,35 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 将当前打开的活跃会话快照持久化到本地文件
+     * 将当前打开的活跃会话快照原子持久化到本地文件
      */
     public void saveActiveSessionsSnapshot() {
         List<ActiveSessionInfo> snapshots = getActiveSessionSnapshots();
-        File file = new File(ACTIVE_SESSIONS_FILE);
+        File file = resolveActiveSessionsFile();
+        File tmpFile = new File(file.getParentFile(), file.getName() + ".tmp");
         try {
             if (file.getParentFile() != null && !file.getParentFile().exists()) {
                 file.getParentFile().mkdirs();
             }
             Gson gson = new GsonBuilder().setPrettyPrinting().create();
-            try (Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8)) {
+            try (Writer writer = new OutputStreamWriter(new FileOutputStream(tmpFile), StandardCharsets.UTF_8)) {
                 gson.toJson(snapshots, writer);
+                writer.flush();
+            }
+            try {
+                Files.move(tmpFile.toPath(), file.toPath(),
+                        StandardCopyOption.REPLACE_EXISTING,
+                        StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception moveEx) {
+                Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
             log.info("Saved {} active sessions snapshot to {}", snapshots.size(), file.getAbsolutePath());
         } catch (Exception e) {
             log.error("Failed to save active sessions snapshot", e);
+        } finally {
+            if (tmpFile.exists()) {
+                tmpFile.delete();
+            }
         }
     }
 
@@ -1354,7 +1378,7 @@ public class TerminalSessionManager {
      */
     public void clearActiveSessionsSnapshot() {
         try {
-            File file = new File(ACTIVE_SESSIONS_FILE);
+            File file = resolveActiveSessionsFile();
             if (file.exists()) {
                 file.delete();
             }
@@ -1367,7 +1391,7 @@ public class TerminalSessionManager {
      * 从本地快照恢复上次打开的活跃会话
      */
     public void restoreActiveSessions() {
-        File file = new File(ACTIVE_SESSIONS_FILE);
+        File file = resolveActiveSessionsFile();
         if (!file.exists() || file.length() == 0) {
             return;
         }

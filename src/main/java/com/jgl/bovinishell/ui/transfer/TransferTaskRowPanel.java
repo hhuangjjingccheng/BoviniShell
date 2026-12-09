@@ -140,7 +140,7 @@ public class TransferTaskRowPanel extends JPanel {
             arrowLabel.setFont(FontUtils.getUIFont(Font.BOLD, 10f));
             arrowLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
             arrowLabel.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            arrowLabel.setToolTipText("点击展开/折叠内部清单");
+            arrowLabel.setToolTipText(I18nUtils.getString(I18nKeys.TRANSFER_UI_TOOLTIP_TOGGLE_ITEMS));
             arrowLabel.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
@@ -161,7 +161,7 @@ public class TransferTaskRowPanel extends JPanel {
         nameBox.add(nameLabel);
 
         if (task.isDirectory()) {
-            JLabel badge = new JLabel("[文件夹]");
+            JLabel badge = new JLabel(I18nUtils.getString(I18nKeys.TRANSFER_UI_BADGE_FOLDER));
             badge.setFont(FontUtils.getUIFont(Font.PLAIN, 10f));
             badge.setForeground(ThemeUtils.getInfoColor());
             badge.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -263,7 +263,7 @@ public class TransferTaskRowPanel extends JPanel {
         ));
 
         int totalCount = task.getSubItemCount();
-        JLabel countLbl = new JLabel("目录内部清单 (共 " + totalCount + " 项):");
+        JLabel countLbl = new JLabel(I18nUtils.getString(I18nKeys.TRANSFER_UI_DIR_MANIFEST, totalCount));
         countLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
         countLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
         toolbar.add(countLbl, BorderLayout.WEST);
@@ -271,7 +271,7 @@ public class TransferTaskRowPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         actions.setOpaque(false);
 
-        JButton detailBtn = new JButton("详情...");
+        JButton detailBtn = new JButton(I18nUtils.getString(I18nKeys.TRANSFER_UI_BTN_DETAILS));
         detailBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         detailBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
         detailBtn.setForeground(ThemeUtils.getInfoColor());
@@ -343,14 +343,11 @@ public class TransferTaskRowPanel extends JPanel {
 
             JLabel statusIcon = new JLabel();
             if (item.isCompleted() || task.getStatus() == TransferTask.Status.COMPLETED) {
-                statusIcon.setText("✓");
-                statusIcon.setForeground(ThemeUtils.getSuccessColor());
+                statusIcon.setIcon(AppIcons.CHECK_ROUNDED.get(AppIcons.SIZE_TINY, ThemeUtils.getSuccessColor()));
             } else if (item.isFailed()) {
-                statusIcon.setText("✕");
-                statusIcon.setForeground(ThemeUtils.getDangerColor());
+                statusIcon.setIcon(AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_TINY, ThemeUtils.getDangerColor()));
             } else {
-                statusIcon.setText("⏳");
-                statusIcon.setForeground(ThemeUtils.getInfoColor());
+                statusIcon.setIcon(AppIcons.HOLLOW_CIRCLE.get(AppIcons.SIZE_TINY, ThemeUtils.getInfoColor()));
             }
             itemRight.add(statusIcon);
 
@@ -360,7 +357,7 @@ public class TransferTaskRowPanel extends JPanel {
         }
 
         if (subItems.size() > 6) {
-            JButton moreBtn = new JButton("查看全部 " + subItems.size() + " 项...");
+            JButton moreBtn = new JButton(I18nUtils.getString(I18nKeys.TRANSFER_UI_BTN_VIEW_ALL, subItems.size()));
             moreBtn.putClientProperty("JButton.buttonType", "toolBarButton");
             moreBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
             moreBtn.setForeground(ThemeUtils.getInfoColor());
@@ -376,16 +373,16 @@ public class TransferTaskRowPanel extends JPanel {
     private void handleOpenLocal() {
         String path = task.getLocalPath();
         if (path == null || path.isEmpty()) {
-            ToastUtils.showToast(this, "本地路径为空");
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_PATH_EMPTY));
             return;
         }
         File localFile = new File(path);
         if (!localFile.exists()) {
             if (task.getStatus() == TransferTask.Status.RUNNING || task.getStatus() == TransferTask.Status.WAITING) {
-                ToastUtils.showToast(this, "文件正在传输中，请稍候...");
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_IN_PROGRESS));
                 return;
             } else {
-                ToastUtils.showToast(this, "本地文件不存在: " + localFile.getName());
+                ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.TRANSFER_UI_TOAST_FILE_MISSING, localFile.getName()));
                 return;
             }
         }

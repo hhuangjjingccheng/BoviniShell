@@ -89,7 +89,7 @@ public class AboutDialog extends JDialog {
         // 2. 版本号 Version: 1.0.0
         gbc.gridy = 1;
         gbc.insets = new Insets(2, 15, 4, 0);
-        versionLabel = new JLabel("Version: 1.0.0");
+        versionLabel = new JLabel(I18nUtils.getString(I18nKeys.ABOUT_VERSION, AppConstants.APP_VERSION));
         versionLabel.setFont(FontUtils.getUIFont(Font.PLAIN, TEXT_FONT_SIZE));
         contentPanel.add(versionLabel, gbc);
 
@@ -103,7 +103,7 @@ public class AboutDialog extends JDialog {
         // 4. 开源声明小标题 Third-Party Open Source Licenses:
         gbc.gridy = 3;
         gbc.insets = new Insets(4, 15, 8, 0);
-        licenseHeaderLabel = new JLabel("Third-Party Open Source Licenses:");
+        licenseHeaderLabel = new JLabel(I18nUtils.getString(I18nKeys.ABOUT_LICENSES_HEADER));
         licenseHeaderLabel.setFont(FontUtils.getUIFont(Font.PLAIN, TEXT_FONT_SIZE));
         contentPanel.add(licenseHeaderLabel, gbc);
 

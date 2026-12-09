@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.ssh;
 
+import com.google.inject.Inject;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
@@ -36,6 +37,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -53,6 +55,7 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -108,8 +111,17 @@ public class SshService {
     private final Map<String, ActivePortForward> activePortForwards = new ConcurrentHashMap<>();
     private final ReentrantLock portForwardLock = new ReentrantLock();
     private Function<String, SessionConfig> sessionResolver;
+    private final ConfigRepository configRepository;
+    private final SessionRepository sessionRepository;
+
+    @Inject
+    public SshService(ConfigRepository configRepository, SessionRepository sessionRepository) {
+        this.configRepository = configRepository;
+        this.sessionRepository = sessionRepository;
+    }
 
     public SshService() {
+        this(null, null);
     }
 
     /**
@@ -139,7 +151,7 @@ public class SshService {
         SshClient client = SshClientManager.getClient();
         AppConfig appConfig = null;
         try {
-            ConfigRepository repo = AppContext.getService(ConfigRepository.class);
+            ConfigRepository repo = configRepository != null ? configRepository : AppContext.getService(ConfigRepository.class);
             if (repo != null) {
                 appConfig = repo.loadConfig();
             }
@@ -215,7 +227,7 @@ public class SshService {
                     throw new ServerException(ErrorCode.SERVER_SSH_HOST_KEY_MISMATCH,
                             "SSH 主机公钥校验失败：远程主机公钥与本地 known_hosts 记录不匹配（疑似服务器重置、公钥变更或用户取消信任）。", e);
                 }
-                log.error(I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK) + config.getHost() + ":" + config.getPort());
+                log.error("{}{}:{}", I18nUtils.getString(I18nKeys.SSH_ERR_NETWORK), config.getHost(), config.getPort(), e);
                 throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
             }
 
@@ -240,7 +252,7 @@ public class SshService {
                     FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
                     session.setKeyIdentityProvider(provider);
                 } catch (Exception e) {
-                    log.error(I18nUtils.getString(I18nKeys.SSH_ERR_KEY) + config.getPrivateKeyPath());
+                    log.error("{}{}", I18nUtils.getString(I18nKeys.SSH_ERR_KEY), config.getPrivateKeyPath(), e);
                     throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
@@ -306,7 +318,7 @@ public class SshService {
             throw e;
         } catch (Exception e) {
             cleanupJumpAndForwardsSync();
-            log.error(I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN) + e.getMessage());
+            log.error("{}{}", I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN), e.getMessage(), e);
             throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
         }
     }
@@ -353,7 +365,7 @@ public class SshService {
             }
         }
         try {
-            SessionRepository repo = AppContext.getService(SessionRepository.class);
+            SessionRepository repo = sessionRepository != null ? sessionRepository : AppContext.getService(SessionRepository.class);
             if (repo != null) {
                 Optional<SessionConfig> opt = repo.findById(sessionId);
                 if (opt.isPresent()) {
@@ -738,8 +750,9 @@ public class SshService {
     /**
      * 内存有界输出流：达到上限后静默丢弃后续字节以保持通道不阻塞，同时杜绝无限扩容导致 OOM。
      */
-    private static final class BoundedOutputStream extends java.io.OutputStream {
+    private static final class BoundedOutputStream extends OutputStream {
         private final ByteArrayOutputStream delegate = new ByteArrayOutputStream(4096);
+        private final ReentrantLock lock = new ReentrantLock();
         private final int maxBytes;
         private boolean truncated = false;
 
@@ -748,37 +761,57 @@ public class SshService {
         }
 
         @Override
-        public synchronized void write(int b) {
-            if (delegate.size() < maxBytes) {
-                delegate.write(b);
-            } else {
-                truncated = true;
+        public void write(int b) {
+            lock.lock();
+            try {
+                if (delegate.size() < maxBytes) {
+                    delegate.write(b);
+                } else {
+                    truncated = true;
+                }
+            } finally {
+                lock.unlock();
             }
         }
 
         @Override
-        public synchronized void write(byte[] b, int off, int len) {
+        public void write(byte[] b, int off, int len) {
             if (b == null || len <= 0) {
                 return;
             }
-            int remaining = maxBytes - delegate.size();
-            if (remaining <= 0) {
-                truncated = true;
-                return;
-            }
-            int toWrite = Math.min(len, remaining);
-            delegate.write(b, off, toWrite);
-            if (toWrite < len) {
-                truncated = true;
+            lock.lock();
+            try {
+                int remaining = maxBytes - delegate.size();
+                if (remaining <= 0) {
+                    truncated = true;
+                    return;
+                }
+                int toWrite = Math.min(len, remaining);
+                delegate.write(b, off, toWrite);
+                if (toWrite < len) {
+                    truncated = true;
+                }
+            } finally {
+                lock.unlock();
             }
         }
 
-        synchronized boolean isTruncated() {
-            return truncated;
+        boolean isTruncated() {
+            lock.lock();
+            try {
+                return truncated;
+            } finally {
+                lock.unlock();
+            }
         }
 
-        synchronized String toDecodedString() {
-            return decodeRemoteOutput(delegate.toByteArray());
+        String toDecodedString() {
+            lock.lock();
+            try {
+                return decodeRemoteOutput(delegate.toByteArray());
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -936,7 +969,7 @@ public class SshService {
             }
             String msg = curr.getMessage();
             if (msg != null) {
-                String lower = msg.toLowerCase(java.util.Locale.ROOT);
+                String lower = msg.toLowerCase(Locale.ROOT);
                 if (lower.contains("timed out") || lower.contains("within specified timeout")) {
                     return true;
                 }

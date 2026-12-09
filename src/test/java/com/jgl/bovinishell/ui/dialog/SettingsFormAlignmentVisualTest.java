@@ -1,7 +1,11 @@
 package com.jgl.bovinishell.ui.dialog;
 
 import com.jgl.bovinishell.ui.sync.CloudSyncSettingsPanel;
+import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import javax.swing.*;
@@ -9,11 +13,21 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.file.Path;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 public class SettingsFormAlignmentVisualTest {
+
+    @TempDir
+    Path tempDir;
+
+    @AfterEach
+    void tearDown() {
+        I18nUtils.setLocale(Locale.of("zh", "CN"));
+    }
 
     @Test
     public void testRenderSettingsPanelsVisuals() throws Exception {
@@ -23,8 +37,8 @@ public class SettingsFormAlignmentVisualTest {
 
         SwingUtilities.invokeAndWait(() -> {
             try {
-                com.jgl.bovinishell.utils.I18nUtils.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
-                com.jgl.bovinishell.utils.ThemeUtils.initLookAndFeel();
+                I18nUtils.setLocale(Locale.of("zh", "CN"));
+                ThemeUtils.initLookAndFeel();
                 SettingsDialog dialog = new SettingsDialog(null);
                 dialog.pack();
                 int w = 860;
@@ -368,10 +382,8 @@ public class SettingsFormAlignmentVisualTest {
             g2.dispose();
         }
 
-        File out = new File("target/test-snapshots/" + fileName);
-        out.getParentFile().mkdirs();
+        File out = tempDir.resolve(fileName).toFile();
         ImageIO.write(image, "png", out);
-        System.out.println("Saved visual verification artifact: " + out.getAbsolutePath());
     }
 
     private static void layoutRecursively(Container c) {

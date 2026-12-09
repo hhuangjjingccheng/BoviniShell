@@ -5,6 +5,8 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.core.transfer.TransferManager;
 import com.jgl.bovinishell.core.transfer.TransferTask;
+import com.jgl.bovinishell.exception.ErrorCode;
+import com.jgl.bovinishell.exception.ServerException;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
@@ -13,12 +15,14 @@ import org.apache.sshd.sftp.common.SftpException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.channels.ClosedChannelException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -54,7 +58,7 @@ public class SftpServiceImpl implements SftpService {
                 return client.canonicalPath(path);
             } catch (IOException e) {
                 logSftpError("get canonical path", path, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -71,7 +75,7 @@ public class SftpServiceImpl implements SftpService {
                 return items;
             } catch (IOException e) {
                 logSftpError("list directory", path, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -83,7 +87,7 @@ public class SftpServiceImpl implements SftpService {
                 client.mkdir(path);
             } catch (IOException e) {
                 logSftpError("create directory", path, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -224,7 +228,7 @@ public class SftpServiceImpl implements SftpService {
                 deletePathIterative(client, normalized, null, false);
             } catch (IOException e) {
                 logSftpError("delete", normalized, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -768,7 +772,7 @@ public class SftpServiceImpl implements SftpService {
                 client.rename(oldPath, newPath);
             } catch (IOException e) {
                 logSftpError("rename", oldPath + " -> " + newPath, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -785,7 +789,7 @@ public class SftpServiceImpl implements SftpService {
                 }
             } catch (IOException e) {
                 logSftpError("chmod", path, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -851,7 +855,7 @@ public class SftpServiceImpl implements SftpService {
                     logSftpError("upload", localFile.getName(), e instanceof Exception ? (Exception) e : new IOException(e));
                     taskFuture.completeExceptionally(e);
                     if (e instanceof RuntimeException re) throw re;
-                    throw new RuntimeException(e);
+                    throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
                 } finally {
                     t.ensureSubItemsDiscovered();
                 }
@@ -990,7 +994,7 @@ public class SftpServiceImpl implements SftpService {
                     logSftpError("download", remoteFile.getFilename(), e instanceof Exception ? (Exception) e : new IOException(e));
                     taskFuture.completeExceptionally(e);
                     if (e instanceof RuntimeException re) throw re;
-                    throw new RuntimeException(e);
+                    throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
                 } finally {
                     t.ensureSubItemsDiscovered();
                 }
@@ -1087,7 +1091,7 @@ public class SftpServiceImpl implements SftpService {
                     // 部分虚拟文件系统（如 /proc）stat 大小为 0 或不支持 stat，继续通过受限流式读取兜底
                 }
                 try (InputStream in = client.read(remotePath)) {
-                    java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream(8192);
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream(8192);
                     byte[] buf = new byte[8192];
                     long total = 0;
                     int n;
@@ -1098,11 +1102,11 @@ public class SftpServiceImpl implements SftpService {
                         }
                         baos.write(buf, 0, n);
                     }
-                    return baos.toString(java.nio.charset.StandardCharsets.UTF_8);
+                    return baos.toString(StandardCharsets.UTF_8);
                 }
             } catch (IOException e) {
                 logSftpError("read text file", remotePath, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -1112,10 +1116,10 @@ public class SftpServiceImpl implements SftpService {
         return CompletableFuture.runAsync(() -> {
             try (SftpClient client = createClient();
                  OutputStream out = client.write(remotePath)) {
-                out.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                out.write(content.getBytes(StandardCharsets.UTF_8));
             } catch (IOException e) {
                 logSftpError("write text file", remotePath, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }
@@ -1127,7 +1131,7 @@ public class SftpServiceImpl implements SftpService {
                 return calculateSizeRecursive(client, remotePath);
             } catch (IOException e) {
                 logSftpError("calculate size", remotePath, e);
-                throw new RuntimeException(e);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
             }
         }, executor);
     }

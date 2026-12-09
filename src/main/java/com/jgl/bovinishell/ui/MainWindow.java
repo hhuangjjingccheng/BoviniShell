@@ -35,6 +35,8 @@ import java.beans.Beans;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /**
  * 主窗口 (MainWindow)
@@ -91,9 +93,9 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
             restoreActiveSessionsIfNeeded();
         }
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        addWindowListener(new java.awt.event.WindowAdapter() {
+        addWindowListener(new WindowAdapter() {
             @Override
-            public void windowClosing(java.awt.event.WindowEvent e) {
+            public void windowClosing(WindowEvent e) {
                 handleWindowClosing();
             }
         });
@@ -402,26 +404,26 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
     }
 
     private void subscribeEvents() {
-        EventBusManager.subscribeWeak(this, OpenNewSessionDialogEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, OpenNewSessionDialogEvent.class, (self, event) -> {
             SwingUtilities.invokeLater(() -> {
-                SessionConfig result = NewSessionDialog.showDialog(this, null, terminalAreaController.getCurrentFolder());
-                if (result != null) refreshData();
+                SessionConfig result = NewSessionDialog.showDialog(self, null, self.terminalAreaController.getCurrentFolder());
+                if (result != null) self.refreshData();
             });
         });
-        EventBusManager.subscribeWeak(this, EditSessionEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, EditSessionEvent.class, (self, event) -> {
             SwingUtilities.invokeLater(() -> {
-                SessionConfig result = NewSessionDialog.showDialog(this, event.getSessionConfig(), terminalAreaController.getCurrentFolder());
-                if (result != null) refreshData();
+                SessionConfig result = NewSessionDialog.showDialog(self, event.getSessionConfig(), self.terminalAreaController.getCurrentFolder());
+                if (result != null) self.refreshData();
             });
         });
-        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
+        EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, (self, event) -> {
             SwingUtilities.invokeLater(() -> {
                 if (event != null && event.getConfig() != null) {
-                    applyCompactMode(event.getConfig().isCompactMode());
-                    refreshFrameTranslucency();
+                    self.applyCompactMode(event.getConfig().isCompactMode());
+                    self.refreshFrameTranslucency();
                     ThemeUtils.applySelectionColors(event.getConfig());
                     IconUtils.applyIconColorConfig(event.getConfig());
-                    repaint();
+                    self.repaint();
                 }
             });
         });

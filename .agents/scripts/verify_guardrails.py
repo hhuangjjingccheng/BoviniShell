@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """BoviniShell fast workspace guardrail check for Antigravity Stop hook (<50ms).
 
-Validates static architectural redlines (matching ArchitectureComplianceTest)
-and i18n 1:1 bundle + I18nKeys.java synchronization before a turn finishes.
+Validates static architectural redlines (matching ArchitectureComplianceTest),
+sanitized JSON templates, and i18n 1:1 bundle + I18nKeys.java synchronization.
 """
 import json
 import re
@@ -56,8 +56,8 @@ def run_checks(repo_root: Path) -> list[str]:
             if not trimmed.startswith(("*", "/*")):
                 if ".printStackTrace()" in trimmed:
                     violations.append(f"{rel}:{idx} uses forbidden .printStackTrace()")
-                if "System.out.print" in trimmed:
-                    violations.append(f"{rel}:{idx} uses forbidden System.out.print*")
+                if "System.out.print" in trimmed or "System.err.print" in trimmed:
+                    violations.append(f"{rel}:{idx} uses forbidden System.out/err.print*")
                 if "// TODO" in trimmed or "// FIXME" in trimmed:
                     violations.append(f"{rel}:{idx} leaves unresolved TODO/FIXME")
             if in_ui and not trimmed.startswith(("//", "*")) and "EventBusManager.subscribe(" in trimmed:
@@ -84,6 +84,13 @@ def run_checks(repo_root: Path) -> list[str]:
             violations.append(
                 f"I18nKeys.java out of sync with messages.properties ({len(diff)} key(s), e.g. {', '.join(diff[:4])}); run 'sh sh/generate_i18n_keys.sh'"
             )
+
+    # 4. Sanitized JSON templates check
+    json_tpl_dir = repo_root / "src/main/resources/json"
+    for empty_tpl in ["notifications.json", "sessions.json", "key_management.json"]:
+        p = json_tpl_dir / empty_tpl
+        if p.is_file() and p.read_text(encoding="utf-8", errors="ignore").strip() != "[]":
+            violations.append(f"src/main/resources/json/{empty_tpl} must remain an empty array []")
 
     return violations
 

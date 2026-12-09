@@ -22,6 +22,7 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.UUID;
+import java.awt.geom.Ellipse2D;
 
 /**
  * 终端标签页模型与 UI 呈现组件
@@ -399,7 +400,7 @@ public class TerminalTab implements AutoCloseable {
                                 float dotSize = 5.0f;
                                 float x = (getWidth() - dotSize) / 2f;
                                 float y = (getHeight() - dotSize) / 2f;
-                                g2.fill(new java.awt.geom.Ellipse2D.Float(x, y, dotSize, dotSize));
+                                g2.fill(new Ellipse2D.Float(x, y, dotSize, dotSize));
                             }
                             return;
                         }
@@ -407,7 +408,7 @@ public class TerminalTab implements AutoCloseable {
                         float dotSize = 4.0f;
                         float x = (getWidth() - dotSize) / 2f;
                         float y = (getHeight() - dotSize) / 2f;
-                        g2.fill(new java.awt.geom.Ellipse2D.Float(x, y, dotSize, dotSize));
+                        g2.fill(new Ellipse2D.Float(x, y, dotSize, dotSize));
                     } finally {
                         g2.dispose();
                     }

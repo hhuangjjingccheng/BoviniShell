@@ -25,6 +25,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 会话凭据（密码）加解密工具类。
@@ -99,36 +100,52 @@ public final class PasswordCrypto {
     private PasswordCrypto() {
     }
 
+    private static final ReentrantLock SHARED_PASSPHRASE_LOCK = new ReentrantLock();
+
     /**
      * 配置跨设备共享凭据保护口令（通过 PBKDF2-HMAC-SHA256 / PBKDF2-HMAC-SM3 210,000 次迭代派生密钥）。
      * <p>
      * 配置后，新加密凭据优先使用该口令派生密钥，从而使多台设备在 Git 仓库同步模式下可无损互解凭据而不依赖静态种子；
      * 传入 null 或空白字符串则清除跨机共享口令，回退至本机 {@code .master.key} 隔离密钥。
      */
-    public static synchronized void configureSharedPassphrase(String passphrase) {
+    public static void configureSharedPassphrase(String passphrase) {
         if (passphrase == null || passphrase.isBlank()) {
-            sharedPassphraseAesKey = null;
-            sharedPassphraseSm4Key = null;
+            SHARED_PASSPHRASE_LOCK.lock();
+            try {
+                sharedPassphraseAesKey = null;
+                sharedPassphraseSm4Key = null;
+            } finally {
+                SHARED_PASSPHRASE_LOCK.unlock();
+            }
             return;
         }
         char[] chars = passphrase.trim().toCharArray();
+        SecretKey derivedAes;
+        byte[] derivedSm4;
         try {
             PBEKeySpec spec = new PBEKeySpec(chars, SHARED_DOMAIN_SALT, PBKDF2_ITERATIONS, 256);
             try {
                 SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
                 byte[] aesBytes = skf.generateSecret(spec).getEncoded();
-                sharedPassphraseAesKey = new SecretKeySpec(aesBytes, ALGORITHM);
+                derivedAes = new SecretKeySpec(aesBytes, ALGORITHM);
                 Arrays.fill(aesBytes, (byte) 0);
             } finally {
                 spec.clearPassword();
             }
-            sharedPassphraseSm4Key = NationalSmCrypto.deriveSm4Key(
+            derivedSm4 = NationalSmCrypto.deriveSm4Key(
                     chars, SHARED_DOMAIN_SALT, PBKDF2_ITERATIONS);
         } catch (Exception e) {
             log.error("派生跨机共享凭据保护密钥失败: {}", e.getMessage(), e);
             throw new IllegalStateException("Failed to derive shared passphrase key", e);
         } finally {
             Arrays.fill(chars, '\0');
+        }
+        SHARED_PASSPHRASE_LOCK.lock();
+        try {
+            sharedPassphraseAesKey = derivedAes;
+            sharedPassphraseSm4Key = derivedSm4;
+        } finally {
+            SHARED_PASSPHRASE_LOCK.unlock();
         }
     }
 

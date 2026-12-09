@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 import java.util.function.Supplier;
+import com.formdev.flatlaf.FlatClientProperties;
 
 /**
  * 主题工具类，统一管理 FlatLaf 主题、全应用语义化色彩 Token 字典以及全局标准圆角弧度体系。
@@ -537,7 +538,7 @@ public class ThemeUtils {
                 Color cardBg = getCardBackgroundColor();
                 contentPane.setBackground(cardBg);
                 if (rootPane != null) {
-                    rootPane.putClientProperty(com.formdev.flatlaf.FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+                    rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
                 }
             }
         }

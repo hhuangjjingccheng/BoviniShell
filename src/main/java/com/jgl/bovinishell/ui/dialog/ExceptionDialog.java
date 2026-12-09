@@ -25,6 +25,7 @@ import java.beans.Beans;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.format.DateTimeFormatter;
+import javax.swing.text.View;
 
 /**
  * 全局异常弹窗 (ExceptionDialog)
@@ -249,10 +250,10 @@ public class ExceptionDialog extends JDialog {
             @Override
             public Dimension getPreferredSize() {
                 int w = getWidth() > 0 ? getWidth() : (DEFAULT_WIDTH - 60);
-                javax.swing.text.View view = getUI().getRootView(this);
+                View view = getUI().getRootView(this);
                 if (view != null) {
                     view.setSize(w, Short.MAX_VALUE);
-                    float h = view.getPreferredSpan(javax.swing.text.View.Y_AXIS);
+                    float h = view.getPreferredSpan(View.Y_AXIS);
                     return new Dimension(w, (int) Math.ceil(h));
                 }
                 return super.getPreferredSize();

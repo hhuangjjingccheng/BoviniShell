@@ -2,7 +2,9 @@ package com.jgl.bovinishell.ui.editor;
 
 import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
@@ -134,7 +136,7 @@ public class GutterDiffPopup extends JPopupMenu {
         bottomBar.setOpaque(false);
         bottomBar.setBorder(new EmptyBorder(6, 0, 0, 0));
 
-        JButton fullDiffActionBtn = new JButton("跳转完整对比...", AppIcons.DIFF.get(AppIcons.SIZE_SMALL));
+        JButton fullDiffActionBtn = new JButton(I18nUtils.getString(I18nKeys.GUTTER_DIFF_UI_BTN_FULL_DIFF), AppIcons.DIFF.get(AppIcons.SIZE_SMALL));
         fullDiffActionBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         fullDiffActionBtn.putClientProperty("JButton.buttonType", "roundRect");
         fullDiffActionBtn.setFocusable(false);
@@ -158,7 +160,7 @@ public class GutterDiffPopup extends JPopupMenu {
         List<String> curLines = chunk.currentLines();
 
         if (chunk.type() == GutterChangeType.INSERT) {
-            JLabel hint = new JLabel("新增加的代码：");
+            JLabel hint = new JLabel(I18nUtils.getString(I18nKeys.GUTTER_DIFF_UI_ADDED_HINT));
             hint.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
             hint.setForeground(new Color(0x59, 0xA8, 0x69));
             container.add(hint, BorderLayout.NORTH);
@@ -166,7 +168,7 @@ public class GutterDiffPopup extends JPopupMenu {
             JComponent codeBox = createCodeBlock(curLines, new Color(0x59, 0xA8, 0x69, 30));
             container.add(codeBox, BorderLayout.CENTER);
         } else if (chunk.type() == GutterChangeType.DELETE) {
-            JLabel hint = new JLabel("已删除的代码（来自原始基准版本）：");
+            JLabel hint = new JLabel(I18nUtils.getString(I18nKeys.GUTTER_DIFF_UI_DELETED_HINT));
             hint.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
             hint.setForeground(new Color(0xCC, 0x55, 0x55));
             container.add(hint, BorderLayout.NORTH);
@@ -180,7 +182,7 @@ public class GutterDiffPopup extends JPopupMenu {
 
             JPanel topBox = new JPanel(new BorderLayout(0, 2));
             topBox.setOpaque(false);
-            JLabel oldLabel = new JLabel("原始基准代码：");
+            JLabel oldLabel = new JLabel(I18nUtils.getString(I18nKeys.GUTTER_DIFF_UI_BASELINE_HINT));
             oldLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
             oldLabel.setForeground(new Color(0xCC, 0x55, 0x55));
             topBox.add(oldLabel, BorderLayout.NORTH);
@@ -188,7 +190,7 @@ public class GutterDiffPopup extends JPopupMenu {
 
             JPanel botBox = new JPanel(new BorderLayout(0, 2));
             botBox.setOpaque(false);
-            JLabel newLabel = new JLabel("当前修改代码：");
+            JLabel newLabel = new JLabel(I18nUtils.getString(I18nKeys.GUTTER_DIFF_UI_MODIFIED_HINT));
             newLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
             newLabel.setForeground(new Color(0x38, 0x9F, 0xD6));
             botBox.add(newLabel, BorderLayout.NORTH);

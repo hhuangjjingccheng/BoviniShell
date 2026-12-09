@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import javax.swing.plaf.UIResource;
 
 /**
  * 全局弹框分类治理与「弹框背景壁纸 ({@link AreaType#DIALOG})」统一渲染引擎。
@@ -479,7 +480,7 @@ public final class DialogWallpaperSupport {
                 } else {
                     Color bg = panel.getBackground();
                     boolean isDefaultOrCardBg = bg == null
-                            || bg instanceof javax.swing.plaf.UIResource
+                            || bg instanceof UIResource
                             || bg.equals(ThemeUtils.getCardBackgroundColor())
                             || bg.equals(ThemeUtils.getMainBackgroundColor());
                     if (panel.getClass() == JPanel.class && isDefaultOrCardBg) {
@@ -549,7 +550,7 @@ public final class DialogWallpaperSupport {
             Color bg = comp.getBackground();
             // 仅记录业务代码显式设置的非 UIResource 自定义背景色；
             // Swing LAF 默认 UIResource 背景色不得固化缓存，避免 Light <-> Dark 实时热切换后回写旧主题底色
-            if (bg != null && !(bg instanceof javax.swing.plaf.UIResource)) {
+            if (bg != null && !(bg instanceof UIResource)) {
                 comp.putClientProperty(CLIENT_PROP_ORIG_BG, bg);
             }
             comp.putClientProperty(CLIENT_PROP_ORIG_OPAQUE, comp.isOpaque());
@@ -558,7 +559,7 @@ public final class DialogWallpaperSupport {
 
     private static void restoreOriginalOrThemeBackground(JComponent comp, String origPropKey, String uiManagerBgKey) {
         Color origBg = (Color) comp.getClientProperty(origPropKey);
-        if (origBg != null && !(origBg instanceof javax.swing.plaf.UIResource)) {
+        if (origBg != null && !(origBg instanceof UIResource)) {
             comp.setBackground(origBg);
         } else {
             Color themeBg = UIManager.getColor(uiManagerBgKey);
@@ -668,7 +669,7 @@ public final class DialogWallpaperSupport {
         JTableHeader header = table.getTableHeader();
         if (header != null && header.getClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE) == null) {
             Color headerBg = header.getBackground();
-            if (headerBg != null && !(headerBg instanceof javax.swing.plaf.UIResource)) {
+            if (headerBg != null && !(headerBg instanceof UIResource)) {
                 header.putClientProperty(CLIENT_PROP_ORIG_HEADER_BG, headerBg);
             }
             header.putClientProperty(CLIENT_PROP_ORIG_HEADER_OPAQUE, header.isOpaque());

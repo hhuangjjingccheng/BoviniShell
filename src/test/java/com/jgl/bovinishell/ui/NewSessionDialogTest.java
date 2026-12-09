@@ -285,6 +285,9 @@ public class NewSessionDialogTest {
     void testRdpDefaultResolutionAndClientHintVisibility() throws Exception {
         assertEquals("1600x1080", new SessionConfig().getRdpResolution(),
                 "SessionConfig 默认 RDP 分辨率应为 1600x1080");
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
 
         SwingUtilities.invokeAndWait(() -> {
             NewSessionDialog dialog = new NewSessionDialog(null, null, null);
