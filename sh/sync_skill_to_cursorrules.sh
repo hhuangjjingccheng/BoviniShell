@@ -1,8 +1,12 @@
 #!/bin/bash
-# 获取项目根目录 (BoviniShell/sh 的上一级的上一级)
-PROJECT_ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-SKILL_FILE="$PROJECT_ROOT/BoviniShell/skills/SKILL.md"
-TARGET_FILE="$PROJECT_ROOT/.cursorrules"
+# 获取项目根目录 (sh/ 的上一级)
+REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+if [ -f "$REPO_ROOT/AGENTS.md" ]; then
+    SKILL_FILE="$REPO_ROOT/AGENTS.md"
+else
+    SKILL_FILE="$REPO_ROOT/skills/SKILL-zh.md"
+fi
+TARGET_FILE="$REPO_ROOT/.cursorrules"
 if [ ! -f "$SKILL_FILE" ]; then
     echo "错误：找不到 $SKILL_FILE"
     exit 1

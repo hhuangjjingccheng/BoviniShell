@@ -1,0 +1,11 @@
+{
+  "bovinishell-architecture-guardrails": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python3 ./scripts/verify_guardrails.py",
+        "timeout": 10
+      }
+    ]
+  }
+}

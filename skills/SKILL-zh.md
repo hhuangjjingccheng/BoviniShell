@@ -128,7 +128,7 @@ BoviniShell 采用现代轻量级跨平台架构，严禁引入过时架构或�
 
 * **全量代码杜绝硬编码 UI 字符串**：
   * 弹窗标题、按钮文字、状态提示、错误描述严禁直接使用中文或英文字符串常量。
-  * 所有展示文本必须沉淀在 `src/main/resources/messages_zh_CN.properties` 与 `messages_en_US.properties` 中。
+  * 所有展示文本必须沉淀在 `src/main/resources/messages.properties`（英文默认根包，配合 `I18nUtils` `NO_FALLBACK_CONTROL` 防中文系统劫持）与 `src/main/resources/messages_zh_CN.properties`（简体中文包）中，保持 1:1 键名严格对齐。
 * **强类型常量访问**：
   * 新增或调整多语言词条后，运行 `sh/generate_i18n_keys.sh` 脚本重新生成 `I18nKeys.java`。
   * 界面统一通过 `I18nUtils.getString(I18nKeys.YOUR_KEY)` 获取国际化文本。

@@ -25,33 +25,65 @@
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROPERTIES_FILE="$DIR/../src/main/resources/messages.properties"
 OUTPUT_FILE="$DIR/../src/main/java/com/jgl/bovinishell/config/I18nKeys.java"
+TMP_FILE="${OUTPUT_FILE}.tmp"
+
 {
     echo "package com.jgl.bovinishell.config;"
     echo ""
     echo "/**"
-    echo " * 基于 messages.properties 自动生成的多语言键值常量。"
-    echo " * 请勿直接手动编辑此文件。如有新增词条，请运行 sh/generate_i18n_keys.sh 重新生成。"
+    echo " * 全局多语言国际化键值常量接口 (I18nKeys)"
+    echo " * <p>"
+    echo " * 基于 messages.properties 自动同步生成（保留既有历史常量命名映射，新增词条自动转为 UPPER_SNAKE_CASE）。"
+    echo " * 请勿手工增删常量；如有新增/删除词条，请运行 sh sh/generate_i18n_keys.sh 重新生成。"
     echo " */"
     echo "public interface I18nKeys {"
-} > "$OUTPUT_FILE"
-# 提取键名，忽略注释和空行，转换为大写常量
-awk -F '=' '
-NF > 0 && $1 !~ /^#/ {
-    # 取等号前面的键名并去除空格
-    key = $1;
-    gsub(/^[ \t]+|[ \t]+$/, "", key);
-    # 将 key 保存到原始变量
-    orig_key = key;
-    # 转换为大写并替换点号为下划线
-    const_name = toupper(key);
-    gsub(/\./, "_", const_name);
-    # 替换非字母数字下划线为空字符
-    gsub(/[^A-Z0-9_]/, "_", const_name);
-    print "    String " const_name " = \"" orig_key "\";"
+} > "$TMP_FILE"
+
+# 第一遍扫描既有 I18nKeys.java 保留历史自定义常量名（如 CMDEDITOR_* / KEYMANAGER_*），
+# 第二遍扫描 messages.properties 为所有词条输出 1:1 强类型常量（自动剔除已废弃死键）
+awk '
+FNR == NR {
+    if (match($0, /String[ \t]+[A-Z0-9_]+[ \t]*=[ \t]*"[^"]+"/)) {
+        stmt = substr($0, RSTART, RLENGTH);
+        const_name = stmt;
+        sub(/^String[ \t]+/, "", const_name);
+        sub(/[ \t]*=.*$/, "", const_name);
+        val = stmt;
+        sub(/^[^"]*"/, "", val);
+        sub(/"$/, "", val);
+        if (val != "" && const_name != "") {
+            existing[val] = const_name;
+        }
+    }
+    next;
 }
-' "$PROPERTIES_FILE" | sort >> "$OUTPUT_FILE"
+{
+    line = $0;
+    gsub(/^[ \t]+|[ \t\r]+$/, "", line);
+    if (line == "" || line ~ /^#/ || index(line, "=") == 0) {
+        next;
+    }
+    eq = index(line, "=");
+    key = substr(line, 1, eq - 1);
+    gsub(/^[ \t]+|[ \t]+$/, "", key);
+    if (key == "" || (key in seen)) {
+        next;
+    }
+    seen[key] = 1;
+    if (key in existing) {
+        const_name = existing[key];
+    } else {
+        const_name = toupper(key);
+        gsub(/\./, "_", const_name);
+        gsub(/[^A-Z0-9_]/, "_", const_name);
+    }
+    print "    String " const_name " = \"" key "\";"
+}
+' "$OUTPUT_FILE" "$PROPERTIES_FILE" | LC_ALL=C sort >> "$TMP_FILE"
+
 {
     echo "}"
-    echo ""
-} >> "$OUTPUT_FILE"
+} >> "$TMP_FILE"
+
+mv "$TMP_FILE" "$OUTPUT_FILE"
 echo "成功生成 I18nKeys.java 到: $OUTPUT_FILE"
