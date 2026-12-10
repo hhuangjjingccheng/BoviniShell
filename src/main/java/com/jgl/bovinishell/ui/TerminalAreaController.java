@@ -1198,6 +1198,44 @@ public class TerminalAreaController implements ThemeRefreshable {
         }
     }
 
+    /**
+     * 同步关闭已被删除的项目分类：清理该分类下所有已打开的终端标签页，并从已打开项目列表中移除。
+     */
+    public void closeDeletedFolder(String deletedFolder) {
+        if (deletedFolder == null || deletedFolder.isBlank()) {
+            return;
+        }
+        if (sessionManager != null) {
+            sessionManager.closeFolderTerminals(deletedFolder);
+        }
+        if (model != null) {
+            model.closeFolder(deletedFolder);
+        }
+    }
+
+    /**
+     * 同步重命名已打开的项目分类：就地更新已打开项目列表、终端标签页分组映射与会话所属分类。
+     */
+    public void renameOpenedFolder(String oldName, String newName) {
+        if (oldName == null || newName == null || oldName.isBlank() || newName.isBlank() || oldName.equals(newName)) {
+            return;
+        }
+        if (oldName.equals(this.currentFolder)) {
+            this.currentFolder = newName;
+        }
+        if (model != null) {
+            model.renameFolder(oldName, newName);
+            List<TerminalTab> renamedTabs = model.getFolderTabsMap().get(newName);
+            if (renamedTabs != null) {
+                for (TerminalTab tab : renamedTabs) {
+                    if (tab != null && tab.getConfig() != null && oldName.equals(tab.getConfig().getFolderName())) {
+                        tab.getConfig().setFolderName(newName);
+                    }
+                }
+            }
+        }
+    }
+
     public JPanel getRootPanel() {
         return rootPanel;
     }

@@ -13,6 +13,7 @@ import com.jgl.bovinishell.core.event.EditSessionEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
+import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
@@ -512,6 +513,51 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         projectTabBarPanel.refreshProjectTabs();
         explorerPanel.refreshTree();
         EventBusManager.post(new FolderSwitchedEvent(folderName));
+    }
+
+    /**
+     * 项目分类被删除后的全量 UI 同步：关闭该分类已打开的终端与项目标签页；
+     * 若被删分类正好是当前激活分类，则自动回退切换至可用项目，否则停留在当前项目并刷新界面。
+     */
+    public void handleFolderDeleted(String deletedFolder, String fallbackFolder) {
+        if (deletedFolder == null || deletedFolder.isBlank()) {
+            return;
+        }
+        String fallback = (fallbackFolder != null && !fallbackFolder.isBlank())
+                ? fallbackFolder
+                : AppConstants.DEFAULT_FOLDER;
+        String activeFolder = terminalAreaController.getCurrentFolder();
+        terminalAreaController.closeDeletedFolder(deletedFolder);
+
+        if (deletedFolder.equals(activeFolder)) {
+            String nextFolder = fallback;
+            TerminalModel model = terminalAreaController.getModel();
+            if (model != null && !model.getOpenedFolders().contains(fallback) && !model.getOpenedFolders().isEmpty()) {
+                nextFolder = model.getOpenedFolders().get(model.getOpenedFolders().size() - 1);
+            }
+            switchFolder(nextFolder);
+        } else {
+            refreshData();
+        }
+    }
+
+    /**
+     * 项目分类被重命名后的全量 UI 同步：就地更新已打开项目标签与终端分组，不残留旧分类标签页。
+     */
+    public void handleFolderRenamed(String oldName, String newName) {
+        if (oldName == null || newName == null || oldName.isBlank() || newName.isBlank() || oldName.equals(newName)) {
+            return;
+        }
+        String activeFolder = terminalAreaController.getCurrentFolder();
+        terminalAreaController.renameOpenedFolder(oldName, newName);
+        if (oldName.equals(activeFolder)) {
+            topBarPanel.updateProjectDropdown(newName);
+            projectTabBarPanel.refreshProjectTabs();
+            explorerPanel.refreshTree();
+            EventBusManager.post(new FolderSwitchedEvent(newName));
+        } else {
+            refreshData();
+        }
     }
 
     public void refreshData() {

@@ -337,6 +337,9 @@ public interface I18nKeys {
     String FILEPERM_RECURSIVE = "file.perm.recursive";
     String FILEPERM_TITLE = "file.perm.title";
     String FILEPERM_WRITE = "file.perm.write";
+    String FILE_PERM_BATCH_PARTIAL = "file.perm.batch.partial";
+    String FILE_PERM_BATCH_SUCCESS = "file.perm.batch.success";
+    String FILE_PERM_SELECTED_ITEMS = "file.perm.selected_items";
     String GIT_DIFF_TOOLTIP_NEXT_CHUNK = "git_diff.tooltip.next_chunk";
     String GIT_DIFF_TOOLTIP_PREV_CHUNK = "git_diff.tooltip.prev_chunk";
     String GUTTER_DIFF_UI_ADDED_HINT = "gutter_diff.ui.added_hint";

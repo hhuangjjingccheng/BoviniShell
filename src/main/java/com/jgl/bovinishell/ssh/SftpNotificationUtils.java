@@ -180,4 +180,37 @@ public final class SftpNotificationUtils {
                 String.format("修改 \"%s\" 权限失败: %s", itemName, err),
                 NotificationItem.NotificationType.ERROR);
     }
+
+    public static void notifyChmodBatch(BatchChmodResult result, List<String> itemNames, String permString) {
+        if (result == null || result.totalCount() == 0) {
+            return;
+        }
+        List<String> safeNames = itemNames != null ? itemNames : List.of();
+        if (result.isAllSuccess()) {
+            if (safeNames.size() == 1) {
+                notifyChmodSuccess(safeNames.get(0), permString);
+                return;
+            }
+            String summary = result.successCount() + " 个项目 (" + String.join(", ", safeNames) + ")";
+            postNotification("SFTP 批量权限修改成功",
+                    String.format("已将 %s 的权限修改为 %s", summary, permString),
+                    NotificationItem.NotificationType.INFO);
+        } else if (result.isAllFailed()) {
+            String firstError = result.failedPaths().values().stream().findFirst().orElse("操作失败");
+            if (safeNames.size() == 1) {
+                notifyChmodFailed(safeNames.get(0), firstError);
+                return;
+            }
+            String summary = !safeNames.isEmpty() ? String.join(", ", safeNames) : "选中项";
+            postNotification("SFTP 批量权限修改失败",
+                    String.format("修改 [%s] 权限失败: %s", summary, firstError),
+                    NotificationItem.NotificationType.ERROR);
+        } else {
+            Map.Entry<String, String> firstFail = result.failedPaths().entrySet().iterator().next();
+            String subtitle = String.format("已成功修改 %d 项权限为 %s，%d 项失败 (如 %s: %s)",
+                    result.successCount(), permString, result.failureCount(),
+                    firstFail.getKey(), firstFail.getValue());
+            postNotification("SFTP 部分权限修改完成", subtitle, NotificationItem.NotificationType.WARNING);
+        }
+    }
 }

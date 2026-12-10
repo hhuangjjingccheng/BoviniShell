@@ -3,7 +3,10 @@ package com.jgl.bovinishell.ssh;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -54,6 +57,32 @@ public interface SftpService {
      * 修改文件权限
      */
     CompletableFuture<Void> chmod(String path, int permissions, boolean recursive, int targetFlag);
+
+    /**
+     * 批量修改远程文件或目录权限（自动复用单一 SFTP 通道，内置单条目容错与文件/目录递归类型智能判别）
+     */
+    default CompletableFuture<BatchChmodResult> chmodBatch(List<String> paths, int permissions, boolean recursive, int targetFlag) {
+        if (paths == null || paths.isEmpty()) {
+            return CompletableFuture.completedFuture(new BatchChmodResult(List.of(), Map.of()));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            List<String> succeeded = new ArrayList<>();
+            Map<String, String> failed = new LinkedHashMap<>();
+            for (String path : paths) {
+                if (path == null || path.isBlank()) {
+                    continue;
+                }
+                try {
+                    chmod(path, permissions, recursive, targetFlag).join();
+                    succeeded.add(path);
+                } catch (Throwable ex) {
+                    Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+                    failed.put(path, cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName());
+                }
+            }
+            return new BatchChmodResult(succeeded, failed);
+        });
+    }
 
     /**
      * 异步批量上传本地文件或文件夹到远程目录

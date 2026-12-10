@@ -31,8 +31,10 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
@@ -781,12 +783,7 @@ public class SftpServiceImpl implements SftpService {
     public CompletableFuture<Void> chmod(String path, int permissions, boolean recursive, int targetFlag) {
         return CompletableFuture.runAsync(() -> {
             try (SftpClient client = createClient()) {
-                SftpClient.Attributes attrs = client.stat(path);
-                attrs.setPermissions(permissions);
-                client.setStat(path, attrs);
-                if (recursive) {
-                    chmodRecursive(client, path, permissions, targetFlag);
-                }
+                chmodSingleTarget(client, path, permissions, recursive, targetFlag);
             } catch (IOException e) {
                 logSftpError("chmod", path, e);
                 throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, e);
@@ -794,7 +791,54 @@ public class SftpServiceImpl implements SftpService {
         }, executor);
     }
 
-    private void chmodRecursive(SftpClient client, String path, int permissions, int targetFlag) throws IOException {
+    @Override
+    public CompletableFuture<BatchChmodResult> chmodBatch(List<String> paths, int permissions, boolean recursive, int targetFlag) {
+        if (paths == null || paths.isEmpty()) {
+            return CompletableFuture.completedFuture(new BatchChmodResult(List.of(), Map.of()));
+        }
+        return CompletableFuture.supplyAsync(() -> {
+            List<String> succeeded = new ArrayList<>();
+            Map<String, String> failed = new LinkedHashMap<>();
+            try (SftpClient client = createClient()) {
+                for (String path : paths) {
+                    if (path == null || path.isBlank()) {
+                        continue;
+                    }
+                    try {
+                        chmodSingleTarget(client, path, permissions, recursive, targetFlag);
+                        succeeded.add(path);
+                    } catch (IOException itemEx) {
+                        logSftpError("chmod", path, itemEx);
+                        String msg = itemEx.getMessage() != null ? itemEx.getMessage() : itemEx.getClass().getSimpleName();
+                        failed.put(path, msg);
+                    }
+                }
+            } catch (IOException channelEx) {
+                logSftpError("chmodBatch", String.valueOf(paths), channelEx);
+                throw new ServerException(ErrorCode.SERVER_SFTP_TRANSFER_ERROR, channelEx);
+            }
+            return new BatchChmodResult(succeeded, failed);
+        }, executor);
+    }
+
+    static void chmodSingleTarget(SftpClient client, String path, int permissions, boolean recursive, int targetFlag) throws IOException {
+        if (!recursive) {
+            applyPermissions(client, path, permissions);
+            return;
+        }
+        SftpClient.Attributes attrs = client.stat(path);
+        boolean isDir = attrs != null && attrs.isDirectory();
+        if (isDir) {
+            if ((targetFlag & 2) != 0) {
+                applyPermissions(client, path, permissions);
+            }
+            chmodRecursive(client, path, permissions, targetFlag);
+        } else if ((targetFlag & 1) != 0) {
+            applyPermissions(client, path, permissions);
+        }
+    }
+
+    private static void chmodRecursive(SftpClient client, String path, int permissions, int targetFlag) throws IOException {
         Iterable<SftpClient.DirEntry> entries = client.readDir(path);
         for (SftpClient.DirEntry entry : entries) {
             String childName = entry.getFilename();
@@ -802,21 +846,33 @@ public class SftpServiceImpl implements SftpService {
                 continue;
             }
             String fullPath = path.endsWith("/") ? path + childName : path + "/" + childName;
-            if (entry.getAttributes() != null && entry.getAttributes().isDirectory()) {
+            SftpClient.Attributes entryAttrs = entry.getAttributes();
+            if (entryAttrs != null && entryAttrs.isSymbolicLink()) {
+                continue;
+            }
+            boolean isChildDir = entryAttrs != null ? entryAttrs.isDirectory() : isDirectorySafe(client, fullPath);
+            if (isChildDir) {
                 if ((targetFlag & 2) != 0) { // directories
-                    SftpClient.Attributes attrs = client.stat(fullPath);
-                    attrs.setPermissions(permissions);
-                    client.setStat(fullPath, attrs);
+                    applyPermissions(client, fullPath, permissions);
                 }
                 chmodRecursive(client, fullPath, permissions, targetFlag);
             } else {
                 if ((targetFlag & 1) != 0) { // files
-                    SftpClient.Attributes attrs = client.stat(fullPath);
-                    attrs.setPermissions(permissions);
-                    client.setStat(fullPath, attrs);
+                    applyPermissions(client, fullPath, permissions);
                 }
             }
         }
+    }
+
+    private static boolean isDirectorySafe(SftpClient client, String fullPath) throws IOException {
+        SftpClient.Attributes attrs = client.lstat(fullPath);
+        return attrs != null && !attrs.isSymbolicLink() && attrs.isDirectory();
+    }
+
+    private static void applyPermissions(SftpClient client, String targetPath, int permissions) throws IOException {
+        SftpClient.Attributes update = new SftpClient.Attributes();
+        update.setPermissions(permissions);
+        client.setStat(targetPath, update);
     }
 
     @Override

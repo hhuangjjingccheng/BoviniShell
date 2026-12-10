@@ -3,10 +3,21 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.formdev.flatlaf.themes.FlatMacLightLaf;
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
+import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
+import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.model.domain.ValidationResult;
+import com.jgl.bovinishell.model.domain.tree.FolderNode;
+import com.jgl.bovinishell.service.SessionHierarchyService;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -14,8 +25,14 @@ import org.junit.jupiter.api.Test;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -160,6 +177,277 @@ class TopBarAndNavigationIconsTest {
             ThemeUtils.resetThemeOverride();
             FlatDarkLaf.setup();
         }
+    }
+
+    @Test
+    @DisplayName("验证顶栏项目下拉框右键某项目时主下拉框不收起，并在右键选中项右侧弹出重命名/删除弹框")
+    void testProjectDropdownRightClickKeepsDropdownOpenAndShowsSideContextMenu() throws Exception {
+        var previousInjector = AppContext.getInjector();
+        List<String> mockFolders = new ArrayList<>(List.of("default", "ubuntu22", "和亿", "大放厥词成"));
+        SessionHierarchyService stubHierarchyService = new SessionHierarchyService() {
+            @Override
+            public FolderNode buildRootTree() {
+                return new FolderNode("root");
+            }
+
+            @Override
+            public List<String> getFolderNames() {
+                return new ArrayList<>(mockFolders);
+            }
+
+            @Override
+            public void addFolder(String folderName) {
+                mockFolders.add(folderName);
+            }
+
+            @Override
+            public void renameFolder(String oldName, String newName) {
+                int idx = mockFolders.indexOf(oldName);
+                if (idx >= 0) {
+                    mockFolders.set(idx, newName);
+                }
+            }
+
+            @Override
+            public void deleteFolder(String folderName, String fallbackFolder) {
+                mockFolders.remove(folderName);
+            }
+
+            @Override
+            public SessionConfig duplicateSession(String sessionId, String newName) {
+                return null;
+            }
+
+            @Override
+            public void moveSession(String sessionId, String targetFolder) {
+            }
+
+            @Override
+            public ValidationResult validateSession(SessionConfig session) {
+                return ValidationResult.valid();
+            }
+        };
+
+        try {
+            AppContext.setInjectorForTesting(Guice.createInjector(new AbstractModule() {
+                @Override
+                protected void configure() {
+                    bind(SessionHierarchyService.class).toInstance(stubHierarchyService);
+                }
+            }));
+
+            TopBarPanel topBar = new TopBarPanel();
+            Field dropdownBtnField = TopBarPanel.class.getDeclaredField("projectDropdownBtn");
+            dropdownBtnField.setAccessible(true);
+            JButton dropdownBtn = (JButton) dropdownBtnField.get(topBar);
+
+            Method prepareMenuMethod = TopBarPanel.class.getDeclaredMethod("prepareProjectPopupMenu", JComponent.class);
+            prepareMenuMethod.setAccessible(true);
+            JPopupMenu projectMenu = (JPopupMenu) prepareMenuMethod.invoke(topBar, dropdownBtn);
+            assertNotNull(projectMenu);
+
+            // 模拟一级项目下拉框已绑定触发按钮、完成排版并处于展开选中路径中
+            projectMenu.setInvoker(dropdownBtn);
+            Dimension menuPref = projectMenu.getPreferredSize();
+            projectMenu.setBounds(80, 46, menuPref.width, menuPref.height);
+            projectMenu.doLayout();
+
+            JMenuItem defaultItem = findFolderMenuItem(projectMenu, "default");
+            JMenuItem heYiItem = findFolderMenuItem(projectMenu, "和亿");
+            JMenuItem daFangItem = findFolderMenuItem(projectMenu, "大放厥词成");
+            assertNotNull(defaultItem);
+            assertNotNull(heYiItem);
+            assertNotNull(daFangItem);
+
+            MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+            manager.setSelectedPath(new MenuElement[]{projectMenu, daFangItem});
+
+            AtomicInteger explorerSwitchCount = new AtomicInteger(0);
+            EventBusManager.subscribeWeak(this, ShowExplorerViewEvent.class, e -> explorerSwitchCount.incrementAndGet());
+
+            // 1. 右键点击「大放厥词成」（含按下、抬起、点击完整序列），一级下拉框不应收起，且不应误触发左键切换项目
+            dispatchRightClick(daFangItem);
+
+            MenuElement[] pathAfterRightClick = manager.getSelectedPath();
+            assertTrue(pathAfterRightClick.length >= 1 && pathAfterRightClick[0] == projectMenu,
+                    "右键项目分类后，一级项目下拉框必须保持展开状态，不能被收起");
+            assertEquals(0, explorerSwitchCount.get(),
+                    "右键抬起时不得误触发左键项目切换动作");
+            assertTrue(daFangItem.getModel().isArmed(),
+                    "右键选中的项目条目应保持高亮状态");
+
+            // 即使鼠标移出「大放厥词成」移向右侧二级弹框，被右键选中的项目仍保持高亮指示
+            daFangItem.dispatchEvent(new MouseEvent(
+                    daFangItem, MouseEvent.MOUSE_EXITED, System.currentTimeMillis(),
+                    0, daFangItem.getWidth() + 2, daFangItem.getHeight() / 2, 0, false));
+            assertTrue(daFangItem.getModel().isArmed(),
+                    "鼠标移向右侧二级弹框期间，原右键选中项仍应保持高亮");
+
+            // 2. 验证右侧弹框内容（重命名 + 删除）与在右键选中项右侧的精确坐标
+            Field contextPopupField = TopBarPanel.class.getDeclaredField("reusableFolderContextPopup");
+            contextPopupField.setAccessible(true);
+            JPopupMenu sidePopup = (JPopupMenu) contextPopupField.get(topBar);
+            assertNotNull(sidePopup, "右键非默认项目应创建右侧操作弹框");
+            assertEquals(2, sidePopup.getComponentCount(), "右侧弹框应包含重命名与删除两个菜单项");
+
+            JMenuItem renameItem = (JMenuItem) sidePopup.getComponent(0);
+            JMenuItem deleteItem = (JMenuItem) sidePopup.getComponent(1);
+            assertEquals(I18nUtils.getString(I18nKeys.COMMON_RENAME), renameItem.getText());
+            assertEquals(I18nUtils.getString(I18nKeys.COMMON_DELETE), deleteItem.getText());
+            assertNotNull(renameItem.getIcon());
+            assertNotNull(deleteItem.getIcon());
+
+            Field lastLocField = TopBarPanel.class.getDeclaredField("lastContextPopupLocation");
+            lastLocField.setAccessible(true);
+            Point daFangPopupLoc = (Point) lastLocField.get(topBar);
+            assertNotNull(daFangPopupLoc);
+            assertEquals(80 + menuPref.width + 4, daFangPopupLoc.x,
+                    "二级弹框应紧贴一级下拉框右侧 4px 弹出");
+            assertEquals(46 + daFangItem.getY(), daFangPopupLoc.y,
+                    "二级弹框顶部应与右键选中的「大放厥词成」条目垂直对齐");
+
+            // 3. 鼠标移入右侧二级弹框悬停「重命名」与「删除」时，不应篡改 MenuSelectionManager 导致一级下拉框收起
+            renameItem.dispatchEvent(new MouseEvent(
+                    renameItem, MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(),
+                    0, 5, 5, 0, false));
+            assertTrue(renameItem.getModel().isArmed(), "悬停重命名时应高亮重命名项");
+            assertEquals(projectMenu, manager.getSelectedPath()[0],
+                    "悬停二级弹框菜单项时，一级项目下拉框不得收起");
+
+            deleteItem.dispatchEvent(new MouseEvent(
+                    deleteItem, MouseEvent.MOUSE_ENTERED, System.currentTimeMillis(),
+                    0, 5, 5, 0, false));
+            assertFalse(renameItem.getModel().isArmed(), "切换到删除项时重命名项应取消高亮");
+            assertTrue(deleteItem.getModel().isArmed(), "悬停删除项时应高亮删除项");
+            assertEquals(projectMenu, manager.getSelectedPath()[0],
+                    "在二级弹框内移动悬停时，一级项目下拉框不得收起");
+
+            // 4. 在一级下拉框保持展开时改右键「和亿」，高亮与右侧弹框 Y 坐标应同步迁移到「和亿」右侧
+            dispatchRightClick(heYiItem);
+            assertFalse(daFangItem.getModel().isArmed(), "切换右键目标后原项目应取消锁定高亮");
+            assertTrue(heYiItem.getModel().isArmed(), "新右键选中的「和亿」应处于高亮状态");
+            Point heYiPopupLoc = (Point) lastLocField.get(topBar);
+            assertEquals(80 + menuPref.width + 4, heYiPopupLoc.x);
+            assertEquals(46 + heYiItem.getY(), heYiPopupLoc.y,
+                    "二级弹框应随新右键选中项迁移至「和亿」右侧");
+
+            // 5. 右键默认项目「default」时，一级下拉框保持不收起，且收起先前打开的二级弹框
+            dispatchRightClick(defaultItem);
+            assertEquals(projectMenu, manager.getSelectedPath()[0]);
+            assertFalse(heYiItem.getModel().isArmed(), "右键 default 后应清理前一个项目的锁定高亮");
+            Field activeFolderField = TopBarPanel.class.getDeclaredField("activeContextFolder");
+            activeFolderField.setAccessible(true);
+            assertNull(activeFolderField.get(topBar), "默认项目不应激活重命名/删除上下文目标");
+            assertEquals(0, explorerSwitchCount.get());
+        } finally {
+            MenuSelectionManager.defaultManager().clearSelectedPath();
+            AppContext.setInjectorForTesting(previousInjector);
+        }
+    }
+
+    @Test
+    @DisplayName("验证项目二级弹框屏幕边缘自适应定位（默认右侧、右边缘溢出左翻、底部边缘高度钳制）")
+    void testComputeFolderContextPopupLocationScreenEdgeAdaptation() {
+        Rectangle screen = new Rectangle(0, 0, 1440, 900);
+        Dimension popupSize = new Dimension(110, 68);
+
+        // 常规左上区域：在一级下拉框右侧 +4px，Y 与选中项对齐
+        Point normal = TopBarPanel.computeFolderContextPopupLocation(
+                new Point(84, 46), 190, new Point(84, 230), popupSize, screen);
+        assertEquals(84 + 190 + 4, normal.x);
+        assertEquals(230, normal.y);
+
+        // 紧贴屏幕右边缘：右侧空间不足时自动翻转至一级下拉框左侧 -4px，避免遮挡项目文字
+        Point flippedLeft = TopBarPanel.computeFolderContextPopupLocation(
+                new Point(1220, 46), 190, new Point(1220, 230), popupSize, screen);
+        assertEquals(1220 - 4 - 110, flippedLeft.x);
+        assertEquals(230, flippedLeft.y);
+
+        // 紧贴屏幕底边缘：自动使用 Math.clamp 钳制 Y 坐标不超出屏幕可用底边
+        Point clampedBottom = TopBarPanel.computeFolderContextPopupLocation(
+                new Point(84, 700), 190, new Point(84, 860), popupSize, screen);
+        assertEquals(84 + 190 + 4, clampedBottom.x);
+        assertEquals(900 - 68, clampedBottom.y);
+    }
+
+    @Test
+    @DisplayName("验证删除已打开的项目分类时同步关闭对应项目标签页及隐藏单项目标签栏")
+    void testCloseDeletedFolderSynchronizesOpenedProjectTabs() {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        ProjectTabBarPanel projectTabBar = new ProjectTabBarPanel(null, model, controller.getTerminalTabbedPane());
+
+        // 模拟依次打开 default、大放厥词成、测试 三个项目分类，当前停留在「测试」
+        controller.switchFolder("大放厥词成");
+        controller.switchFolder("测试");
+        projectTabBar.refreshProjectTabs();
+
+        assertEquals(List.of("default", "大放厥词成", "测试"), model.getOpenedFolders());
+        assertTrue(projectTabBar.isVisible(), "打开 3 个项目时项目标签栏应可见");
+        assertEquals(3, projectTabBar.getComponentCount(), "项目标签栏应渲染 3 个项目标签");
+
+        // 删除当前已打开的「测试」分类后，模型与标签栏应同步移除「测试」
+        controller.closeDeletedFolder("测试");
+        controller.switchFolder(AppConstants.DEFAULT_FOLDER);
+        projectTabBar.refreshProjectTabs();
+
+        assertEquals(List.of("default", "大放厥词成"), model.getOpenedFolders(),
+                "删除「测试」后，已打开项目列表必须同步移除「测试」");
+        assertFalse(model.getFolderTabsMap().containsKey("测试"));
+        assertTrue(projectTabBar.isVisible(), "剩余 2 个已打开项目时项目标签栏仍应可见");
+        assertEquals(2, projectTabBar.getComponentCount(), "项目标签栏应同步关闭「测试」标签，仅剩 2 个标签");
+
+        // 再删除未激活但已打开的「大放厥词成」分类后，仅剩 default，项目标签栏应同步自动隐藏
+        controller.closeDeletedFolder("大放厥词成");
+        projectTabBar.refreshProjectTabs();
+
+        assertEquals(List.of("default"), model.getOpenedFolders());
+        assertFalse(projectTabBar.isVisible(), "仅剩 1 个已打开项目时项目标签栏应同步收起隐藏");
+    }
+
+    @Test
+    @DisplayName("验证重命名已打开的项目分类时就地更新已打开项目标签页且不残留旧标签")
+    void testRenameOpenedFolderUpdatesProjectTabInPlace() {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        ProjectTabBarPanel projectTabBar = new ProjectTabBarPanel(null, model, controller.getTerminalTabbedPane());
+
+        controller.switchFolder("测试");
+        projectTabBar.refreshProjectTabs();
+        assertEquals(List.of("default", "测试"), model.getOpenedFolders());
+        assertEquals("测试", controller.getCurrentFolder());
+
+        controller.renameOpenedFolder("测试", "测试重命名");
+        projectTabBar.refreshProjectTabs();
+
+        assertEquals(List.of("default", "测试重命名"), model.getOpenedFolders(),
+                "重命名已打开项目后应就地更新名称，不能残留旧标签");
+        assertEquals("测试重命名", controller.getCurrentFolder());
+        assertEquals(2, projectTabBar.getComponentCount());
+    }
+
+    private static JMenuItem findFolderMenuItem(JPopupMenu menu, String text) {
+        for (Component comp : menu.getComponents()) {
+            if (comp instanceof JMenuItem item && text.equals(item.getText())) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    private static void dispatchRightClick(JComponent target) {
+        long now = System.currentTimeMillis();
+        int x = Math.max(4, target.getWidth() / 2);
+        int y = Math.max(4, target.getHeight() / 2);
+        target.dispatchEvent(new MouseEvent(
+                target, MouseEvent.MOUSE_PRESSED, now,
+                InputEvent.BUTTON3_DOWN_MASK, x, y, 1, true, MouseEvent.BUTTON3));
+        target.dispatchEvent(new MouseEvent(
+                target, MouseEvent.MOUSE_RELEASED, now + 20,
+                0, x, y, 1, false, MouseEvent.BUTTON3));
+        target.dispatchEvent(new MouseEvent(
+                target, MouseEvent.MOUSE_CLICKED, now + 20,
+                0, x, y, 1, false, MouseEvent.BUTTON3));
     }
 
     private static void assertIconColorMatches(Icon icon, Color expected, String message) {

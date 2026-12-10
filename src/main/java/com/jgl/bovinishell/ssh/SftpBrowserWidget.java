@@ -1167,41 +1167,111 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         });
     }
 
-    private void changePermissions() {
-        int row = fileTable.getSelectedRow();
-        if (row < 0) return;
-        int modelRow = fileTable.convertRowIndexToModel(row);
-        if (modelRow < 0 || modelRow >= currentFileList.size()) return;
-        SftpFileItem item = currentFileList.get(modelRow);
-        String name = item.getFilename();
-        int currentPerm = item.getPermissions();
+    /**
+     * 提取当前表格选中的全部有效远程文件/目录条目（自动过滤 "." 与 ".." 导航项并保持视觉选中顺序去重）。
+     */
+    public List<SftpFileItem> getSelectedValidItems() {
+        int[] selectedRows = fileTable.getSelectedRows();
+        if (selectedRows.length == 0) {
+            return List.of();
+        }
+        List<SftpFileItem> validItems = new ArrayList<>();
+        Set<String> seenPaths = new LinkedHashSet<>();
+        for (int row : selectedRows) {
+            int modelRow = fileTable.convertRowIndexToModel(row);
+            if (modelRow >= 0 && modelRow < currentFileList.size()) {
+                SftpFileItem item = currentFileList.get(modelRow);
+                String name = item.getFilename();
+                if (name == null || ".".equals(name) || "..".equals(name)) {
+                    continue;
+                }
+                String fullPath = resolveRemotePath(currentPath, name);
+                if (seenPaths.add(fullPath)) {
+                    validItems.add(item);
+                }
+            }
+        }
+        return validItems;
+    }
 
-        FilePermissionDialog dialog = new FilePermissionDialog(
+    private void changePermissions() {
+        int[] selectedRows = fileTable.getSelectedRows();
+        if (selectedRows.length == 0) {
+            return;
+        }
+        List<SftpFileItem> validItems = getSelectedValidItems();
+        if (validItems.isEmpty()) {
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_DELETE_NO_VALID_ITEMS));
+            return;
+        }
+
+        FilePermissionDialog dialog = FilePermissionDialog.forSftpItems(
                 SwingUtilities.getWindowAncestor(this),
-                name,
-                currentPerm,
-                item.isDirectory()
+                validItems
         );
         dialog.setVisible(true);
         FilePermissionDialog.PermissionResult result = dialog.getResult();
-        if (result != null) {
-            String targetPath = resolveRemotePath(currentPath, name);
-            sftpService.chmod(targetPath, result.getPermissions(), result.isRecursive(), result.getTargetFlag())
-                    .thenRun(() -> SwingUtilities.invokeLater(() -> {
-                        loadDirectory(currentPath);
-                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
-                        SftpNotificationUtils.notifyChmodSuccess(name, Integer.toOctalString(result.getPermissions()));
-                    }))
-                    .exceptionally(e -> {
-                        Throwable cause = e.getCause() != null ? e.getCause() : e;
-                        log.error("Failed to chmod: {}", name, cause);
-                        SwingUtilities.invokeLater(() -> {
-                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, cause.getMessage()));
-                            SftpNotificationUtils.notifyChmodFailed(name, cause.getMessage());
-                        });
-                        return null;
-                    });
+        if (result == null) {
+            return;
         }
+
+        final String chmodOriginPath = currentPath;
+        List<String> targetPaths = new ArrayList<>(validItems.size());
+        List<String> itemNames = new ArrayList<>(validItems.size());
+        for (SftpFileItem item : validItems) {
+            itemNames.add(item.getFilename());
+            targetPaths.add(resolveRemotePath(chmodOriginPath, item.getFilename()));
+        }
+        String octalPerm = String.format("%03o", result.getPermissions() & 0777);
+
+        sftpService.chmodBatch(targetPaths, result.getPermissions(), result.isRecursive(), result.getTargetFlag())
+                .whenComplete((batchResult, ex) -> SwingUtilities.invokeLater(() -> {
+                    if (ex != null || batchResult == null) {
+                        Throwable cause = ex != null && ex.getCause() != null ? ex.getCause() : ex;
+                        String errMsg = cause != null && cause.getMessage() != null ? cause.getMessage() : "Unknown error";
+                        log.error("Failed to batch chmod {}: {}", targetPaths, errMsg, cause);
+                        if (chmodOriginPath.equals(currentPath)) {
+                            loadDirectory(currentPath);
+                        }
+                        ToastUtils.showError(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, errMsg));
+                        if (itemNames.size() == 1) {
+                            SftpNotificationUtils.notifyChmodFailed(itemNames.get(0), errMsg);
+                        } else {
+                            SftpNotificationUtils.notifyChmodBatch(
+                                    new BatchChmodResult(List.of(), Collections.singletonMap(itemNames.get(0), errMsg)),
+                                    itemNames,
+                                    octalPerm
+                            );
+                        }
+                        return;
+                    }
+
+                    if (chmodOriginPath.equals(currentPath) && batchResult.successCount() > 0) {
+                        loadDirectory(currentPath);
+                    }
+
+                    if (batchResult.isAllSuccess()) {
+                        if (validItems.size() == 1) {
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_SUCCESS));
+                        } else {
+                            ToastUtils.showSuccess(this, I18nUtils.getString(
+                                    I18nKeys.FILE_PERM_BATCH_SUCCESS,
+                                    batchResult.successCount(),
+                                    octalPerm
+                            ));
+                        }
+                    } else if (batchResult.isPartialSuccess()) {
+                        ToastUtils.showWarning(this, I18nUtils.getString(
+                                I18nKeys.FILE_PERM_BATCH_PARTIAL,
+                                batchResult.successCount(),
+                                batchResult.failureCount()
+                        ));
+                    } else {
+                        String firstError = batchResult.failedPaths().values().stream().findFirst().orElse("Unknown error");
+                        ToastUtils.showError(this, I18nUtils.getString(I18nKeys.SFTP_MSG_OP_FAILED, firstError));
+                    }
+                    SftpNotificationUtils.notifyChmodBatch(batchResult, itemNames, octalPerm);
+                }));
     }
 
     private String formatSize(long size) {

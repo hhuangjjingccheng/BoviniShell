@@ -29,6 +29,8 @@ import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
 import java.awt.event.InputEvent;
@@ -92,6 +94,12 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private JMenuItem cachedAddFolderItem;
     private JLabel cachedOpenedHeader;
     private JLabel cachedAllHeader;
+    private SideContextPopupMenu reusableFolderContextPopup;
+    private SidePopupMenuItem cachedRenameFolderItem;
+    private SidePopupMenuItem cachedDeleteFolderItem;
+    private FolderMenuItem activeContextFolderItem;
+    private String activeContextFolder;
+    private Point lastContextPopupLocation;
     private Boolean lastProjectPopupDarkTheme;
 
     /**
@@ -309,10 +317,31 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                 }
             }
         }
+        if (reusableFolderContextPopup != null) {
+            SwingUtilities.updateComponentTreeUI(reusableFolderContextPopup);
+        }
+        if (cachedRenameFolderItem != null) {
+            if (cachedRenameFolderItem.getParent() != reusableFolderContextPopup) {
+                SwingUtilities.updateComponentTreeUI(cachedRenameFolderItem);
+            }
+            cachedRenameFolderItem.setText(I18nUtils.getString(I18nKeys.COMMON_RENAME));
+            cachedRenameFolderItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        }
+        if (cachedDeleteFolderItem != null) {
+            if (cachedDeleteFolderItem.getParent() != reusableFolderContextPopup) {
+                SwingUtilities.updateComponentTreeUI(cachedDeleteFolderItem);
+            }
+            cachedDeleteFolderItem.setText(I18nUtils.getString(I18nKeys.COMMON_DELETE));
+            cachedDeleteFolderItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
+        }
         if (reusableProjectPopupMenu != null) {
             reusableProjectPopupMenu.revalidate();
             reusableProjectPopupMenu.repaint();
             lastProjectPopupDarkTheme = currentDark;
+        }
+        if (reusableFolderContextPopup != null) {
+            reusableFolderContextPopup.revalidate();
+            reusableFolderContextPopup.repaint();
         }
     }
 
@@ -444,9 +473,13 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         warmupThread.start();
 
         addHierarchyListener(e -> {
-            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
-                if (popupSubsystemPrewarmed.compareAndSet(false, true)) {
-                    SwingUtilities.invokeLater(this::prewarmPopupSubsystemOnEdt);
+            if ((e.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                if (isShowing()) {
+                    if (popupSubsystemPrewarmed.compareAndSet(false, true)) {
+                        SwingUtilities.invokeLater(this::prewarmPopupSubsystemOnEdt);
+                    }
+                } else {
+                    hideFolderContextMenu();
                 }
             }
         });
@@ -462,6 +495,7 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             }
             JPopupMenu menu = prepareProjectPopupMenu(projectDropdownBtn);
             menu.getPreferredSize();
+            ensureFolderContextPopup(projectDropdownBtn).getPreferredSize();
 
             // 预热 Swing / FlatLaf 的 HeavyWeightWindow (JWindow + macOS NSWindow + Metal 渲染层) 缓存池
             JPopupMenu dummy = new JPopupMenu();
@@ -614,12 +648,40 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     }
 
     private JPopupMenu prepareProjectPopupMenu(JComponent invoker) {
+        hideFolderContextMenu();
         SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
         List<String> folders = hierarchyService.getFolderNames();
 
         if (reusableProjectPopupMenu == null) {
             reusableProjectPopupMenu = new JPopupMenu();
             PopupMenuUtils.installToggleListener(reusableProjectPopupMenu, invoker);
+            reusableProjectPopupMenu.addPopupMenuListener(new PopupMenuListener() {
+                @Override
+                public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                }
+
+                @Override
+                public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                    hideFolderContextMenu();
+                }
+
+                @Override
+                public void popupMenuCanceled(PopupMenuEvent e) {
+                    hideFolderContextMenu();
+                }
+            });
+            reusableProjectPopupMenu.addPropertyChangeListener("visible", evt -> {
+                if (Boolean.FALSE.equals(evt.getNewValue())) {
+                    hideFolderContextMenu();
+                }
+            });
+            MouseAdapter dismissSidePopupOnBlankClick = new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    hideFolderContextMenu();
+                }
+            };
+            reusableProjectPopupMenu.addMouseListener(dismissSidePopupOnBlankClick);
 
             cachedNewSessionItem = new JMenuItem(I18nUtils.getString(I18nKeys.TOPBAR_NEW_SESSION));
             cachedNewSessionItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
@@ -656,11 +718,13 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             cachedOpenedHeader.setFont(headerFont);
             cachedOpenedHeader.setForeground(headerFg);
             cachedOpenedHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
+            cachedOpenedHeader.addMouseListener(dismissSidePopupOnBlankClick);
 
             cachedAllHeader = new JLabel(I18nUtils.getString(I18nKeys.TOPBAR_ALL_PROJECTS));
             cachedAllHeader.setFont(headerFont);
             cachedAllHeader.setForeground(headerFg);
             cachedAllHeader.setBorder(new EmptyBorder(6, 12, 4, 12));
+            cachedAllHeader.addMouseListener(dismissSidePopupOnBlankClick);
         }
 
         reusableProjectPopupMenu.removeAll();
@@ -690,68 +754,411 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
 
     private JMenuItem buildFolderMenuItem(String folder, JPopupMenu menu, JComponent invoker) {
         String displayName = (folder != null && !folder.isBlank()) ? folder : AppConstants.DEFAULT_FOLDER;
-        JMenuItem item = new JMenuItem(displayName);
+        FolderMenuItem item = new FolderMenuItem(displayName, displayName, menu, invoker);
         item.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         item.setIcon(getOrCreateAvatarIcon(displayName));
         item.setIconTextGap(8);
         item.setBorder(new EmptyBorder(5, 12, 5, 16));
         item.addActionListener(e -> {
+            hideFolderContextMenu();
             if (mainWindow != null) {
-                mainWindow.switchFolder(folder);
+                mainWindow.switchFolder(displayName);
             }
             EventBusManager.post(new ShowExplorerViewEvent(ShowExplorerViewEvent.ViewType.SESSIONS));
         });
-        if (!AppConstants.DEFAULT_FOLDER.equals(folder)) {
-            item.addMouseListener(new MouseAdapter() {
-                @Override
-                public void mousePressed(MouseEvent e) {
-                    if (SwingUtilities.isRightMouseButton(e)) {
-                        menu.setVisible(false);
-                        showFolderContextMenu(invoker, folder, e.getXOnScreen(), e.getYOnScreen());
-                    }
-                }
-            });
-        }
         return item;
     }
 
-    private void showFolderContextMenu(JComponent invoker, String folder, int x, int y) {
-        JPopupMenu popup = new JPopupMenu();
-        JMenuItem renameItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_RENAME));
-        renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
-        renameItem.addActionListener(e -> {
-            String newName = JOptionPane.showInputDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), folder);
-            if (newName != null && !newName.trim().isEmpty() && !newName.equals(folder)) {
+    private void handleFolderItemRightClick(FolderMenuItem item, JPopupMenu parentMenu, JComponent invoker) {
+        if (parentMenu != null && parentMenu.isVisible()) {
+            MenuSelectionManager.defaultManager().setSelectedPath(new MenuElement[]{parentMenu, item});
+        }
+        String folder = item.getFolderName();
+        if (AppConstants.DEFAULT_FOLDER.equals(folder)) {
+            hideFolderContextMenu();
+            return;
+        }
+        showFolderContextMenuBesideItem(invoker, parentMenu, item, folder);
+    }
+
+    private SideContextPopupMenu ensureFolderContextPopup(JComponent invoker) {
+        if (reusableFolderContextPopup == null) {
+            reusableFolderContextPopup = new SideContextPopupMenu();
+            cachedRenameFolderItem = new SidePopupMenuItem(
+                    I18nUtils.getString(I18nKeys.COMMON_RENAME),
+                    AppIcons.EDIT.get(AppIcons.SIZE_SMALL),
+                    this::handleContextRenameAction);
+            cachedDeleteFolderItem = new SidePopupMenuItem(
+                    I18nUtils.getString(I18nKeys.COMMON_DELETE),
+                    AppIcons.MINUS.get(AppIcons.SIZE_SMALL),
+                    this::handleContextDeleteAction);
+            reusableFolderContextPopup.add(cachedRenameFolderItem);
+            reusableFolderContextPopup.add(cachedDeleteFolderItem);
+        }
+        cachedRenameFolderItem.setText(I18nUtils.getString(I18nKeys.COMMON_RENAME));
+        cachedRenameFolderItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
+        cachedDeleteFolderItem.setText(I18nUtils.getString(I18nKeys.COMMON_DELETE));
+        cachedDeleteFolderItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
+        reusableFolderContextPopup.setOwnerInvoker(invoker);
+        return reusableFolderContextPopup;
+    }
+
+    private void showFolderContextMenuBesideItem(JComponent invoker, JPopupMenu parentMenu, FolderMenuItem targetItem, String folder) {
+        SideContextPopupMenu contextPopup = ensureFolderContextPopup(invoker);
+        if (activeContextFolderItem != null && activeContextFolderItem != targetItem) {
+            activeContextFolderItem.setContextMenuActive(false);
+        }
+        activeContextFolderItem = targetItem;
+        activeContextFolder = folder;
+        targetItem.setContextMenuActive(true);
+        contextPopup.clearArmedItems(null);
+
+        Dimension contextPref = contextPopup.getPreferredSize();
+        Point parentScreenLoc;
+        Point itemScreenLoc;
+        int parentWidth;
+        boolean canShowOnScreen = !GraphicsEnvironment.isHeadless()
+                && parentMenu != null && parentMenu.isShowing()
+                && targetItem.isShowing();
+        if (canShowOnScreen) {
+            parentScreenLoc = parentMenu.getLocationOnScreen();
+            itemScreenLoc = targetItem.getLocationOnScreen();
+            parentWidth = parentMenu.getWidth() > 0 ? parentMenu.getWidth() : parentMenu.getPreferredSize().width;
+        } else {
+            parentScreenLoc = parentMenu != null ? parentMenu.getLocation() : new Point(0, 0);
+            Point relItemLoc = targetItem.getLocation();
+            itemScreenLoc = new Point(parentScreenLoc.x + relItemLoc.x, parentScreenLoc.y + relItemLoc.y);
+            parentWidth = parentMenu != null && parentMenu.getWidth() > 0
+                    ? parentMenu.getWidth()
+                    : (parentMenu != null ? parentMenu.getPreferredSize().width : targetItem.getWidth());
+        }
+
+        Rectangle usableScreenBounds = resolveUsableScreenBounds(targetItem);
+        Point popupPos = computeFolderContextPopupLocation(
+                parentScreenLoc, parentWidth, itemScreenLoc, contextPref, usableScreenBounds);
+        lastContextPopupLocation = popupPos;
+        contextPopup.setLocation(popupPos.x, popupPos.y);
+        if (canShowOnScreen && !contextPopup.isVisible()) {
+            contextPopup.setVisible(true);
+        }
+    }
+
+    static Point computeFolderContextPopupLocation(Point parentScreenLoc,
+                                                   int parentWidth,
+                                                   Point itemScreenLoc,
+                                                   Dimension contextPref,
+                                                   Rectangle usableScreenBounds) {
+        int x = parentScreenLoc.x + parentWidth + COMPONENT_GAP;
+        int y = itemScreenLoc.y;
+        if (usableScreenBounds != null && contextPref != null) {
+            int usableLeft = usableScreenBounds.x;
+            int usableRight = usableScreenBounds.x + usableScreenBounds.width;
+            int usableTop = usableScreenBounds.y;
+            int usableBottom = usableScreenBounds.y + usableScreenBounds.height;
+            if (x + contextPref.width > usableRight && parentScreenLoc.x - COMPONENT_GAP - contextPref.width >= usableLeft) {
+                x = parentScreenLoc.x - COMPONENT_GAP - contextPref.width;
+            }
+            int maxY = Math.max(usableTop, usableBottom - contextPref.height);
+            y = Math.clamp(y, usableTop, maxY);
+        }
+        return new Point(x, y);
+    }
+
+    private static Rectangle resolveUsableScreenBounds(Component anchor) {
+        if (GraphicsEnvironment.isHeadless() || anchor == null) {
+            return null;
+        }
+        GraphicsConfiguration gc = anchor.getGraphicsConfiguration();
+        if (gc == null) {
+            return null;
+        }
+        Rectangle bounds = gc.getBounds();
+        Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+        return new Rectangle(
+                bounds.x + insets.left,
+                bounds.y + insets.top,
+                Math.max(0, bounds.width - insets.left - insets.right),
+                Math.max(0, bounds.height - insets.top - insets.bottom));
+    }
+
+    private void hideFolderContextMenu() {
+        if (activeContextFolderItem != null) {
+            activeContextFolderItem.setContextMenuActive(false);
+            activeContextFolderItem = null;
+        }
+        activeContextFolder = null;
+        if (reusableFolderContextPopup != null) {
+            reusableFolderContextPopup.clearArmedItems(null);
+            if (reusableFolderContextPopup.isVisible()) {
+                reusableFolderContextPopup.setVisible(false);
+            }
+        }
+    }
+
+    private void dismissAllProjectPopups() {
+        hideFolderContextMenu();
+        MenuSelectionManager.defaultManager().clearSelectedPath();
+        if (reusableProjectPopupMenu != null && reusableProjectPopupMenu.isVisible()) {
+            reusableProjectPopupMenu.setVisible(false);
+        }
+    }
+
+    private void handleContextRenameAction() {
+        String folder = activeContextFolder;
+        dismissAllProjectPopups();
+        if (folder == null || folder.isBlank() || AppConstants.DEFAULT_FOLDER.equals(folder)) {
+            return;
+        }
+        String newName = JOptionPane.showInputDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), folder);
+        if (newName != null && !newName.trim().isEmpty()) {
+            String cleanName = newName.trim();
+            if (!cleanName.equals(folder)) {
+                SessionHierarchyService hierarchyService = AppContext.getService(SessionHierarchyService.class);
+                if (hierarchyService.getFolderNames().contains(cleanName)) {
+                    JOptionPane.showMessageDialog(mainWindow,
+                            I18nUtils.getString(I18nKeys.TOPBAR_MSG_CATEGORY_EXISTS),
+                            I18nUtils.getString(I18nKeys.COMMON_INFO),
+                            JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
                 folderMenuItemCache.remove(folder);
                 avatarIconCache.remove(folder);
-                AppContext.getService(SessionHierarchyService.class).renameFolder(folder, newName.trim());
+                hierarchyService.renameFolder(folder, cleanName);
                 if (mainWindow != null) {
-                    mainWindow.switchFolder(newName.trim());
-                    mainWindow.refreshData();
+                    mainWindow.handleFolderRenamed(folder, cleanName);
+                } else {
+                    updateProjectDropdown(cleanName);
                 }
             }
-        });
-        JMenuItem deleteItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_DELETE));
-        deleteItem.setIcon(AppIcons.MINUS.get(AppIcons.SIZE_SMALL));
-        deleteItem.addActionListener(e -> {
-            int confirm = JOptionPane.showConfirmDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.TOPBAR_CONFIRM_DELETE_CATEGORY, folder),
-                    I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
-                    JOptionPane.YES_NO_OPTION);
-            if (confirm == JOptionPane.YES_OPTION) {
-                folderMenuItemCache.remove(folder);
-                avatarIconCache.remove(folder);
-                AppContext.getService(SessionHierarchyService.class).deleteFolder(folder, AppConstants.DEFAULT_FOLDER);
-                if (mainWindow != null) {
-                    mainWindow.switchFolder(AppConstants.DEFAULT_FOLDER);
-                    mainWindow.refreshData();
+        }
+    }
+
+    private void handleContextDeleteAction() {
+        String folder = activeContextFolder;
+        dismissAllProjectPopups();
+        if (folder == null || folder.isBlank() || AppConstants.DEFAULT_FOLDER.equals(folder)) {
+            return;
+        }
+        int confirm = JOptionPane.showConfirmDialog(mainWindow,
+                I18nUtils.getString(I18nKeys.TOPBAR_CONFIRM_DELETE_CATEGORY, folder),
+                I18nUtils.getString(I18nKeys.COMMON_CONFIRM_DELETE),
+                JOptionPane.YES_NO_OPTION);
+        if (confirm == JOptionPane.YES_OPTION) {
+            folderMenuItemCache.remove(folder);
+            avatarIconCache.remove(folder);
+            AppContext.getService(SessionHierarchyService.class).deleteFolder(folder, AppConstants.DEFAULT_FOLDER);
+            if (mainWindow != null) {
+                mainWindow.handleFolderDeleted(folder, AppConstants.DEFAULT_FOLDER);
+            } else if (folder.equals(currentFolder)) {
+                updateProjectDropdown(AppConstants.DEFAULT_FOLDER);
+            }
+        }
+    }
+
+    /**
+     * 项目分类菜单项：拦截右键/PopupTrigger 点击与抬起事件，保证右键展开侧边操作菜单时主下拉框不收起且不误触发左键切换。
+     */
+    private final class FolderMenuItem extends JMenuItem {
+        private final String folderName;
+        private final JPopupMenu parentMenu;
+        private final JComponent dropdownInvoker;
+        private boolean contextMenuActive;
+        private boolean rightGestureActive;
+
+        FolderMenuItem(String displayName, String folderName, JPopupMenu parentMenu, JComponent dropdownInvoker) {
+            super(displayName);
+            this.folderName = folderName;
+            this.parentMenu = parentMenu;
+            this.dropdownInvoker = dropdownInvoker;
+            setModel(new DefaultButtonModel() {
+                @Override
+                public boolean isArmed() {
+                    return super.isArmed() || contextMenuActive;
+                }
+            });
+        }
+
+        String getFolderName() {
+            return folderName;
+        }
+
+        boolean isContextMenuActive() {
+            return contextMenuActive;
+        }
+
+        void setContextMenuActive(boolean active) {
+            if (this.contextMenuActive != active) {
+                this.contextMenuActive = active;
+                repaint();
+            }
+        }
+
+        @Override
+        protected void processMouseEvent(MouseEvent e) {
+            int id = e.getID();
+            boolean isRightOrPopup = SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger();
+            if (id == MouseEvent.MOUSE_PRESSED && isRightOrPopup) {
+                rightGestureActive = true;
+                e.consume();
+                handleFolderItemRightClick(this, parentMenu, dropdownInvoker);
+                return;
+            }
+            if (id == MouseEvent.MOUSE_RELEASED) {
+                if (rightGestureActive || isRightOrPopup) {
+                    boolean alreadyHandled = rightGestureActive;
+                    rightGestureActive = false;
+                    e.consume();
+                    if (!alreadyHandled && isRightOrPopup) {
+                        handleFolderItemRightClick(this, parentMenu, dropdownInvoker);
+                    }
+                    return;
                 }
             }
-        });
-        popup.add(renameItem);
-        popup.add(deleteItem);
-        popup.show(invoker, 0, invoker.getHeight());
+            if (id == MouseEvent.MOUSE_CLICKED && (rightGestureActive || isRightOrPopup)) {
+                rightGestureActive = false;
+                e.consume();
+                return;
+            }
+            super.processMouseEvent(e);
+        }
+
+        @Override
+        public void processMouseEvent(MouseEvent e, MenuElement[] path, MenuSelectionManager manager) {
+            if (rightGestureActive || SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
+                if (e.getID() == MouseEvent.MOUSE_RELEASED) {
+                    rightGestureActive = false;
+                }
+                e.consume();
+                return;
+            }
+            super.processMouseEvent(e, path, manager);
+        }
+    }
+
+    /**
+     * 附着于项目下拉框选中项右侧弹出的二级上下文菜单（重命名 / 删除）。
+     * 保持底层 super.invoker 为 null 以避免 JPopupMenu.setVisible 抢占 MenuSelectionManager 导致主下拉框收起，
+     * 同时通过 getInvoker() 向 PopupFactory 与主题壁纸引擎暴露宿主组件。
+     */
+    private static final class SideContextPopupMenu extends JPopupMenu {
+        private Component ownerInvoker;
+
+        SideContextPopupMenu() {
+            setLightWeightPopupEnabled(GraphicsEnvironment.isHeadless());
+        }
+
+        void setOwnerInvoker(Component ownerInvoker) {
+            this.ownerInvoker = ownerInvoker;
+        }
+
+        @Override
+        public Component getInvoker() {
+            return ownerInvoker;
+        }
+
+        void clearArmedItems(SidePopupMenuItem except) {
+            for (Component comp : getComponents()) {
+                if (comp instanceof SidePopupMenuItem sideItem && sideItem != except) {
+                    ButtonModel model = sideItem.getModel();
+                    if (model.isArmed() || model.isPressed()) {
+                        model.setPressed(false);
+                        model.setArmed(false);
+                        sideItem.repaint();
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 二级侧边弹出菜单项：独立管理悬停高亮与左键点击触发，不改写全局 MenuSelectionManager 路径，确保一级下拉框持续展开。
+     */
+    private static final class SidePopupMenuItem extends JMenuItem {
+        SidePopupMenuItem(String text, Icon icon, Runnable action) {
+            super(text, icon);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            enableEvents(AWTEvent.MOUSE_EVENT_MASK | AWTEvent.MOUSE_MOTION_EVENT_MASK);
+            if (action != null) {
+                addActionListener(e -> action.run());
+            }
+        }
+
+        @Override
+        protected void processMouseEvent(MouseEvent e) {
+            if (!isEnabled()) {
+                return;
+            }
+            int id = e.getID();
+            Container parent = getParent();
+            if (id == MouseEvent.MOUSE_ENTERED) {
+                if (parent instanceof SideContextPopupMenu sideMenu) {
+                    sideMenu.clearArmedItems(this);
+                }
+                getModel().setArmed(true);
+                repaint();
+                e.consume();
+                return;
+            }
+            if (id == MouseEvent.MOUSE_EXITED) {
+                getModel().setArmed(false);
+                repaint();
+                e.consume();
+                return;
+            }
+            if (id == MouseEvent.MOUSE_PRESSED) {
+                if (SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger()) {
+                    if (parent instanceof SideContextPopupMenu sideMenu) {
+                        sideMenu.clearArmedItems(this);
+                    }
+                    getModel().setArmed(true);
+                    repaint();
+                }
+                e.consume();
+                return;
+            }
+            if (id == MouseEvent.MOUSE_RELEASED) {
+                boolean wasLeft = SwingUtilities.isLeftMouseButton(e) && !e.isPopupTrigger();
+                boolean inside = contains(e.getPoint());
+                getModel().setArmed(false);
+                repaint();
+                e.consume();
+                if (wasLeft && inside) {
+                    doClick(0);
+                }
+                return;
+            }
+            if (id == MouseEvent.MOUSE_CLICKED) {
+                e.consume();
+            }
+        }
+
+        @Override
+        protected void processMouseMotionEvent(MouseEvent e) {
+            if (!isEnabled()) {
+                return;
+            }
+            int id = e.getID();
+            if (id == MouseEvent.MOUSE_MOVED || id == MouseEvent.MOUSE_DRAGGED) {
+                boolean inside = contains(e.getPoint());
+                if (inside && !getModel().isArmed()) {
+                    if (getParent() instanceof SideContextPopupMenu sideMenu) {
+                        sideMenu.clearArmedItems(this);
+                    }
+                    getModel().setArmed(true);
+                    repaint();
+                } else if (!inside && getModel().isArmed()) {
+                    getModel().setArmed(false);
+                    repaint();
+                }
+                e.consume();
+            }
+        }
+
+        @Override
+        public void processMouseEvent(MouseEvent e, MenuElement[] path, MenuSelectionManager manager) {
+            e.consume();
+        }
     }
 
     private void showMorePopupMenu(JComponent invoker) {
