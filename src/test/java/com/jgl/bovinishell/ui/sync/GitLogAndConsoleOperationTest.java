@@ -7,6 +7,7 @@ import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitExecResult;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
@@ -18,14 +19,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JButton;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
+import java.awt.Component;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -469,5 +474,51 @@ public class GitLogAndConsoleOperationTest {
         assertFalse(autoUpdatingBranchesTriggered.get(),
                 "点击打开/刷新 Git Log 面板时不得主动触发 Updating branches... 远端拉取");
         assertNotNull(subscriberAnchor);
+    }
+
+    @Test
+    @DisplayName("验证 CloudSyncSidePanel 右键菜单已精简移除复杂 Git 项（Changelist/New Tab Diff/Add to VCS/Patch/Shelve/Git 子菜单）")
+    void testCloudSyncContextMenuRemovesComplexGitItems() {
+        CloudSyncSidePanel panel = new CloudSyncSidePanel();
+        GitFileChange sample = new GitFileChange("sessions.json", GitChangeStatus.MODIFIED, 3, 1);
+
+        JPopupMenu fileMenu = panel.buildChangeRowContextMenu(sample);
+        List<String> fileItemTexts = extractMenuTexts(fileMenu);
+        assertEquals(List.of(
+                "Commit Files...",
+                "Rollback...",
+                "Show Diff",
+                "Jump to Source",
+                "Copy Path/Reference...",
+                "Delete...",
+                "Refresh"
+        ), fileItemTexts, "文件条目右键菜单应仅保留精简后的核心操作项");
+
+        assertFalse(fileItemTexts.contains("Move Files to Another Changelist..."));
+        assertFalse(fileItemTexts.contains("Show Diff in a New Tab"));
+        assertFalse(fileItemTexts.contains("Add to VCS"));
+        assertFalse(fileItemTexts.contains("Create Patch from Local Changes..."));
+        assertFalse(fileItemTexts.contains("Copy as Patch to Clipboard"));
+        assertFalse(fileItemTexts.contains("Shelve Changes..."));
+        assertFalse(fileItemTexts.contains("Git"));
+
+        JPopupMenu headerMenu = panel.buildChangeRowContextMenu(null);
+        List<String> headerItemTexts = extractMenuTexts(headerMenu);
+        assertEquals(List.of(
+                "Commit Checked Files...",
+                "Rollback Checked Files...",
+                "Show Diff",
+                "Refresh"
+        ), headerItemTexts, "标题/空白区右键菜单应同步移除复杂 Git 项");
+    }
+
+    private static List<String> extractMenuTexts(JPopupMenu menu) {
+        List<String> texts = new ArrayList<>();
+        for (Component comp : menu.getComponents()) {
+            if (comp instanceof JMenuItem item) {
+                texts.add(item.getText());
+            }
+        }
+        return texts;
     }
 }

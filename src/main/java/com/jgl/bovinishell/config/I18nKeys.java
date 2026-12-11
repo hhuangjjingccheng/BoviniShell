@@ -1135,6 +1135,17 @@ public interface I18nKeys {
     String TOPBAR_NEW_SESSION = "topbar.new_session";
     String TOPBAR_OPENED_PROJECTS = "topbar.opened_projects";
     String TOPBAR_PROMPT_NEW_CATEGORY = "topbar.prompt_new_category";
+    String TOPBAR_SEARCH_ACTION_CONNECT_ALL = "topbar.search.action.connect_all";
+    String TOPBAR_SEARCH_ACTION_CONNECT_ALL_COUNT = "topbar.search.action.connect_all_count";
+    String TOPBAR_SEARCH_ACTION_OPEN_PROJECT = "topbar.search.action.open_project";
+    String TOPBAR_SEARCH_EMPTY = "topbar.search.empty";
+    String TOPBAR_SEARCH_FOOTER_HINT = "topbar.search.footer.hint";
+    String TOPBAR_SEARCH_MSG_NO_SESSIONS_IN_PROJECT = "topbar.search.msg.no_sessions_in_project";
+    String TOPBAR_SEARCH_PLACEHOLDER = "topbar.search.placeholder";
+    String TOPBAR_SEARCH_SECTION_PROJECTS = "topbar.search.section.projects";
+    String TOPBAR_SEARCH_SECTION_SESSIONS = "topbar.search.section.sessions";
+    String TOPBAR_SEARCH_SESSION_COUNT = "topbar.search.session_count";
+    String TOPBAR_SEARCH_TOOLTIP = "topbar.search.tooltip";
     String TOPBAR_TITLE_NEW_CATEGORY = "topbar.title_new_category";
     String TRANSFER_UI_BADGE_FOLDER = "transfer.ui.badge.folder";
     String TRANSFER_UI_BADGE_READY = "transfer.ui.badge.ready";

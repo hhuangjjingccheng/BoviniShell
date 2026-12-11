@@ -78,8 +78,10 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private JLabel projectTitleLabel;
     private JLabel projectArrowLabel;
     private JButton arrangeBtn;
+    private JButton searchBtn;
     private JButton moreBtn;
     private JButton localTerminalBtn;
+    private TopBarSearchPopup searchPopup;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
     private JPanel leftBox;
@@ -249,6 +251,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         });
         rightBox.add(arrangeBtn);
 
+        searchBtn = createToolbarButton(AppIcons.SEARCH, I18nUtils.getString(I18nKeys.TOPBAR_SEARCH_TOOLTIP));
+        rightBox.add(searchBtn);
+
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
 
@@ -276,6 +281,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             projectArrowLabel.setIcon(AppIcons.ARROW.getRotated(90, 14));
         }
         refreshCachedProjectPopupTheme();
+        if (searchPopup != null) {
+            searchPopup.refreshTheme();
+        }
         revalidate();
         repaint();
     }
@@ -464,6 +472,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                 IconUtils.warmupIcon(AppIcons.SETTING, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.APP, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.CLOSE_ROUNDED, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.SEARCH, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.FLASH, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.UBUNTU, AppIcons.SIZE_SMALL);
             } catch (Throwable t) {
                 log.trace("顶栏图标预热异常: {}", t.getMessage());
             }
@@ -480,6 +491,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                     }
                 } else {
                     hideFolderContextMenu();
+                    if (searchPopup != null) {
+                        searchPopup.hidePopup();
+                    }
                 }
             }
         });
@@ -540,9 +554,14 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             EventBusManager.post(new OpenSessionEvent(localConfig));
         });
 
+        searchBtn.addActionListener(e -> toggleSearchPopup());
+
         moreBtn.addActionListener(e -> {
             if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
                 return;
+            }
+            if (searchPopup != null && searchPopup.isVisible()) {
+                searchPopup.hidePopup();
             }
             showMorePopupMenu(moreBtn);
         });
@@ -1259,6 +1278,21 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             rightBox.revalidate();
             rightBox.repaint();
         });
+    }
+
+    private void toggleSearchPopup() {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        hideFolderContextMenu();
+        if (searchPopup == null) {
+            searchPopup = new TopBarSearchPopup(mainWindow, searchBtn, this::getOrCreateAvatarIcon);
+        }
+        searchPopup.togglePopup();
+    }
+
+    public JButton getSearchBtn() {
+        return searchBtn;
     }
 
     public JButton getArrangeBtn() {

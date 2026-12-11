@@ -5,6 +5,7 @@ import com.formdev.flatlaf.ui.FlatPopupMenuUI;
 import com.formdev.flatlaf.ui.FlatStylingSupport;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.TopBarSearchPopup;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FileChooserScrollSupport;
 import com.jgl.bovinishell.ui.transfer.FolderTransferDetailDialog;
@@ -135,6 +136,7 @@ public final class DialogWallpaperSupport {
 
             // 二类：复合悬浮交互卡片 (FLOATING_POPOVER)
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "TransferProgressPopup", "com.jgl.bovinishell.ui.transfer.TransferProgressPopup", "底栏右侧上传记录/下载记录实时进度悬浮卡片"),
+            new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "TopBarSearchPopup", "com.jgl.bovinishell.ui.TopBarSearchPopup", "顶栏右上角全局快速搜索项目与会话悬浮卡片"),
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "TerminalHistoryPopover", "com.jgl.bovinishell.ui.TerminalAreaController", "终端底部快捷栏历史命令搜索与列表选择浮窗"),
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "DropdownSelectPopover", "com.jgl.bovinishell.ui.components.DropdownSelectButton", "通用圆角下拉选择卡片浮窗"),
 
@@ -192,7 +194,7 @@ public final class DialogWallpaperSupport {
      * 动态识别任意运行时窗口或弹出组件所属的五级弹框分类。
      */
     public static PopupCategory classifyComponent(Component comp) {
-        if (comp instanceof TransferProgressPopup) {
+        if (comp instanceof TransferProgressPopup || comp instanceof TopBarSearchPopup) {
             return PopupCategory.FLOATING_POPOVER;
         }
         if (comp instanceof JPopupMenu menu) {

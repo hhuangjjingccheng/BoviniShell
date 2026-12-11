@@ -426,6 +426,138 @@ class TopBarAndNavigationIconsTest {
         assertEquals(2, projectTabBar.getComponentCount());
     }
 
+    @Test
+    @DisplayName("验证顶栏三点按钮左侧新增搜索图标，尺寸、水平中心线及左右位置严格对齐")
+    void testTopBarSearchButtonPlacementLeftOfMoreButton() throws Exception {
+        TopBarPanel topBar = new TopBarPanel();
+        JButton searchBtn = topBar.getSearchBtn();
+        assertNotNull(searchBtn, "TopBarPanel 应包含搜索按钮");
+        assertTrue(searchBtn.isVisible(), "搜索按钮默认应可见");
+        assertNotNull(searchBtn.getIcon(), "搜索按钮应配置 SVG 矢量图标");
+
+        Field moreBtnField = TopBarPanel.class.getDeclaredField("moreBtn");
+        moreBtnField.setAccessible(true);
+        JButton moreBtn = (JButton) moreBtnField.get(topBar);
+        assertNotNull(moreBtn);
+        assertSame(moreBtn.getParent(), searchBtn.getParent(), "搜索按钮与三点按钮应位于同一右侧工具栏容器");
+
+        Container rightBox = moreBtn.getParent();
+        int searchIdx = -1;
+        int moreIdx = -1;
+        for (int i = 0; i < rightBox.getComponentCount(); i++) {
+            Component comp = rightBox.getComponent(i);
+            if (comp == searchBtn) searchIdx = i;
+            if (comp == moreBtn) moreIdx = i;
+        }
+        assertEquals(moreIdx - 1, searchIdx, "搜索按钮必须紧贴在三点更多按钮的左侧");
+
+        topBar.setSize(900, 42);
+        topBar.doLayout();
+        for (Component c : topBar.getComponents()) {
+            if (c instanceof Container container) {
+                container.doLayout();
+            }
+        }
+        Point pSearch = SwingUtilities.convertPoint(searchBtn, searchBtn.getWidth() / 2, searchBtn.getHeight() / 2, topBar);
+        Point pMore = SwingUtilities.convertPoint(moreBtn, moreBtn.getWidth() / 2, moreBtn.getHeight() / 2, topBar);
+        assertEquals(pMore.y, pSearch.y, "搜索图标中心与三点按钮中心应在同一水平线上");
+        assertTrue(pSearch.x < pMore.x, "搜索图标 X 坐标应位于三点按钮左侧");
+    }
+
+    @Test
+    @DisplayName("验证顶栏搜索框对项目名称、拼音首字母、会话名称及主机地址的检索与交互动作")
+    void testTopBarSearchFilteringAndProjectSessionActions() {
+        SessionConfig s1 = new SessionConfig();
+        s1.setName("prod-nginx");
+        s1.setHost("192.0.2.10");
+        s1.setUsername("root");
+        s1.setFolderName("和亿");
+
+        SessionConfig s2 = new SessionConfig();
+        s2.setName("prod-redis");
+        s2.setHost("192.0.2.11");
+        s2.setUsername("root");
+        s2.setFolderName("和亿");
+
+        SessionConfig s3 = new SessionConfig();
+        s3.setName("dev-mysql");
+        s3.setHost("198.51.100.15");
+        s3.setUsername("admin");
+        s3.setFolderName("default");
+
+        List<String> projects = List.of("default", "和亿", "大放厥词成");
+        List<SessionConfig> sessions = List.of(s1, s2, s3);
+
+        // 1. 空搜索返回全部项目与会话分组及准确计数
+        List<TopBarSearchPopup.SearchEntry> allEntries = TopBarSearchPopup.buildSearchEntries("", projects, sessions);
+        long projectEntries = allEntries.stream().filter(e -> e.type() == TopBarSearchPopup.EntryType.PROJECT).count();
+        long sessionEntries = allEntries.stream().filter(e -> e.type() == TopBarSearchPopup.EntryType.SESSION).count();
+        assertEquals(3, projectEntries);
+        assertEquals(3, sessionEntries);
+
+        // 2. 检索项目名称（含拼音首字母 hy -> 和亿）
+        List<TopBarSearchPopup.SearchEntry> byProject = TopBarSearchPopup.buildSearchEntries("hy", projects, sessions);
+        assertEquals(1, byProject.stream().filter(e -> e.type() == TopBarSearchPopup.EntryType.PROJECT).count());
+        TopBarSearchPopup.SearchEntry heYiEntry = byProject.stream()
+                .filter(e -> e.type() == TopBarSearchPopup.EntryType.PROJECT)
+                .findFirst()
+                .orElseThrow();
+        assertEquals("和亿", heYiEntry.projectName());
+        assertEquals(2, heYiEntry.sessionCount(), "「和亿」项目应统计出 2 个归属会话");
+
+        // 3. 检索会话名称与主机 IP
+        List<TopBarSearchPopup.SearchEntry> bySessionHost = TopBarSearchPopup.buildSearchEntries("192.0.2.10", projects, sessions);
+        List<TopBarSearchPopup.SearchEntry> matchedSessions = bySessionHost.stream()
+                .filter(e -> e.type() == TopBarSearchPopup.EntryType.SESSION)
+                .toList();
+        assertEquals(1, matchedSessions.size());
+        assertEquals("prod-nginx", matchedSessions.get(0).title());
+
+        // 4. 点击会话直接触发连接事件
+        List<SessionConfig> openedSessions = new ArrayList<>();
+        EventBusManager.Subscription sub = EventBusManager.subscribeWeak(
+                this, OpenSessionEvent.class, evt -> openedSessions.add(evt.getSessionConfig()),
+                EventBusManager.ThreadMode.BACKGROUND);
+        try {
+            TopBarSearchPopup.connectSession(null, s1);
+            assertEquals(1, openedSessions.size());
+            assertSame(s1, openedSessions.get(0));
+
+            // 5. 点击项目弹出选择菜单（「打开项目」/「连接项目所有会话 (2)」），分别验证两项动作
+            AtomicInteger openProjectTriggered = new AtomicInteger(0);
+            AtomicInteger connectAllTriggered = new AtomicInteger(0);
+            JPopupMenu actionMenu = TopBarSearchPopup.buildProjectActionMenu(
+                    "和亿", 2, openProjectTriggered::incrementAndGet, connectAllTriggered::incrementAndGet);
+            assertEquals(2, actionMenu.getComponentCount(), "项目选择菜单应包含「打开项目」和「连接项目所有会话」两项");
+
+            JMenuItem openProjectItem = (JMenuItem) actionMenu.getComponent(0);
+            JMenuItem connectAllItem = (JMenuItem) actionMenu.getComponent(1);
+            assertEquals(I18nUtils.getString(I18nKeys.TOPBAR_SEARCH_ACTION_OPEN_PROJECT), openProjectItem.getText());
+            assertEquals(I18nUtils.getString(I18nKeys.TOPBAR_SEARCH_ACTION_CONNECT_ALL_COUNT, 2), connectAllItem.getText());
+
+            openProjectItem.doClick();
+            connectAllItem.doClick();
+            assertEquals(1, openProjectTriggered.get());
+            assertEquals(1, connectAllTriggered.get());
+
+            // 6. 验证「连接项目所有会话」仅批量连接目标项目「和亿」下的 2 个会话
+            openedSessions.clear();
+            int connectedCount = TopBarSearchPopup.connectAllProjectSessions(null, "和亿", sessions);
+            assertEquals(2, connectedCount);
+            assertEquals(List.of(s1, s2), openedSessions, "应批量发起「和亿」下全部 2 个会话连接，不误连其他项目会话");
+        } finally {
+            sub.unsubscribe();
+        }
+
+        // 7. 验证浮窗在搜索按钮下方右对齐及屏幕边界钳制
+        Point loc = TopBarSearchPopup.computePopupLocation(
+                new Rectangle(1200, 10, 32, 32),
+                new Dimension(TopBarSearchPopup.POPUP_WIDTH, 280),
+                new Rectangle(0, 0, 1440, 900));
+        assertEquals(1200 + 32 - TopBarSearchPopup.POPUP_WIDTH, loc.x);
+        assertEquals(10 + 32 + 6, loc.y);
+    }
+
     private static JMenuItem findFolderMenuItem(JPopupMenu menu, String text) {
         for (Component comp : menu.getComponents()) {
             if (comp instanceof JMenuItem item && text.equals(item.getText())) {

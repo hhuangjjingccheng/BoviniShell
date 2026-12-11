@@ -14,7 +14,6 @@ import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
-import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.sync.CloudSyncService;
@@ -22,7 +21,6 @@ import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitChangeStatus;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
-import com.jgl.bovinishell.sync.git.GitTaskContext;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncResult.ActionType;
@@ -48,7 +46,6 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -72,8 +69,6 @@ import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.datatransfer.StringSelection;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
@@ -921,6 +916,11 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         if (target == null || !target.isShowing()) {
             return;
         }
+        JPopupMenu menu = buildChangeRowContextMenu(change);
+        menu.show(target, x, y);
+    }
+
+    JPopupMenu buildChangeRowContextMenu(GitFileChange change) {
         JPopupMenu menu = new JPopupMenu();
 
         if (change != null) {
@@ -937,28 +937,19 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                     KeyStroke.getKeyStroke(KeyEvent.VK_Z, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
                     () -> rollbackSpecificFiles(List.of(change.relativePath()))));
 
-            // 3. Move Files to Another Changelist... (⇧⌥M)
-            menu.add(createMenuItem("Move Files to Another Changelist...", AppIcons.FOLDER.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_M, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.SHIFT_DOWN_MASK | InputEvent.ALT_DOWN_MASK),
-                    () -> ToastUtils.showToast(target, "Active changelist: Changes")));
-
             menu.addSeparator();
 
-            // 4. Show Diff (⌘D)
+            // 3. Show Diff (⌘D)
             menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
                     KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                     () -> openDiffForSelectedOrChecked(change.relativePath())));
 
-            // 5. Show Diff in a New Tab
-            menu.add(createMenuItem("Show Diff in a New Tab", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
-                    () -> openDiffForSelectedOrChecked(change.relativePath())));
-
-            // 6. Jump to Source (⌘↓)
+            // 4. Jump to Source (⌘↓)
             menu.add(createMenuItem("Jump to Source", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
                     KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                     () -> openFileInMainTerminalEditor(change)));
 
-            // 7. Copy Path/Reference... >
+            // 5. Copy Path/Reference... >
             JMenu copyMenu = new JMenu("Copy Path/Reference...");
             copyMenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
             copyMenu.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
@@ -977,53 +968,17 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
 
             menu.addSeparator();
 
-            // 8. Delete... (⌫)
+            // 6. Delete... (⌫)
             menu.add(createMenuItem("Delete...", AppIcons.CLOSE_ROUNDED.get(AppIcons.SIZE_SMALL),
                     KeyStroke.getKeyStroke(KeyEvent.VK_BACK_SPACE, 0),
                     () -> promptDeleteFile(change)));
 
-            // 9. Add to VCS (⌥⌘A)
-            menu.add(createMenuItem("Add to VCS", AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
-                    () -> addFileToVcs(change)));
-
             menu.addSeparator();
 
-            // 10. Create Patch from Local Changes...
-            menu.add(createMenuItem("Create Patch from Local Changes...", AppIcons.FORMAT.get(AppIcons.SIZE_SMALL),
-                    () -> createPatchForFile(change)));
-
-            // 11. Copy as Patch to Clipboard
-            menu.add(createMenuItem("Copy as Patch to Clipboard", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
-                    () -> copyPatchToClipboard(change)));
-
-            // 12. Shelve Changes...
-            menu.add(createMenuItem("Shelve Changes...", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL),
-                    () -> stashFileChanges(change)));
-
-            menu.addSeparator();
-
-            // 13. Refresh
+            // 7. Refresh (⌘R)
             menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
                     KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                     this::syncWorkingTreeAndReloadChangesAsync));
-
-            // 14. Git > Submenu
-            JMenu gitSubmenu = new JMenu("Git");
-            gitSubmenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-            gitSubmenu.setIcon(AppIcons.GIT.get(AppIcons.SIZE_SMALL));
-
-            gitSubmenu.add(createMenuItem("Open Git Log", AppIcons.GIT.get(AppIcons.SIZE_SMALL),
-                    () -> EventBusManager.post(new ToggleToolWindowEvent("GitLog"))));
-            gitSubmenu.add(createMenuItem("Revert File...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
-                    () -> rollbackSpecificFiles(List.of(change.relativePath()))));
-            gitSubmenu.add(createMenuItem("Show History for File", AppIcons.FILE.get(AppIcons.SIZE_SMALL), () -> {
-                EventBusManager.post(new ToggleToolWindowEvent("GitLog"));
-            }));
-            gitSubmenu.add(createMenuItem("Diff with HEAD", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
-                    () -> openDiffForSelectedOrChecked(change.relativePath())));
-
-            menu.add(gitSubmenu);
         } else {
             // Context menu when clicked on Changes header or blank area
             menu.add(createMenuItem("Commit Checked Files...", AppIcons.GIT_COMMIT.get(AppIcons.SIZE_SMALL), () -> {
@@ -1038,56 +993,12 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
 
             menu.addSeparator();
 
-            menu.add(createMenuItem("Add All to VCS", AppIcons.ADD_ROUNDED.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_A, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
-                    this::addAllChangesToVcs));
-
-            menu.add(createMenuItem("Copy All Patches to Clipboard", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
-                    this::copyAllPatchesToClipboard));
-
-            menu.addSeparator();
-
             menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
                     KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
                     this::syncWorkingTreeAndReloadChangesAsync));
-
-            JMenu gitSubmenu = new JMenu("Git");
-            gitSubmenu.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-            gitSubmenu.setIcon(AppIcons.GIT.get(AppIcons.SIZE_SMALL));
-            gitSubmenu.add(createMenuItem("Open Git Log", AppIcons.GIT.get(AppIcons.SIZE_SMALL),
-                    () -> EventBusManager.post(new ToggleToolWindowEvent("GitLog"))));
-            gitSubmenu.add(createMenuItem("Fetch", AppIcons.DOWNLOAD.get(AppIcons.SIZE_SMALL), () -> {
-                GitTaskContext taskContext = new GitTaskContext();
-                EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", taskContext::cancel));
-                CompletableFuture.runAsync(() -> {
-                    try {
-                        CloudSyncConfig cfg = loadSyncConfig();
-                        GitEnvironmentService gitService = getGitServiceSafely();
-                        String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-                        File repoDir = resolveLocalRepoDir(cfg);
-                        GitEnvironmentService.GitExecResult res = gitService.fetch(gitPath, repoDir, taskContext::registerProcess);
-                        SwingUtilities.invokeLater(() -> {
-                            if (taskContext.isCancelled()) {
-                                ToastUtils.showToast(target, "Git fetch cancelled");
-                            } else if (res.isSuccess()) {
-                                ToastUtils.showSuccess(target, "Git fetch completed");
-                                CloudSyncNotificationHelper.postSuccess("Git 拉取成功", "远端分支信息已更新 (Git fetch completed)");
-                                syncWorkingTreeAndReloadChangesAsync();
-                            } else {
-                                ToastUtils.showError(target, "Fetch failed: " + res.stderr());
-                                CloudSyncNotificationHelper.postError("Git 拉取失败", res.stderr());
-                            }
-                        });
-                    } finally {
-                        EventBusManager.post(GitTaskProgressEvent.finish());
-                    }
-                }, AppExecutors.virtualExecutor());
-            }));
-            gitSubmenu.add(createMenuItem("Push...", AppIcons.UPLOAD.get(AppIcons.SIZE_SMALL), () -> executeIdeaCommit(true)));
-            menu.add(gitSubmenu);
         }
 
-        menu.show(target, x, y);
+        return menu;
     }
 
     private static JMenuItem createMenuItem(String text, Icon icon, Runnable action) {
@@ -1141,134 +1052,6 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                 ToastUtils.showError(this, "Failed to delete file from disk");
             }
         }
-    }
-
-    private void addFileToVcs(GitFileChange change) {
-        if (change == null) return;
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("add", change.relativePath()), 10);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeAndReloadChangesAsync();
-                    ToastUtils.showSuccess(this, "Added " + change.relativePath() + " to VCS");
-                } else {
-                    ToastUtils.showError(this, "Add to VCS failed: " + res.stderr());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void addAllChangesToVcs() {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("add", "-A"), 15);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeAndReloadChangesAsync();
-                    ToastUtils.showSuccess(this, "Added all changes to VCS");
-                } else {
-                    ToastUtils.showError(this, "Add all to VCS failed: " + res.stderr());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void copyPatchToClipboard(GitFileChange change) {
-        if (change == null) return;
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("diff", change.relativePath()), 10);
-            String patchText = res.stdout();
-            if (patchText == null || patchText.isBlank()) {
-                patchText = "# No diff changes detected for " + change.relativePath();
-            }
-            String finalPatch = patchText;
-            SwingUtilities.invokeLater(() -> copyToClipboard(finalPatch, "Copied diff patch to clipboard"));
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void copyAllPatchesToClipboard() {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, List.of("diff"), 15);
-            String patchText = res.stdout();
-            if (patchText == null || patchText.isBlank()) {
-                patchText = "# Working tree clean, no patch content";
-            }
-            String finalPatch = patchText;
-            SwingUtilities.invokeLater(() -> copyToClipboard(finalPatch, "Copied all diff patches to clipboard"));
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void createPatchForFile(GitFileChange change) {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            List<String> args = change != null ? List.of("diff", change.relativePath()) : List.of("diff");
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, args, 10);
-            String patchText = res.stdout();
-            SwingUtilities.invokeLater(() -> {
-                if (patchText == null || patchText.isBlank()) {
-                    ToastUtils.showToast(this, "No diff changes to create patch");
-                    return;
-                }
-                JFileChooser chooser = new JFileChooser();
-                chooser.setDialogTitle("Save Patch");
-                chooser.setSelectedFile(new File(repoDir, (change != null ? change.getFileName() : "changes") + ".patch"));
-                int ret = chooser.showSaveDialog(this);
-                if (ret == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-                    File selectedFile = chooser.getSelectedFile();
-                    AppExecutors.io().execute(() -> {
-                        try {
-                            Files.writeString(selectedFile.toPath(), patchText, StandardCharsets.UTF_8);
-                            SwingUtilities.invokeLater(() ->
-                                    ToastUtils.showSuccess(this, "Patch saved: " + selectedFile.getName()));
-                        } catch (Exception ex) {
-                            log.error("Failed to save patch", ex);
-                            SwingUtilities.invokeLater(() ->
-                                    ToastUtils.showError(this, "Failed to save patch file: " + ex.getMessage()));
-                        }
-                    });
-                }
-            });
-        }, AppExecutors.virtualExecutor());
-    }
-
-    private void stashFileChanges(GitFileChange change) {
-        CompletableFuture.runAsync(() -> {
-            GitEnvironmentService gitService = getGitServiceSafely();
-            CloudSyncConfig cfg = loadSyncConfig();
-            String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
-            File repoDir = resolveLocalRepoDir(cfg);
-            String msg = change != null ? ("Stash: " + change.relativePath()) : "Stash from Commit ToolWindow";
-            List<String> args = change != null
-                    ? List.of("stash", "push", "-m", msg, change.relativePath())
-                    : List.of("stash", "push", "-m", msg);
-            GitEnvironmentService.GitExecResult res = gitService.execGit(gitPath, repoDir, args, 10);
-            SwingUtilities.invokeLater(() -> {
-                if (res.isSuccess()) {
-                    syncWorkingTreeAndReloadChangesAsync();
-                    ToastUtils.showToast(this, "Changes stashed successfully");
-                } else {
-                    ToastUtils.showError(this, "Stash failed: " + res.stderr());
-                }
-            });
-        }, AppExecutors.virtualExecutor());
     }
 
     /**
