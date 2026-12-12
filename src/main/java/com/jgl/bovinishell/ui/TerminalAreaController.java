@@ -21,6 +21,7 @@ import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.HistoryRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.ui.components.BroadcastTargetMenuFactory;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.ServerDetailDialog;
@@ -416,6 +417,9 @@ public class TerminalAreaController implements ThemeRefreshable {
         broadcastBtn.putClientProperty("Component.focusWidth", 0);
         broadcastBtn.setFocusable(false);
         broadcastBtn.setFocusPainted(false);
+        broadcastBtn.setHorizontalTextPosition(SwingConstants.LEFT);
+        broadcastBtn.setIconTextGap(4);
+        broadcastBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         broadcastBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         updateBroadcastButtonAppearance();
 
@@ -849,8 +853,8 @@ public class TerminalAreaController implements ThemeRefreshable {
                     this::onUserActivity, AWTEvent.MOUSE_EVENT_MASK | AWTEvent.KEY_EVENT_MASK);
         }
 
-        // 广播按钮
-        broadcastBtn.addActionListener(e -> toggleKeyboardBroadcast());
+        // 广播按钮：弹出三级广播目标菜单（当前会话 / 全部会话 / 指定项目多选）
+        broadcastBtn.addActionListener(e -> showBroadcastTargetMenu());
         // 历史按钮
         historyBtn.addActionListener(e -> toggleHistoryOverlay());
         // 搜索按钮
@@ -1112,6 +1116,8 @@ public class TerminalAreaController implements ThemeRefreshable {
                 }
                 if (ctx.getTarget() == SendCommandEvent.Target.ALL_SESSIONS) {
                     self.sessionManager.sendCommandToAll(ctx.getProcessedCommand());
+                } else if (ctx.getTarget() == SendCommandEvent.Target.FOLDER_SESSIONS) {
+                    self.sessionManager.sendCommandToFolders(ctx.getProcessedCommand(), event.getTargetFolders());
                 } else {
                     self.sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
                 }
@@ -1181,6 +1187,10 @@ public class TerminalAreaController implements ThemeRefreshable {
     private void onFolderSwitched(FolderSwitchedEvent event) {
         String folderName = event.getFolderName();
         switchFolder(folderName);
+        if (sessionManager != null) {
+            sessionManager.pruneSelectedBroadcastFolders();
+        }
+        updateBroadcastButtonAppearance();
     }
 
     // --- 公共方法 ---
@@ -1211,6 +1221,10 @@ public class TerminalAreaController implements ThemeRefreshable {
         if (model != null) {
             model.closeFolder(deletedFolder);
         }
+        if (sessionManager != null) {
+            sessionManager.pruneSelectedBroadcastFolders();
+        }
+        updateBroadcastButtonAppearance();
     }
 
     /**
@@ -1234,6 +1248,10 @@ public class TerminalAreaController implements ThemeRefreshable {
                 }
             }
         }
+        if (sessionManager != null) {
+            sessionManager.renameBroadcastFolder(oldName, newName);
+        }
+        updateBroadcastButtonAppearance();
     }
 
     public JPanel getRootPanel() {
@@ -1673,6 +1691,77 @@ public class TerminalAreaController implements ThemeRefreshable {
         }
     }
 
+    /**
+     * 构建终端底栏广播目标选择弹出菜单（当前会话 / 全部会话 / 指定项目多选）。
+     */
+    JPopupMenu buildBroadcastTargetPopupMenu() {
+        if (sessionManager != null) {
+            sessionManager.pruneSelectedBroadcastFolders();
+        }
+        return BroadcastTargetMenuFactory.build(new BroadcastTargetMenuFactory.Config(
+                () -> sessionManager != null
+                        ? sessionManager.getBroadcastTarget()
+                        : SendCommandEvent.Target.CURRENT_SESSION,
+                target -> {
+                    if (sessionManager != null) {
+                        sessionManager.setBroadcastTarget(target);
+                    }
+                },
+                this::getOpenedFoldersForBroadcast,
+                () -> sessionManager != null ? sessionManager.getSelectedOpenedBroadcastFolders() : List.of(),
+                (folder, selected) -> {
+                    if (sessionManager != null) {
+                        sessionManager.setBroadcastFolderSelected(folder, selected);
+                    }
+                },
+                folders -> {
+                    if (sessionManager != null) {
+                        sessionManager.setSelectedBroadcastFolders(folders);
+                    }
+                },
+                this::getCurrentFolder,
+                this::getFolderTerminalSessionCount,
+                this::updateBroadcastButtonAppearance
+        ));
+    }
+
+    private void showBroadcastTargetMenu() {
+        if (PopupMenuUtils.shouldBlockPopupReopen(broadcastBtn)) {
+            return;
+        }
+        JPopupMenu popup = buildBroadcastTargetPopupMenu();
+        PopupMenuUtils.installToggleListener(popup, broadcastBtn);
+        Dimension pref = popup.getPreferredSize();
+        popup.show(broadcastBtn, 0, -pref.height - 2);
+    }
+
+    private List<String> getOpenedFoldersForBroadcast() {
+        if (model != null) {
+            List<String> opened = model.getOpenedFolders();
+            if (opened != null && !opened.isEmpty()) {
+                return opened;
+            }
+        }
+        return List.of(AppConstants.DEFAULT_FOLDER);
+    }
+
+    private int getFolderTerminalSessionCount(String folderName) {
+        if (model == null || folderName == null) {
+            return 0;
+        }
+        List<TerminalTab> tabs = model.getFolderTabsMap().get(folderName);
+        if (tabs == null) {
+            return 0;
+        }
+        int count = 0;
+        for (TerminalTab tab : tabs) {
+            if (tab != null && !tab.isFileTab()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     @Override
     public void refreshTheme() {
         updateBroadcastButtonAppearance();
@@ -1712,42 +1801,91 @@ public class TerminalAreaController implements ThemeRefreshable {
         }
     }
 
+    /**
+     * 同步裁剪已关闭的广播目标项目并刷新底部广播按钮展示。
+     */
+    public void syncBroadcastTargetState() {
+        if (sessionManager != null) {
+            sessionManager.pruneSelectedBroadcastFolders();
+        }
+        updateBroadcastButtonAppearance();
+    }
+
     public JButton getBroadcastBtn() {
         return broadcastBtn;
     }
 
     private void updateBroadcastButtonAppearance() {
-        boolean enabled = sessionManager != null && sessionManager.isKeyboardBroadcastEnabled();
-        String baseLabel = I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN);
-        if (enabled) {
-            broadcastBtn.setText("● " + baseLabel);
+        SendCommandEvent.Target target = sessionManager != null
+                ? sessionManager.getBroadcastTarget()
+                : SendCommandEvent.Target.CURRENT_SESSION;
+        if (target == SendCommandEvent.Target.ALL_SESSIONS) {
+            broadcastBtn.setText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN_ALL));
             broadcastBtn.setForeground(STATUS_CONNECTED_GREEN);
             broadcastBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+            broadcastBtn.setIcon(AppIcons.ARROW.getRotated(90, 11, STATUS_CONNECTED_GREEN));
             broadcastBtn.setToolTipText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_TOOLTIP_ON));
+        } else if (target == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> selected = sessionManager != null
+                    ? sessionManager.getSelectedOpenedBroadcastFolders()
+                    : List.of();
+            if (selected.isEmpty()) {
+                broadcastBtn.setText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN_PROJECTS));
+                broadcastBtn.setForeground(UIManager.getColor("Button.foreground"));
+                broadcastBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+                broadcastBtn.setIcon(AppIcons.ARROW.getRotated(90, 11));
+                broadcastBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMD_EDITOR_MSG_SELECT_PROJECTS));
+            } else {
+                broadcastBtn.setText(I18nUtils.getString(
+                        I18nKeys.TERMINAL_BROADCAST_BTN_PROJECTS_COUNT, selected.size()));
+                broadcastBtn.setForeground(STATUS_CONNECTED_GREEN);
+                broadcastBtn.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+                broadcastBtn.setIcon(AppIcons.ARROW.getRotated(90, 11, STATUS_CONNECTED_GREEN));
+                broadcastBtn.setToolTipText(I18nUtils.getString(
+                        I18nKeys.TERMINAL_BROADCAST_TOOLTIP_PROJECTS, String.join(", ", selected)));
+            }
         } else {
-            broadcastBtn.setText(baseLabel);
+            broadcastBtn.setText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN));
             broadcastBtn.setForeground(UIManager.getColor("Button.foreground"));
             broadcastBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+            broadcastBtn.setIcon(AppIcons.ARROW.getRotated(90, 11));
             broadcastBtn.setToolTipText(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_TOOLTIP_OFF));
         }
         broadcastBtn.revalidate();
         broadcastBtn.repaint();
     }
 
-    private void sendCurrentCommand() {
-        SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
-        if (currentPanel == null || !currentPanel.isConnected()) {
+    void sendCurrentCommand() {
+        String cmd = commandInputField.getText().trim();
+        if (cmd.isEmpty()) {
             return;
         }
-        String cmd = commandInputField.getText().trim();
-        if (!cmd.isEmpty()) {
-            boolean broadcast = sessionManager.isKeyboardBroadcastEnabled();
-            SendCommandEvent.Target target = broadcast
-                    ? SendCommandEvent.Target.ALL_SESSIONS
-                    : SendCommandEvent.Target.CURRENT_SESSION;
+        SendCommandEvent.Target target = sessionManager.getBroadcastTarget();
+        if (target == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> targetFolders = sessionManager.getSelectedOpenedBroadcastFolders();
+            if (targetFolders.isEmpty()) {
+                ToastUtils.showWarning(mainWindow != null ? mainWindow : rootPanel,
+                        I18nUtils.getString(I18nKeys.CMD_EDITOR_MSG_SELECT_PROJECTS));
+                return;
+            }
             CommandExecutionContext ctx = executePipeline(cmd, target);
             if (ctx != null) {
-                if (broadcast) {
+                sessionManager.sendCommandToFolders(ctx.getProcessedCommand(), targetFolders);
+                if (historyRepository != null) {
+                    historyRepository.addHistory(ctx.getProcessedCommand());
+                }
+                if (historyPopup != null && historyPopup.isShowing()) {
+                    filterHistory();
+                }
+            }
+        } else {
+            SwingTerminalPanel currentPanel = sessionManager.getCurrentTerminalPanel();
+            if (currentPanel == null || !currentPanel.isConnected()) {
+                return;
+            }
+            CommandExecutionContext ctx = executePipeline(cmd, target);
+            if (ctx != null) {
+                if (target == SendCommandEvent.Target.ALL_SESSIONS) {
                     sessionManager.sendCommandToAll(ctx.getProcessedCommand());
                 } else {
                     sessionManager.sendCommandToCurrent(ctx.getProcessedCommand());
@@ -1759,12 +1897,12 @@ public class TerminalAreaController implements ThemeRefreshable {
                     filterHistory();
                 }
             }
-            if (clearAfterSend) {
-                commandInputField.setText("");
-            }
-            commandDraft = "";
-            historyNavIndex = -1;
         }
+        if (clearAfterSend) {
+            commandInputField.setText("");
+        }
+        commandDraft = "";
+        historyNavIndex = -1;
     }
 
     /**
@@ -2266,7 +2404,15 @@ public class TerminalAreaController implements ThemeRefreshable {
                 return;
             }
 
-            if (currentPanel.getTerminalConnection() != null) {
+            if (currentPanel.isReconnecting()) {
+                commandInputField.setEnabled(false);
+                connectionStatusBtn.setIcon(AppIcons.FLASH.get(AppIcons.SIZE_MEDIUM, STATUS_CONNECTING_YELLOW));
+                connectionStatusBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_TAB_CONNECTING));
+                TerminalPanel terminalPanel = currentPanel.getTerminalPanel();
+                if (terminalPanel != null) {
+                    terminalPanel.setCursorVisible(false);
+                }
+            } else if (currentPanel.getTerminalConnection() != null) {
                 ConnectionStatus status = currentPanel.getTerminalConnection().getStatus();
                 boolean connected = status == ConnectionStatus.CONNECTED;
                 if (status == ConnectionStatus.CONNECTED) {
@@ -2307,21 +2453,11 @@ public class TerminalAreaController implements ThemeRefreshable {
         });
     }
 
-    private void showTerminalOptions() {
-        if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
-            return;
-        }
+    JPopupMenu buildTerminalOptionsPopupMenu() {
         JPopupMenu popup = new JPopupMenu();
-        PopupMenuUtils.installToggleListener(popup, optionsBtn);
         JCheckBoxMenuItem clearItem = new JCheckBoxMenuItem(I18nUtils.getString(I18nKeys.CMDEDITOR_CLEAR_AFTER_SEND), clearAfterSend);
         clearItem.addActionListener(e -> clearAfterSend = clearItem.isSelected());
         popup.add(clearItem);
-
-        JCheckBoxMenuItem broadcastItem = new JCheckBoxMenuItem(
-                I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_MENU_ITEM),
-                sessionManager.isKeyboardBroadcastEnabled());
-        broadcastItem.addActionListener(e -> toggleKeyboardBroadcast());
-        popup.add(broadcastItem);
 
         ConfigRepository repo = AppContext.getService(ConfigRepository.class);
         AppConfig currentCfg = repo != null ? repo.loadConfig() : new AppConfig();
@@ -2378,7 +2514,15 @@ public class TerminalAreaController implements ThemeRefreshable {
         reconnectAllItem.setIcon(AppIcons.REFRESH.get(AppIcons.SIZE_SMALL));
         reconnectAllItem.addActionListener(e -> sessionManager.reconnectAllDisconnectedInCurrentFolder());
         popup.add(reconnectAllItem);
+        return popup;
+    }
 
+    private void showTerminalOptions() {
+        if (PopupMenuUtils.shouldBlockPopupReopen(optionsBtn)) {
+            return;
+        }
+        JPopupMenu popup = buildTerminalOptionsPopupMenu();
+        PopupMenuUtils.installToggleListener(popup, optionsBtn);
         popup.show(optionsBtn, 0, -popup.getPreferredSize().height);
     }
 

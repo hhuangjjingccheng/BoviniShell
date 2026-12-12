@@ -8,13 +8,17 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
+import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.ui.components.BroadcastTargetMenuFactory;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -43,7 +47,12 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import javax.swing.border.Border;
 
 /**
@@ -97,6 +106,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
     private boolean clearAfterSend = false;
     private boolean appendCR = true;
     private boolean isSearchVisible = false;
+    private SendCommandEvent.Target broadcastTarget = SendCommandEvent.Target.CURRENT_SESSION;
+    private final Set<String> selectedBroadcastFolders = new LinkedHashSet<>();
+    private Supplier<List<String>> openedFoldersSupplier;
+    private Function<String, Integer> folderSessionCountProvider;
 
     public CommandRepository getRepository() {
         if (repository == null && !Beans.isDesignTime()) {
@@ -451,12 +464,41 @@ public class CommandEditorPanel extends RoundedCardPanel {
 
         targetSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION),
-                I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS)
-        });
+                I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS),
+                I18nUtils.getString(I18nKeys.CMD_EDITOR_SELECTED_PROJECTS)
+        }) {
+            @Override
+            protected void showDropdownMenu() {
+                if (PopupMenuUtils.shouldBlockPopupReopen(this)) {
+                    return;
+                }
+                JPopupMenu menu = buildBroadcastTargetPopupMenu();
+                PopupMenuUtils.installToggleListener(menu, this);
+                Dimension menuPref = menu.getPreferredSize();
+                int btnWidth = getWidth() > 0 ? getWidth() : getPreferredSize().width;
+                int popupWidth = Math.max(btnWidth, Math.max(220, menuPref.width));
+                int menuHeight = menuPref.height;
+                menu.setPreferredSize(new Dimension(popupWidth, menuHeight));
+                int x = Math.min(0, btnWidth - popupWidth);
+                int y = -menuHeight - 2;
+                menu.show(this, x, y);
+            }
+        };
         targetSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.UP);
         targetSelectBtn.putClientProperty("JButton.buttonType", "toolBarButton");
         targetSelectBtn.putClientProperty(FlatClientProperties.STYLE, null);
         targetSelectBtn.setIconTextGap(4);
+        targetSelectBtn.addSelectionListener(selected -> {
+            int idx = targetSelectBtn.getSelectedIndex();
+            if (idx == 1) {
+                broadcastTarget = SendCommandEvent.Target.ALL_SESSIONS;
+            } else if (idx == 2) {
+                broadcastTarget = SendCommandEvent.Target.FOLDER_SESSIONS;
+            } else {
+                broadcastTarget = SendCommandEvent.Target.CURRENT_SESSION;
+            }
+            updateTargetSelectButtonDisplay();
+        });
 
         sendBtn = new JButton(I18nUtils.getString(I18nKeys.CMDEDITOR_SEND));
         sendBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -563,6 +605,8 @@ public class CommandEditorPanel extends RoundedCardPanel {
                         this.appendCR = event.getConfig().isAppendCR();
                     }
                 }));
+        EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class,
+                event -> SwingUtilities.invokeLater(this::updateTargetSelectButtonDisplay));
     }
 
     /**
@@ -1084,9 +1128,9 @@ public class CommandEditorPanel extends RoundedCardPanel {
     }
 
     /**
-     * 发送指令到目标会话
+     * 发送指令到目标会话（支持当前会话、全部会话以及多选已打开项目广播）
      */
-    private void sendCommands() {
+    void sendCommands() {
         String code = commandTextArea.getText();
         if (code == null || code.trim().isEmpty()) {
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.CMDEDITOR_MSG_EMPTY_CONTENT));
@@ -1097,12 +1141,179 @@ public class CommandEditorPanel extends RoundedCardPanel {
                 code += "\r";
             }
         }
-        SendCommandEvent.Target target = targetSelectBtn.getSelectedIndex() == 1 ?
-                SendCommandEvent.Target.ALL_SESSIONS : SendCommandEvent.Target.CURRENT_SESSION;
-        EventBusManager.post(new SendCommandEvent(code, target));
+        if (broadcastTarget == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> targetFolders = getSelectedOpenedBroadcastFolders();
+            if (targetFolders.isEmpty()) {
+                ToastUtils.showWarning(this, I18nUtils.getString(I18nKeys.CMD_EDITOR_MSG_SELECT_PROJECTS));
+                return;
+            }
+            EventBusManager.post(new SendCommandEvent(code, SendCommandEvent.Target.FOLDER_SESSIONS, targetFolders));
+        } else if (broadcastTarget == SendCommandEvent.Target.ALL_SESSIONS) {
+            EventBusManager.post(new SendCommandEvent(code, SendCommandEvent.Target.ALL_SESSIONS));
+        } else {
+            EventBusManager.post(new SendCommandEvent(code, SendCommandEvent.Target.CURRENT_SESSION));
+        }
         if (clearAfterSend) {
             commandTextArea.setText("");
         }
+    }
+
+    /**
+     * 构建「发送到」三级广播模式及已打开项目多选弹出菜单。
+     */
+    JPopupMenu buildBroadcastTargetPopupMenu() {
+        List<String> openedFolders = getOpenedFolders();
+        pruneSelectedBroadcastFolders(openedFolders);
+        return BroadcastTargetMenuFactory.build(new BroadcastTargetMenuFactory.Config(
+                () -> broadcastTarget,
+                target -> broadcastTarget = target != null ? target : SendCommandEvent.Target.CURRENT_SESSION,
+                this::getOpenedFolders,
+                this::getSelectedOpenedBroadcastFolders,
+                (folder, selected) -> {
+                    if (selected) {
+                        selectedBroadcastFolders.add(folder);
+                    } else {
+                        selectedBroadcastFolders.remove(folder);
+                    }
+                },
+                folders -> {
+                    selectedBroadcastFolders.clear();
+                    if (folders != null) {
+                        selectedBroadcastFolders.addAll(folders);
+                    }
+                },
+                this::resolveActiveFolderName,
+                this::getFolderSessionCount,
+                this::updateTargetSelectButtonDisplay
+        ));
+    }
+
+    public SendCommandEvent.Target getBroadcastTarget() {
+        return broadcastTarget;
+    }
+
+    public void selectBroadcastTarget(SendCommandEvent.Target target) {
+        this.broadcastTarget = target != null ? target : SendCommandEvent.Target.CURRENT_SESSION;
+        if (this.broadcastTarget == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> opened = getOpenedFolders();
+            pruneSelectedBroadcastFolders(opened);
+            if (selectedBroadcastFolders.isEmpty() && !opened.isEmpty()) {
+                String active = resolveActiveFolderName();
+                selectedBroadcastFolders.add(opened.contains(active) ? active : opened.get(0));
+            }
+        }
+        updateTargetSelectButtonDisplay();
+    }
+
+    public void setSelectedBroadcastFolders(Collection<String> folders) {
+        selectedBroadcastFolders.clear();
+        if (folders != null) {
+            for (String f : folders) {
+                if (f != null && !f.isBlank()) {
+                    selectedBroadcastFolders.add(f.trim());
+                }
+            }
+        }
+        updateTargetSelectButtonDisplay();
+    }
+
+    public List<String> getSelectedOpenedBroadcastFolders() {
+        List<String> opened = getOpenedFolders();
+        pruneSelectedBroadcastFolders(opened);
+        List<String> ordered = new ArrayList<>();
+        for (String folder : opened) {
+            if (selectedBroadcastFolders.contains(folder)) {
+                ordered.add(folder);
+            }
+        }
+        return ordered;
+    }
+
+    void setOpenedFoldersSupplierForTesting(Supplier<List<String>> supplier,
+                                            Function<String, Integer> sessionCountProvider) {
+        this.openedFoldersSupplier = supplier;
+        this.folderSessionCountProvider = sessionCountProvider;
+        updateTargetSelectButtonDisplay();
+    }
+
+    private List<String> getOpenedFolders() {
+        if (openedFoldersSupplier != null) {
+            List<String> supplied = openedFoldersSupplier.get();
+            if (supplied != null && !supplied.isEmpty()) {
+                return new ArrayList<>(supplied);
+            }
+        }
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null
+                && mainWindow.getTerminalAreaController().getModel() != null) {
+            TerminalModel model = mainWindow.getTerminalAreaController().getModel();
+            List<String> opened = model.getOpenedFolders();
+            if (opened != null && !opened.isEmpty()) {
+                return new ArrayList<>(opened);
+            }
+        }
+        return List.of(AppConstants.DEFAULT_FOLDER);
+    }
+
+    private String resolveActiveFolderName() {
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+            String active = mainWindow.getTerminalAreaController().getCurrentFolder();
+            if (active != null && !active.isBlank()) {
+                return active;
+            }
+        }
+        return AppConstants.DEFAULT_FOLDER;
+    }
+
+    private int getFolderSessionCount(String folderName) {
+        if (folderSessionCountProvider != null) {
+            Integer count = folderSessionCountProvider.apply(folderName);
+            return count != null ? Math.max(0, count) : 0;
+        }
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null
+                && mainWindow.getTerminalAreaController().getModel() != null) {
+            List<TerminalTab> tabs = mainWindow.getTerminalAreaController().getModel()
+                    .getFolderTabsMap().get(folderName);
+            if (tabs == null) {
+                return 0;
+            }
+            int count = 0;
+            for (TerminalTab tab : tabs) {
+                if (tab != null && !tab.isFileTab()) {
+                    count++;
+                }
+            }
+            return count;
+        }
+        return 0;
+    }
+
+    private void pruneSelectedBroadcastFolders(List<String> openedFolders) {
+        selectedBroadcastFolders.retainAll(openedFolders);
+    }
+
+    private void updateTargetSelectButtonDisplay() {
+        if (targetSelectBtn == null) {
+            return;
+        }
+        if (broadcastTarget == SendCommandEvent.Target.ALL_SESSIONS) {
+            targetSelectBtn.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS));
+            targetSelectBtn.setToolTipText(null);
+        } else if (broadcastTarget == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> selected = getSelectedOpenedBroadcastFolders();
+            if (selected.isEmpty()) {
+                targetSelectBtn.setText(I18nUtils.getString(I18nKeys.CMD_EDITOR_SELECTED_PROJECTS));
+                targetSelectBtn.setToolTipText(I18nUtils.getString(I18nKeys.CMD_EDITOR_MSG_SELECT_PROJECTS));
+            } else {
+                targetSelectBtn.setText(I18nUtils.getString(I18nKeys.CMD_EDITOR_SELECTED_PROJECTS_COUNT, selected.size()));
+                targetSelectBtn.setToolTipText(I18nUtils.getString(
+                        I18nKeys.CMD_EDITOR_TOOLTIP_SELECTED_PROJECTS, String.join(", ", selected)));
+            }
+        } else {
+            targetSelectBtn.setText(I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION));
+            targetSelectBtn.setToolTipText(null);
+        }
+        targetSelectBtn.revalidate();
+        targetSelectBtn.repaint();
     }
 
     /**

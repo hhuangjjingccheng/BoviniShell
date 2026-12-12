@@ -43,14 +43,17 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
  * Swing 版本的终端会话管理器。
@@ -65,7 +68,8 @@ public class TerminalSessionManager {
     private final JTabbedPane terminalTabbedPane;
     private final MainWindow mainWindow;
     private final ConnectionManager connectionManager;
-    private volatile boolean keyboardBroadcastEnabled = false;
+    private volatile SendCommandEvent.Target broadcastTarget = SendCommandEvent.Target.CURRENT_SESSION;
+    private final Set<String> selectedBroadcastFolders = new CopyOnWriteArraySet<>();
 
     public TerminalSessionManager(TerminalModel model, JTabbedPane terminalTabbedPane, MainWindow mainWindow) {
         this(model, terminalTabbedPane, mainWindow, AppContext.getService(ConnectionManager.class));
@@ -914,29 +918,137 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 判断当前是否开启了多终端实时键盘广播
+     * 获取当前终端广播目标模式（当前会话 / 全部会话 / 指定项目）
+     */
+    public SendCommandEvent.Target getBroadcastTarget() {
+        return broadcastTarget;
+    }
+
+    /**
+     * 设置终端广播目标模式
+     */
+    public void setBroadcastTarget(SendCommandEvent.Target target) {
+        this.broadcastTarget = target != null ? target : SendCommandEvent.Target.CURRENT_SESSION;
+    }
+
+    /**
+     * 勾选或取消勾选指定项目的广播目标
+     */
+    public void setBroadcastFolderSelected(String folderName, boolean selected) {
+        if (folderName == null || folderName.isBlank()) {
+            return;
+        }
+        String trimmed = folderName.trim();
+        if (selected) {
+            selectedBroadcastFolders.add(trimmed);
+        } else {
+            selectedBroadcastFolders.remove(trimmed);
+        }
+    }
+
+    /**
+     * 批量替换指定项目广播目标集合
+     */
+    public void setSelectedBroadcastFolders(Collection<String> folders) {
+        selectedBroadcastFolders.clear();
+        if (folders != null) {
+            for (String f : folders) {
+                if (f != null && !f.isBlank()) {
+                    selectedBroadcastFolders.add(f.trim());
+                }
+            }
+        }
+    }
+
+    /**
+     * 项目重命名时同步更新已勾选的广播目标名称
+     */
+    public void renameBroadcastFolder(String oldName, String newName) {
+        if (oldName == null || newName == null || oldName.isBlank() || newName.isBlank()) {
+            return;
+        }
+        if (selectedBroadcastFolders.remove(oldName)) {
+            selectedBroadcastFolders.add(newName.trim());
+        }
+    }
+
+    /**
+     * 清理已被关闭的已选广播项目
+     */
+    public void pruneSelectedBroadcastFolders() {
+        List<String> opened = model != null ? model.getOpenedFolders() : List.of();
+        selectedBroadcastFolders.retainAll(opened);
+    }
+
+    /**
+     * 获取按已打开顺序排列且当前仍处于打开状态的已选广播项目列表
+     */
+    public List<String> getSelectedOpenedBroadcastFolders() {
+        List<String> opened = model != null ? model.getOpenedFolders() : List.of();
+        selectedBroadcastFolders.retainAll(opened);
+        List<String> ordered = new ArrayList<>();
+        for (String folder : opened) {
+            if (selectedBroadcastFolders.contains(folder)) {
+                ordered.add(folder);
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * 判断当前是否处于广播激活状态（全部会话，或指定项目且至少选中 1 个已打开项目）
      */
     public boolean isKeyboardBroadcastEnabled() {
-        return keyboardBroadcastEnabled;
+        SendCommandEvent.Target target = this.broadcastTarget;
+        if (target == SendCommandEvent.Target.ALL_SESSIONS) {
+            return true;
+        }
+        if (target == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            return !getSelectedOpenedBroadcastFolders().isEmpty();
+        }
+        return false;
     }
 
     /**
-     * 设置多终端实时键盘广播开关状态
+     * 快捷开关多终端实时键盘广播（兼容旧调用：true 切换为全部会话，false 切回当前会话）
      */
     public void setKeyboardBroadcastEnabled(boolean enabled) {
-        this.keyboardBroadcastEnabled = enabled;
+        this.broadcastTarget = enabled
+                ? SendCommandEvent.Target.ALL_SESSIONS
+                : SendCommandEvent.Target.CURRENT_SESSION;
     }
 
     /**
-     * 将源终端的实时键盘输入字节同步广播至当前项目下的所有其他活动终端
+     * 将源终端的实时键盘输入字节按当前广播目标（全部会话 / 指定多个已打开项目）同步广播至其他活动终端
      */
     public void broadcastRawInputFrom(TerminalTab sourceTab, byte[] bytes) {
-        if (!keyboardBroadcastEnabled || bytes == null || bytes.length == 0) {
+        if (bytes == null || bytes.length == 0) {
+            return;
+        }
+        SendCommandEvent.Target target = this.broadcastTarget;
+        if (target == SendCommandEvent.Target.CURRENT_SESSION) {
+            return;
+        }
+        if (target == SendCommandEvent.Target.FOLDER_SESSIONS) {
+            List<String> targetFolders = getSelectedOpenedBroadcastFolders();
+            if (targetFolders.isEmpty()) {
+                return;
+            }
+            for (String folderName : targetFolders) {
+                broadcastRawBytesToFolder(folderName, sourceTab, bytes);
+            }
             return;
         }
         String folderName = sourceTab != null ? getFolderForTab(sourceTab) : model.getCurrentFolder();
+        broadcastRawBytesToFolder(folderName, sourceTab, bytes);
+    }
+
+    private void broadcastRawBytesToFolder(String folderName, TerminalTab sourceTab, byte[] bytes) {
+        if (folderName == null) {
+            return;
+        }
         List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
-        if (folderTabs == null || folderTabs.size() < 2) {
+        if (folderTabs == null || folderTabs.isEmpty()) {
             return;
         }
         for (TerminalTab targetTab : folderTabs) {
@@ -983,7 +1095,7 @@ public class TerminalSessionManager {
         SwingTerminalPanel panel = getCurrentTerminalPanel();
         if (panel != null) {
             panel.sendCommand(command);
-        } else {
+        } else if (!GraphicsEnvironment.isHeadless()) {
             JOptionPane.showMessageDialog(terminalTabbedPane,
                     I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
                     I18nUtils.getString(I18nKeys.COMMON_INFO),
@@ -1003,12 +1115,50 @@ public class TerminalSessionManager {
                     tab.getTerminalPanel().sendCommand(command);
                 }
             }
-        } else {
+        } else if (!GraphicsEnvironment.isHeadless()) {
             JOptionPane.showMessageDialog(terminalTabbedPane,
                     I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
                     I18nUtils.getString(I18nKeys.COMMON_INFO),
                     JOptionPane.WARNING_MESSAGE);
         }
+    }
+
+    /**
+     * 发送命令到指定的一个或多个已打开项目下的所有活动终端会话
+     *
+     * @param command     要发送的命令内容
+     * @param folderNames 目标项目名称集合（自动去重保序）
+     * @return 实际投递命令的终端会话数量
+     */
+    public int sendCommandToFolders(String command, Collection<String> folderNames) {
+        Set<String> uniqueFolders = new LinkedHashSet<>();
+        if (folderNames != null) {
+            for (String name : folderNames) {
+                if (name != null && !name.isBlank()) {
+                    uniqueFolders.add(name.trim());
+                }
+            }
+        }
+        int sentCount = 0;
+        for (String folderName : uniqueFolders) {
+            List<TerminalTab> folderTabs = model.getFolderTabsMap().get(folderName);
+            if (folderTabs == null || folderTabs.isEmpty()) {
+                continue;
+            }
+            for (TerminalTab tab : folderTabs) {
+                if (tab != null && !tab.isFileTab() && tab.getTerminalPanel() != null) {
+                    tab.getTerminalPanel().sendCommand(command);
+                    sentCount++;
+                }
+            }
+        }
+        if (sentCount == 0 && !GraphicsEnvironment.isHeadless()) {
+            JOptionPane.showMessageDialog(terminalTabbedPane,
+                    I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
+                    I18nUtils.getString(I18nKeys.COMMON_INFO),
+                    JOptionPane.WARNING_MESSAGE);
+        }
+        return sentCount;
     }
 
     /**
@@ -1036,14 +1186,15 @@ public class TerminalSessionManager {
             return;
         }
         SwingTerminalPanel terminalPanel = tab.getTerminalPanel();
-        if (terminalPanel == null) {
+        if (terminalPanel == null || terminalPanel.isReconnecting()) {
             return;
         }
         SshService previousSshService = tab.getSshService();
         tab.setConnected(false);
 
-        // 关键步骤1：先优雅停止旧终端会话并关闭旧管道流，让旧 EmulatorTask 安全退出
+        // 关键步骤1：先标记重连状态并异步释放旧终端管道流，绝不阻塞 Swing EDT
         terminalPanel.prepareForReconnect();
+        EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
 
         // 通过连接管理器统一重新发起连接
         CompletableFuture<TerminalConnection> connectFuture;

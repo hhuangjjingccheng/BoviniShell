@@ -291,7 +291,7 @@ public class DropdownSelectButton<T> extends JButton {
         }
     }
 
-    private void showDropdownMenu() {
+    protected void showDropdownMenu() {
         if (PopupMenuUtils.shouldBlockPopupReopen(this)) {
             return;
         }
@@ -341,7 +341,7 @@ public class DropdownSelectButton<T> extends JButton {
         menu.show(this, 0, y);
     }
 
-    private Point getLocationOnScreenSafe() {
+    protected Point getLocationOnScreenSafe() {
         try {
             if (isShowing()) {
                 return getLocationOnScreen();

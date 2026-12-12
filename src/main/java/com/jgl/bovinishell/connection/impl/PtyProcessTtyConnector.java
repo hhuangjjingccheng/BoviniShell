@@ -4,6 +4,7 @@ import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.TtyConnector;
 import com.pty4j.PtyProcess;
 import com.pty4j.WinSize;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.CommandExecutedEvent;
 import org.slf4j.Logger;
@@ -11,6 +12,7 @@ import org.slf4j.LoggerFactory;
 
 import java.awt.Dimension;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -29,6 +31,7 @@ public class PtyProcessTtyConnector implements TtyConnector {
 
     private final PtyProcess ptyProcess;
     private final String name;
+    private final InputStream rawInputStream;
     private final InputStreamReader reader;
     private final OutputStream writer;
     private static final int MAX_COMMAND_BUF_LENGTH = 8192;
@@ -41,7 +44,8 @@ public class PtyProcessTtyConnector implements TtyConnector {
     public PtyProcessTtyConnector(String name, PtyProcess ptyProcess) {
         this.name = name != null ? name : "Local Terminal";
         this.ptyProcess = Objects.requireNonNull(ptyProcess, "ptyProcess must not be null");
-        this.reader = new InputStreamReader(ptyProcess.getInputStream(), StandardCharsets.UTF_8);
+        this.rawInputStream = ptyProcess.getInputStream();
+        this.reader = new InputStreamReader(this.rawInputStream, StandardCharsets.UTF_8);
         this.writer = ptyProcess.getOutputStream();
         this.isConnected = true;
     }
@@ -154,32 +158,54 @@ public class PtyProcessTtyConnector implements TtyConnector {
         }
         log.info("PtyProcessTtyConnector.close() called for {}", name);
         markDisconnected();
-        try {
-            if (writer != null) {
-                writer.close();
-            }
-        } catch (Exception e) {
-            log.trace("关闭 PTY writer 异常: {}", e.getMessage());
-        }
-        try {
-            if (reader != null) {
-                reader.close();
-            }
-        } catch (Exception e) {
-            log.trace("关闭 PTY reader 异常: {}", e.getMessage());
-        }
-        if (ptyProcess != null && ptyProcess.isAlive()) {
-            try {
-                // 优雅递归终止子进程树，防止后台命令成为僵尸孤儿进程
-                ptyProcess.descendants().forEach(ProcessHandle::destroy);
-                ptyProcess.destroy();
-            } catch (Exception e) {
-                log.debug("Failed to destroy child processes gracefully, forcing: {}", e.getMessage());
+
+        // 必须先终止子进程并关闭底层 rawInputStream 解除 reader.read() 阻塞，再异步关闭 InputStreamReader，
+        // 避免在 EDT 上调用 reader.close() 时与阻塞读线程争夺 StreamDecoder.lock 导致界面永久卡死。
+        Runnable closeTask = () -> {
+            if (ptyProcess != null && ptyProcess.isAlive()) {
                 try {
-                    ptyProcess.destroyForcibly();
-                } catch (Exception ex) {
-                    log.trace("强制销毁 PTY 进程异常: {}", ex.getMessage());
+                    // 优雅递归终止子进程树，防止后台命令成为僵尸孤儿进程
+                    ptyProcess.descendants().forEach(ProcessHandle::destroy);
+                    ptyProcess.destroy();
+                } catch (Exception e) {
+                    log.debug("Failed to destroy child processes gracefully, forcing: {}", e.getMessage());
+                    try {
+                        ptyProcess.destroyForcibly();
+                    } catch (Exception ex) {
+                        log.trace("强制销毁 PTY 进程异常: {}", ex.getMessage());
+                    }
                 }
+            }
+            try {
+                if (rawInputStream != null) {
+                    rawInputStream.close();
+                }
+            } catch (Exception e) {
+                log.trace("关闭 PTY rawInputStream 异常: {}", e.getMessage());
+            }
+            try {
+                if (writer != null) {
+                    writer.close();
+                }
+            } catch (Exception e) {
+                log.trace("关闭 PTY writer 异常: {}", e.getMessage());
+            }
+            try {
+                if (reader != null) {
+                    reader.close();
+                }
+            } catch (Exception e) {
+                log.trace("关闭 PTY reader 异常: {}", e.getMessage());
+            }
+        };
+
+        if (AppExecutors.isShuttingDown()) {
+            closeTask.run();
+        } else {
+            try {
+                AppExecutors.virtualExecutor().execute(closeTask);
+            } catch (RuntimeException ignored) {
+                closeTask.run();
             }
         }
     }

@@ -4,16 +4,24 @@ import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jediterm.core.util.TermSize;
 import com.jediterm.terminal.TtyConnector;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.ConnectionManager;
+import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JCheckBox;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import java.awt.Component;
+import java.awt.Container;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -182,6 +190,133 @@ class LiveBroadcastAndReconnectTest {
         } finally {
             panel.close();
         }
+    }
+
+    @Test
+    @DisplayName("验证终端底栏广播按钮支持三级模式与多选已打开项目（实时键盘输入与底栏命令同步生效）")
+    void testTerminalBroadcastButtonMultiProjectSelectionAndRouting() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionManager = controller.getSessionManager();
+
+        model.openFolder("和亿");
+        model.openFolder("大放厥词成");
+
+        SessionConfig cfgDefault = new SessionConfig();
+        cfgDefault.setName("Default-01");
+        cfgDefault.setHost("192.0.2.11");
+        cfgDefault.setFolderName(AppConstants.DEFAULT_FOLDER);
+
+        SessionConfig cfgHeYi = new SessionConfig();
+        cfgHeYi.setName("HeYi-01");
+        cfgHeYi.setHost("192.0.2.12");
+        cfgHeYi.setFolderName("和亿");
+
+        SessionConfig cfgOther = new SessionConfig();
+        cfgOther.setName("Other-01");
+        cfgOther.setHost("192.0.2.13");
+        cfgOther.setFolderName("大放厥词成");
+
+        RecordingTtyConnector connDefault = new RecordingTtyConnector(true);
+        RecordingTtyConnector connHeYi = new RecordingTtyConnector(true);
+        RecordingTtyConnector connOther = new RecordingTtyConnector(true);
+
+        SwingTerminalPanel panelDefault = new SwingTerminalPanel(cfgDefault, null, connDefault);
+        SwingTerminalPanel panelHeYi = new SwingTerminalPanel(cfgHeYi, null, connHeYi);
+        SwingTerminalPanel panelOther = new SwingTerminalPanel(cfgOther, null, connOther);
+
+        TerminalTab tabDefault = new TerminalTab(1, "Default-01", cfgDefault, panelDefault);
+        TerminalTab tabHeYi = new TerminalTab(1, "HeYi-01", cfgHeYi, panelHeYi);
+        TerminalTab tabOther = new TerminalTab(1, "Other-01", cfgOther, panelOther);
+
+        panelDefault.setRawInputBroadcastListener(bytes -> sessionManager.broadcastRawInputFrom(tabDefault, bytes));
+        panelHeYi.setRawInputBroadcastListener(bytes -> sessionManager.broadcastRawInputFrom(tabHeYi, bytes));
+        panelOther.setRawInputBroadcastListener(bytes -> sessionManager.broadcastRawInputFrom(tabOther, bytes));
+
+        model.addTabToFolder(AppConstants.DEFAULT_FOLDER, tabDefault);
+        model.addTabToFolder("和亿", tabHeYi);
+        model.addTabToFolder("大放厥词成", tabOther);
+
+        try {
+            // 1. 构建终端底栏广播菜单并验证 3 个已打开项目复选框
+            JPopupMenu popup = controller.buildBroadcastTargetPopupMenu();
+            List<JCheckBox> checkBoxes = collectFolderCheckBoxes(popup);
+            assertEquals(3, checkBoxes.size(), "终端广播菜单应列出全部 3 个已打开项目");
+
+            // 2. 勾选「default」与「和亿」，不勾选「大放厥词成」
+            for (JCheckBox cb : checkBoxes) {
+                String folder = (String) cb.getClientProperty("folderName");
+                if (AppConstants.DEFAULT_FOLDER.equals(folder) || "和亿".equals(folder)) {
+                    cb.doClick();
+                }
+            }
+            assertEquals(SendCommandEvent.Target.FOLDER_SESSIONS, sessionManager.getBroadcastTarget());
+            assertEquals(List.of(AppConstants.DEFAULT_FOLDER, "和亿"),
+                    sessionManager.getSelectedOpenedBroadcastFolders());
+            assertTrue(sessionManager.isKeyboardBroadcastEnabled());
+            assertEquals(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN_PROJECTS_COUNT, 2),
+                    controller.getBroadcastBtn().getText());
+
+            // 3. 在 default 终端实时键入应同步广播至「和亿」，而不影响未勾选的「大放厥词成」
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    panelDefault.getTerminalWidget().getTtyConnector().write("whoami\r");
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+            assertEquals("whoami\r", connDefault.getRecordedText(), "源终端应写入一次");
+            assertEquals("whoami\r", connHeYi.getRecordedText(), "已勾选项目「和亿」应收到实时广播");
+            assertEquals("", connOther.getRecordedText(), "未勾选项目「大放厥词成」不应收到实时广播");
+
+            connDefault.reset();
+            connHeYi.reset();
+            connOther.reset();
+
+            // 4. 底部命令栏回车发送应仅路由到已勾选的「default」与「和亿」
+            controller.getCommandInputField().setText("hostname");
+            controller.sendCurrentCommand();
+            assertTrue(connDefault.getRecordedText().contains("hostname"), "已勾选项目 default 应收到命令栏命令");
+            assertTrue(connHeYi.getRecordedText().contains("hostname"), "已勾选项目 和亿 应收到命令栏命令");
+            assertEquals("", connOther.getRecordedText(), "未勾选项目 大放厥词成 不应收到命令栏命令");
+
+            // 5. 关闭已选项目「和亿」后自动裁剪选中集并更新按钮计数
+            model.closeFolder("和亿");
+            controller.syncBroadcastTargetState();
+            assertEquals(List.of(AppConstants.DEFAULT_FOLDER), sessionManager.getSelectedOpenedBroadcastFolders());
+            assertEquals(I18nUtils.getString(I18nKeys.TERMINAL_BROADCAST_BTN_PROJECTS_COUNT, 1),
+                    controller.getBroadcastBtn().getText());
+        } finally {
+            panelDefault.close();
+            panelHeYi.close();
+            panelOther.close();
+        }
+    }
+
+    @Test
+    @DisplayName("验证终端底栏「选项」菜单已移除冗余的「多终端实时键盘广播」条目")
+    void testTerminalOptionsMenuRemovesLegacyKeyboardBroadcastItem() {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        JPopupMenu optionsMenu = controller.buildTerminalOptionsPopupMenu();
+        for (Component comp : optionsMenu.getComponents()) {
+            if (comp instanceof JMenuItem item) {
+                String text = item.getText() != null ? item.getText() : "";
+                assertFalse(text.contains("多终端实时键盘广播") || text.contains("Live Multi-Terminal Keyboard Broadcast"),
+                        "选项菜单中不应再保留多终端实时键盘广播条目，实际出现: " + text);
+            }
+        }
+    }
+
+    private static List<JCheckBox> collectFolderCheckBoxes(Container root) {
+        List<JCheckBox> result = new ArrayList<>();
+        for (Component comp : root.getComponents()) {
+            if (comp instanceof JCheckBox cb && cb.getClientProperty("folderName") != null) {
+                result.add(cb);
+            } else if (comp instanceof Container child) {
+                result.addAll(collectFolderCheckBoxes(child));
+            }
+        }
+        return result;
     }
 
     /**

@@ -1835,18 +1835,19 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     }
 
     /**
-     * 重连前准备：提前释放旧连接与停止终端运行会话，防止多线程竞争死锁与重连闪烁
+     * 重连前准备：在 EDT 上仅做状态切换与模拟器中断，将旧连接/管道释放全部卸载至虚拟线程异步执行，
+     * 彻底杜绝点击重连闪电图标时在 EDT 上发生流关闭阻塞或死锁。
      */
     public void prepareForReconnect() {
         this.reconnecting = true;
         SwingUtilities.invokeLater(this::repaint);
-        if (this.ttyConnector != null) {
-            try {
-                this.ttyConnector.close();
-            } catch (Exception e) {
-                log.trace("重连准备关闭 ttyConnector 异常: {}", e.getMessage());
-            }
-        }
+        TtyConnector oldConnector = this.ttyConnector;
+        TerminalConnection oldConnection = this.terminalConnection;
+        SshService oldSshService = this.sshService;
+        this.ttyConnector = null;
+        this.terminalConnection = null;
+        this.sshService = null;
+
         if (this.jediTermWidget != null) {
             try {
                 this.jediTermWidget.stop();
@@ -1854,18 +1855,45 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 log.trace("重连准备停止 jediTermWidget 异常: {}", e.getMessage());
             }
         }
-        if (this.terminalConnection != null) {
-            try {
-                this.terminalConnection.disconnect();
-            } catch (Exception e) {
-                log.trace("重连准备断开 terminalConnection 异常: {}", e.getMessage());
-            }
+        teardownPreviousResourcesAsync(oldConnector, oldConnection, oldSshService);
+    }
+
+    private void teardownPreviousResourcesAsync(TtyConnector oldConnector,
+                                                TerminalConnection oldConnection,
+                                                SshService oldSshService) {
+        if (oldConnector == null && oldConnection == null && oldSshService == null) {
+            return;
         }
-        if (this.sshService != null) {
+        Runnable teardownTask = () -> {
+            if (oldConnector != null) {
+                try {
+                    oldConnector.close();
+                } catch (Exception e) {
+                    log.trace("异步关闭旧 ttyConnector 异常: {}", e.getMessage());
+                }
+            }
+            if (oldConnection != null) {
+                try {
+                    oldConnection.disconnect();
+                } catch (Exception e) {
+                    log.trace("异步断开旧 terminalConnection 异常: {}", e.getMessage());
+                }
+            }
+            if (oldSshService != null) {
+                try {
+                    oldSshService.disconnect();
+                } catch (Exception e) {
+                    log.trace("异步断开旧 sshService 异常: {}", e.getMessage());
+                }
+            }
+        };
+        if (AppExecutors.isShuttingDown()) {
+            teardownTask.run();
+        } else {
             try {
-                this.sshService.disconnect();
-            } catch (Exception e) {
-                log.trace("重连准备断开 sshService 异常: {}", e.getMessage());
+                AppExecutors.virtualExecutor().execute(teardownTask);
+            } catch (RuntimeException ignored) {
+                teardownTask.run();
             }
         }
     }
@@ -1876,14 +1904,13 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
      * @param newConnection 新建立的终端连接策略实例
      */
     public void reconnect(TerminalConnection newConnection) {
-        if (this.terminalConnection != null && this.terminalConnection != newConnection) {
-            try {
-                this.terminalConnection.disconnect();
-            } catch (Exception e) {
-                log.trace("断开旧 terminalConnection 异常: {}", e.getMessage());
-            }
-        }
+        TerminalConnection oldConnection = (this.terminalConnection != null && this.terminalConnection != newConnection)
+                ? this.terminalConnection
+                : null;
         this.terminalConnection = newConnection;
+        if (oldConnection != null) {
+            teardownPreviousResourcesAsync(null, oldConnection, null);
+        }
         if (newConnection != null && newConnection.getNativeHandle() instanceof SerialConnection serialConn) {
             if (this.serialControlStrip == null) {
                 this.serialControlStrip = new SerialControlStripPanel(serialConn);
@@ -1906,23 +1933,18 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
      * @param newConnector  新建立的 TTY 连接器
      */
     public void reconnect(SshService newSshService, TtyConnector newConnector) {
-        if (this.sshService != null && this.sshService != newSshService) {
-            try {
-                this.sshService.disconnect();
-            } catch (Exception e) {
-                log.trace("断开旧 sshService 异常: {}", e.getMessage());
-            }
-        }
-        if (this.ttyConnector != null && this.ttyConnector != newConnector) {
-            try {
-                this.ttyConnector.close();
-            } catch (Exception e) {
-                log.trace("关闭旧 ttyConnector 异常: {}", e.getMessage());
-            }
-        }
+        SshService oldSsh = (this.sshService != null && this.sshService != newSshService)
+                ? this.sshService
+                : null;
+        TtyConnector oldConnector = (this.ttyConnector != null && this.ttyConnector != newConnector)
+                ? this.ttyConnector
+                : null;
         this.sshService = newSshService;
         this.ttyConnector = newConnector;
         this.reconnecting = false;
+        if (oldConnector != null || oldSsh != null) {
+            teardownPreviousResourcesAsync(oldConnector, null, oldSsh);
+        }
         if (autocompleteController != null) {
             autocompleteController.reset();
             autocompleteController.dismiss();

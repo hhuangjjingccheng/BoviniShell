@@ -265,8 +265,11 @@ public class ProjectTabBarPanel extends JPanel implements ThemeRefreshable {
 
     private void closeProjectTab(String folder, String currentFolder) {
         model.closeFolder(folder);
-        if (mainWindow != null && mainWindow.getTerminalAreaController() != null && mainWindow.getTerminalAreaController().getSessionManager() != null) {
-            mainWindow.getTerminalAreaController().getSessionManager().closeFolderTerminals(folder);
+        if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+            if (mainWindow.getTerminalAreaController().getSessionManager() != null) {
+                mainWindow.getTerminalAreaController().getSessionManager().closeFolderTerminals(folder);
+            }
+            mainWindow.getTerminalAreaController().syncBroadcastTargetState();
         }
         if (folder.equals(currentFolder)) {
             String nextFolder = AppConstants.DEFAULT_FOLDER;

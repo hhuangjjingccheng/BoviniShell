@@ -9,13 +9,19 @@ import com.google.inject.Injector;
 import com.google.inject.name.Names;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
+import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.model.CommandItem;
+import com.jgl.bovinishell.model.TerminalModel;
+import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
@@ -31,7 +37,10 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -368,6 +377,117 @@ class CommandEditorPanelTest {
             ThemeUtils.resetThemeOverride();
             FlatDarkLaf.setup();
         }
+    }
+
+    @Test
+    @DisplayName("验证命令编辑器新增「指定项目」多选广播模式，可选择一个或多个已打开项目并正确派发事件")
+    void testMultiProjectBroadcastSelectionAndDispatch() {
+        List<String> opened = new ArrayList<>(List.of("default", "和亿", "大放厥词成"));
+        Map<String, Integer> counts = Map.of("default", 2, "和亿", 1, "大放厥词成", 3);
+        panel.setOpenedFoldersSupplierForTesting(() -> opened, folder -> counts.getOrDefault(folder, 0));
+
+        // 1. 构建「发送到」弹出菜单，验证包含 3 种广播模式及全部 3 个已打开项目复选框
+        JPopupMenu popup = panel.buildBroadcastTargetPopupMenu();
+        List<JCheckBox> projectCheckBoxes = collectCheckBoxes(popup);
+        assertEquals(3, projectCheckBoxes.size(), "弹出菜单应列出全部 3 个已打开项目的复选框");
+
+        // 2. 多选「default」与「和亿」两个项目（不勾选「大放厥词成」）
+        for (JCheckBox cb : projectCheckBoxes) {
+            String folder = (String) cb.getClientProperty("folderName");
+            if ("default".equals(folder) || "和亿".equals(folder)) {
+                cb.doClick();
+            }
+        }
+        assertEquals(SendCommandEvent.Target.FOLDER_SESSIONS, panel.getBroadcastTarget(),
+                "勾选已打开项目后应自动切换至指定项目广播模式");
+        assertEquals(List.of("default", "和亿"), panel.getSelectedOpenedBroadcastFolders());
+        assertEquals(I18nUtils.getString(I18nKeys.CMD_EDITOR_SELECTED_PROJECTS_COUNT, 2),
+                panel.getTargetSelectBtn().getText());
+
+        // 3. 发送命令应发布携带目标项目清单的 FOLDER_SESSIONS 事件
+        AtomicReference<SendCommandEvent> captured = new AtomicReference<>();
+        EventBusManager.Subscription sub = EventBusManager.subscribeWeak(
+                this, SendCommandEvent.class, captured::set, EventBusManager.ThreadMode.BACKGROUND);
+        try {
+            panel.getCommandTextArea().setText("uptime");
+            panel.sendCommands();
+
+            assertNotNull(captured.get(), "发送命令应派发 SendCommandEvent");
+            assertEquals(SendCommandEvent.Target.FOLDER_SESSIONS, captured.get().getTarget());
+            assertEquals(List.of("default", "和亿"), captured.get().getTargetFolders());
+            assertEquals("uptime\r", captured.get().getCommand());
+
+            // 4. 若某个已选项目被关闭，自动裁剪为当前仍打开的已选项目
+            opened.remove("和亿");
+            assertEquals(List.of("default"), panel.getSelectedOpenedBroadcastFolders());
+
+            // 5. 切回「全部会话」与「当前会话」模式正常工作
+            panel.selectBroadcastTarget(SendCommandEvent.Target.ALL_SESSIONS);
+            assertEquals(I18nUtils.getString(I18nKeys.CMDEDITOR_ALL_SESSIONS), panel.getTargetSelectBtn().getText());
+            captured.set(null);
+            panel.sendCommands();
+            assertEquals(SendCommandEvent.Target.ALL_SESSIONS, captured.get().getTarget());
+
+            panel.selectBroadcastTarget(SendCommandEvent.Target.CURRENT_SESSION);
+            assertEquals(I18nUtils.getString(I18nKeys.CMDEDITOR_CURRENT_SESSION), panel.getTargetSelectBtn().getText());
+        } finally {
+            sub.unsubscribe();
+        }
+    }
+
+    @Test
+    @DisplayName("验证 TerminalSessionManager.sendCommandToFolders 仅向指定的一个或多个已打开项目下的终端广播")
+    void testSendCommandToMultipleSelectedFoldersOnly() throws Exception {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        TerminalSessionManager sessionManager = controller.getSessionManager();
+
+        List<String> receivedByDefault = new ArrayList<>();
+        List<String> receivedByHeYi = new ArrayList<>();
+        List<String> receivedByOther = new ArrayList<>();
+
+        SwingTerminalPanel defaultTerm = new SwingTerminalPanel() {
+            @Override
+            public void sendCommand(String command) {
+                receivedByDefault.add(command);
+            }
+        };
+        SwingTerminalPanel heYiTerm = new SwingTerminalPanel() {
+            @Override
+            public void sendCommand(String command) {
+                receivedByHeYi.add(command);
+            }
+        };
+        SwingTerminalPanel otherTerm = new SwingTerminalPanel() {
+            @Override
+            public void sendCommand(String command) {
+                receivedByOther.add(command);
+            }
+        };
+
+        model.openFolder("和亿");
+        model.openFolder("大放厥词成");
+        model.addTabToFolder("default", new TerminalTab(1, "s1", new SessionConfig(), defaultTerm));
+        model.addTabToFolder("和亿", new TerminalTab(1, "s2", new SessionConfig(), heYiTerm));
+        model.addTabToFolder("大放厥词成", new TerminalTab(1, "s3", new SessionConfig(), otherTerm));
+
+        int sent = sessionManager.sendCommandToFolders("df -h", List.of("default", "和亿", "default"));
+        assertEquals(2, sent, "应仅向去重后的 default 与 和亿 两个项目下的 2 个终端投递命令");
+        assertEquals(List.of("df -h"), receivedByDefault);
+        assertEquals(List.of("df -h"), receivedByHeYi);
+        assertTrue(receivedByOther.isEmpty(), "未勾选的「大放厥词成」项目不应收到广播命令");
+    }
+
+    private static List<JCheckBox> collectCheckBoxes(Container root) {
+        List<JCheckBox> result = new ArrayList<>();
+        for (Component comp : root.getComponents()) {
+            if (comp instanceof JCheckBox cb && cb.getClientProperty("folderName") != null) {
+                result.add(cb);
+            } else if (comp instanceof Container child) {
+                result.addAll(collectCheckBoxes(child));
+            }
+        }
+        return result;
     }
 
     private static void assertIconColorMatches(Icon icon, Color expected, String message) {

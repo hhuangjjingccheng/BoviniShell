@@ -96,26 +96,34 @@ public class SshTtyConnector implements TtyConnector {
         log.info("SshTtyConnector.close() called for {}", name);
         isConnected = false;
 
-        // 1. 优先关闭管道流与字符流，打破管道阻塞，唤醒正在等待输入数据的 JediTerm reader 线程
-        safeClose(writer, "writer");
-        safeClose(reader, "reader");
-        safeClose(out, "out");
-        safeClose(in, "in");
-        safeClose(inWrite, "inWrite");
-        safeClose(inRead, "inRead");
-
-        // 2. 异步释放底层 ChannelShell，绝不阻塞当前调用线程（规避在 SSHD 回调线程中重入等待自身的死锁，及在 EDT 上造成卡死）
+        // 1. 必须先关闭底层字节管道（out/in/inWrite/inRead），打破阻塞在 in.read() 的 JediTerm 读线程；
+        //    严禁在关闭 out/in 之前直接调用 reader.close()，因为 InputStreamReader 内部 StreamDecoder.close()
+        //    与阻塞中的 reader.read() 共用同一把 synchronized 锁，在 EDT 上会造成永久互锁卡死！
+        PipedOutputStream pipeOut = this.out;
+        PipedInputStream pipeIn = this.in;
+        PipedOutputStream pipeInWrite = this.inWrite;
+        PipedInputStream pipeInRead = this.inRead;
+        InputStreamReader charReader = this.reader;
         ChannelShell ch = this.channel;
         this.channel = null;
-        if (ch != null && !ch.isClosed()) {
-            if (AppExecutors.isShuttingDown()) {
-                safeCloseChannel(ch);
-            } else {
-                try {
-                    AppExecutors.sshVirtualExecutor().execute(() -> safeCloseChannel(ch));
-                } catch (RuntimeException ignored) {
-                    safeCloseChannel(ch);
-                }
+
+        safeClose(pipeOut, "out");
+        safeClose(pipeIn, "in");
+        safeClose(pipeInWrite, "inWrite");
+        safeClose(pipeInRead, "inRead");
+
+        // 2. 异步释放 InputStreamReader 与底层 ChannelShell，绝不阻塞 EDT 或 SSHD 回调线程
+        Runnable asyncCleanup = () -> {
+            safeClose(charReader, "reader");
+            safeCloseChannel(ch);
+        };
+        if (AppExecutors.isShuttingDown()) {
+            asyncCleanup.run();
+        } else {
+            try {
+                AppExecutors.sshVirtualExecutor().execute(asyncCleanup);
+            } catch (RuntimeException ignored) {
+                asyncCleanup.run();
             }
         }
     }
