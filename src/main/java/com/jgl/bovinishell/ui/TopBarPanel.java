@@ -24,6 +24,7 @@ import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.PinyinUtils;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowsWindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -55,10 +56,16 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(TopBarPanel.class);
+    public static final int COMPACT_HEIGHT = 34;
     private static final int TOOLBAR_ICON_SIZE = 15;
     private static final int TOOLBAR_BTN_SIZE = 32;
     private static final int TRAFFIC_LIGHTS_WIDTH = 70;
     private static final int AVATAR_GAP_WIDTH = 14;
+    private static final int WINDOWS_APP_ICON_SIZE = 24;
+    private static final int WINDOWS_APP_ICON_COMPACT_SIZE = 22;
+    private static final int WINDOWS_APP_ICON_SLOT_WIDTH = 36;
+    private static final int WINDOWS_APP_ICON_COMPACT_SLOT_WIDTH = 30;
+    private static final int WINDOWS_CONTROLS_GAP = 6;
     private static final int COMPONENT_GAP = 4;
 
     private static final Color[] AVATAR_COLORS = {
@@ -84,6 +91,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private TopBarSearchPopup searchPopup;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
+    private JLabel windowsAppIconLabel;
+    private JPanel windowsAppIconGap;
+    private JComponent windowsButtonsPlaceholder;
     private JPanel leftBox;
     private JPanel centerBox;
     private JPanel rightBox;
@@ -127,19 +137,21 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private void initComponents() {
         setLayout(new BorderLayout());
         setOpaque(false);
-        putClientProperty(FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION, true);
+        boolean isWindows = WindowsWindowUtils.isWindows();
+        if (!isWindows) {
+            putClientProperty(FlatClientProperties.COMPONENT_TITLE_BAR_CAPTION, true);
+        }
         setPreferredSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
         setMinimumSize(new Dimension(-1, AppConstants.DEFAULT_TOP_BAR_HEIGHT));
-        setBorder(new EmptyBorder(0, 0, 0, 4));
+        setBorder(new EmptyBorder(0, 0, 0, isWindows ? 0 : 4));
 
-        // 1. 左侧：macOS 红绿灯安全占位 + IDEA 规范项目胶囊选择器 (ProjectWidget)
+        // 1. 左侧：macOS 红绿灯安全占位 / Windows 品牌 Logo + IDEA 规范项目胶囊选择器 (ProjectWidget)
         leftBox = new JPanel();
         leftBox.setLayout(new BoxLayout(leftBox, BoxLayout.X_AXIS));
         leftBox.setOpaque(false);
         leftBox.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("mac")) {
+        if (MacWindowUtils.isMac()) {
             nativeTrafficLightsPlaceholder = Box.createHorizontalStrut(TRAFFIC_LIGHTS_WIDTH);
             if (nativeTrafficLightsPlaceholder instanceof JComponent comp) {
                 comp.setAlignmentY(Component.CENTER_ALIGNMENT);
@@ -151,6 +163,20 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                 comp.setAlignmentY(Component.CENTER_ALIGNMENT);
             }
             leftBox.add(avatarGapStrut);
+        } else if (isWindows) {
+            windowsAppIconLabel = new JLabel(WindowsWindowUtils.createTopBarAppIcon(WINDOWS_APP_ICON_SIZE));
+            windowsAppIconLabel.setOpaque(false);
+            windowsAppIconLabel.setHorizontalAlignment(SwingConstants.CENTER);
+            windowsAppIconLabel.setVerticalAlignment(SwingConstants.CENTER);
+            windowsAppIconLabel.setAlignmentY(Component.CENTER_ALIGNMENT);
+            applyWindowsAppIconSlotSize(false);
+            leftBox.add(windowsAppIconLabel);
+
+            windowsAppIconGap = new JPanel();
+            windowsAppIconGap.setOpaque(false);
+            windowsAppIconGap.setAlignmentY(Component.CENTER_ALIGNMENT);
+            applyWindowsAppIconGapSize(false);
+            leftBox.add(windowsAppIconGap);
         } else {
             leftBox.add(Box.createHorizontalStrut(8));
         }
@@ -256,6 +282,17 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
 
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
+
+        if (isWindows) {
+            Component controlsGap = Box.createHorizontalStrut(WINDOWS_CONTROLS_GAP);
+            if (controlsGap instanceof JComponent comp) {
+                comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+            }
+            rightBox.add(controlsGap);
+
+            windowsButtonsPlaceholder = WindowsWindowUtils.createWindowButtonsPlaceholder();
+            rightBox.add(windowsButtonsPlaceholder);
+        }
 
         add(leftBox, BorderLayout.WEST);
         add(centerBox, BorderLayout.CENTER);
@@ -574,22 +611,26 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(resolveCurrentFolder()));
         });
 
-        // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（zoom:）
-        MouseAdapter doubleClickListener = new MouseAdapter() {
-            @Override
-            public void mouseClicked(MouseEvent e) {
-                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-                    e.consume();
-                    if (mainWindow != null) {
-                        MacWindowUtils.toggleNativeZoom(mainWindow);
+        // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（zoom:）；
+        // Windows 融合标题栏由 FlatLaf + Win32 WM_NCHITTEST 原生接管拖拽、Aero Snap、右键系统菜单与双击最大化/还原，
+        // 严禁在 Windows 顶栏容器挂载 MouseListener，避免遮断 FlatTitlePane.isTitleBarCaptionAt 子组件命中判定。
+        if (!WindowsWindowUtils.isWindows()) {
+            MouseAdapter doubleClickListener = new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                        e.consume();
+                        if (mainWindow != null) {
+                            MacWindowUtils.toggleNativeZoom(mainWindow);
+                        }
                     }
                 }
+            };
+            addMouseListener(doubleClickListener);
+            centerBox.addMouseListener(doubleClickListener);
+            if (leftBox != null) {
+                leftBox.addMouseListener(doubleClickListener);
             }
-        };
-        addMouseListener(doubleClickListener);
-        centerBox.addMouseListener(doubleClickListener);
-        if (leftBox != null) {
-            leftBox.addMouseListener(doubleClickListener);
         }
     }
 
@@ -655,7 +696,16 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     }
 
     private Color getAvatarColor(String name) {
-        int idx = Math.abs(name.hashCode()) % AVATAR_COLORS.length;
+        return resolveAvatarColor(name);
+    }
+
+    /**
+     * 按项目/分类名称计算确定性的品牌头像主题色（与顶部项目徽标保持一致）。
+     */
+    public static Color resolveAvatarColor(String name) {
+        String key = (name != null && !name.isBlank()) ? name : AppConstants.DEFAULT_FOLDER;
+        int hash = key.hashCode();
+        int idx = (hash == Integer.MIN_VALUE ? 0 : Math.abs(hash)) % AVATAR_COLORS.length;
         return AVATAR_COLORS[idx];
     }
 
@@ -1303,13 +1353,48 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         return localTerminalBtn;
     }
 
+    public JLabel getWindowsAppIconLabel() {
+        return windowsAppIconLabel;
+    }
+
+    public JComponent getWindowsButtonsPlaceholder() {
+        return windowsButtonsPlaceholder;
+    }
+
+    private void applyWindowsAppIconSlotSize(boolean compact) {
+        if (windowsAppIconLabel == null) {
+            return;
+        }
+        int slotWidth = compact ? WINDOWS_APP_ICON_COMPACT_SLOT_WIDTH : WINDOWS_APP_ICON_SLOT_WIDTH;
+        int leftInset = compact ? 2 : 4;
+        int iconSize = compact ? WINDOWS_APP_ICON_COMPACT_SIZE : WINDOWS_APP_ICON_SIZE;
+        Dimension slotDim = new Dimension(slotWidth, TOOLBAR_BTN_SIZE);
+        windowsAppIconLabel.setBorder(new EmptyBorder(0, leftInset, 0, 0));
+        windowsAppIconLabel.setIcon(WindowsWindowUtils.createTopBarAppIcon(iconSize));
+        windowsAppIconLabel.setPreferredSize(slotDim);
+        windowsAppIconLabel.setMinimumSize(slotDim);
+        windowsAppIconLabel.setMaximumSize(slotDim);
+    }
+
+    private void applyWindowsAppIconGapSize(boolean compact) {
+        if (windowsAppIconGap == null) {
+            return;
+        }
+        Dimension gapDim = new Dimension(compact ? 2 : 4, TOOLBAR_BTN_SIZE);
+        windowsAppIconGap.setPreferredSize(gapDim);
+        windowsAppIconGap.setMinimumSize(gapDim);
+        windowsAppIconGap.setMaximumSize(gapDim);
+    }
+
     /**
      * 动态应用紧凑排版模式（缩小顶栏高度与留白）
      */
     public void applyCompactMode(boolean compact) {
-        int height = compact ? 34 : AppConstants.DEFAULT_TOP_BAR_HEIGHT;
+        int height = compact ? COMPACT_HEIGHT : AppConstants.DEFAULT_TOP_BAR_HEIGHT;
         setPreferredSize(new Dimension(-1, height));
         setMinimumSize(new Dimension(-1, height));
+        applyWindowsAppIconSlotSize(compact);
+        applyWindowsAppIconGapSize(compact);
         revalidate();
         repaint();
     }

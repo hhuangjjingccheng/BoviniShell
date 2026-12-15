@@ -9,6 +9,7 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.FolderSwitchedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
 import com.jgl.bovinishell.core.event.ToggleToolWindowEvent;
 import com.jgl.bovinishell.model.AreaType;
@@ -607,6 +608,14 @@ public class CommandEditorPanel extends RoundedCardPanel {
                 }));
         EventBusManager.subscribeWeak(this, FolderSwitchedEvent.class,
                 event -> SwingUtilities.invokeLater(this::updateTargetSelectButtonDisplay));
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
+            String fileName = event != null ? event.getFileName() : "";
+            if ("GitSync".equalsIgnoreCase(fileName)
+                    || "ConfigImport".equalsIgnoreCase(fileName)
+                    || "command_management.json".equalsIgnoreCase(fileName)) {
+                SwingUtilities.invokeLater(this::reloadData);
+            }
+        });
     }
 
     /**

@@ -347,6 +347,9 @@ public class SyncSnapshotAssembler {
             }
             if (type == ConfigFileType.COMMANDS) {
                 String rawCommands = snapshot.getConfigFiles().get(ConfigFileType.COMMANDS.getFileName());
+                if (isDefaultTemplateCommands(rawCommands)) {
+                    continue;
+                }
                 List<CommandCategory> cats = gson.fromJson(rawCommands, new TypeToken<List<CommandCategory>>() {
                 }.getType());
                 boolean hasUserCmdOrCat = false;
@@ -381,6 +384,52 @@ public class SyncSnapshotAssembler {
             return false;
         }
         return true;
+    }
+
+    private static volatile String cachedNormalizedDefaultCommandsJson;
+
+    /**
+     * 判断当前命令列表 JSON 是否与安装包内置初始模板 ({@code /json/command_management.json}) 完全一致。
+     * <p>
+     * 全新安装设备上 {@code JsonFileDataStorageService} 会自动释放内置示例命令，
+     * 若未做模板识别，首次配置 Git 拉取时会误判本机已有用户数据而拒绝自动检出远端配置。
+     */
+    private boolean isDefaultTemplateCommands(String rawCommands) {
+        if (rawCommands == null || rawCommands.isBlank()) {
+            return true;
+        }
+        try {
+            String templateNorm = getNormalizedDefaultCommandsJson();
+            if (templateNorm == null || templateNorm.isBlank()) {
+                return false;
+            }
+            List<CommandCategory> current = gson.fromJson(rawCommands, new TypeToken<List<CommandCategory>>() {
+            }.getType());
+            return templateNorm.equals(gson.toJson(current));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String getNormalizedDefaultCommandsJson() {
+        String cached = cachedNormalizedDefaultCommandsJson;
+        if (cached != null) {
+            return cached;
+        }
+        try (var in = SyncSnapshotAssembler.class.getResourceAsStream("/json/command_management.json")) {
+            if (in == null) {
+                cachedNormalizedDefaultCommandsJson = "";
+                return "";
+            }
+            String templateRaw = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            List<CommandCategory> parsed = gson.fromJson(templateRaw, new TypeToken<List<CommandCategory>>() {
+            }.getType());
+            String normalized = gson.toJson(parsed);
+            cachedNormalizedDefaultCommandsJson = normalized != null ? normalized : "";
+            return cachedNormalizedDefaultCommandsJson;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /**

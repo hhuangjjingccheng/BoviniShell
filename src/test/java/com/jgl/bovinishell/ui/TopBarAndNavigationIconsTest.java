@@ -558,6 +558,75 @@ class TopBarAndNavigationIconsTest {
         assertEquals(10 + 32 + 6, loc.y);
     }
 
+    @Test
+    @DisplayName("验证正在使用的项目标签具备悬浮岛屿胶囊材质、品牌色圆点指示、左右对称居中及 28px 精确高度")
+    void testActiveProjectTabRefinedVisualsAndSymmetry() {
+        TerminalAreaController controller = new TerminalAreaController(null);
+        TerminalModel model = controller.getModel();
+        ProjectTabBarPanel projectTabBar = new ProjectTabBarPanel(null, model, controller.getTerminalTabbedPane());
+
+        controller.switchFolder("测试");
+        controller.switchFolder("和亿");
+        projectTabBar.refreshProjectTabs();
+
+        assertEquals(ProjectTabBarPanel.TAB_BAR_TOTAL_HEIGHT, projectTabBar.getPreferredSize().height,
+                "项目标签栏高度必须严格锁定 28px，与左右侧边栏顶部偏移保持像素对齐");
+        assertEquals(3, projectTabBar.getComponentCount());
+
+        // 验证第 3 个激活标签「和亿」拥有左对称占位、带项目品牌色圆点的居中标题及右侧关闭按钮
+        Container activeTab = (Container) projectTabBar.getComponent(2);
+        BorderLayout layout = (BorderLayout) activeTab.getLayout();
+        Component westComp = layout.getLayoutComponent(BorderLayout.WEST);
+        Component centerComp = layout.getLayoutComponent(BorderLayout.CENTER);
+        Component eastComp = layout.getLayoutComponent(BorderLayout.EAST);
+
+        assertNotNull(westComp, "激活项目标签左侧应放置对称占位组件，确保标题视觉绝对居中");
+        assertNotNull(eastComp, "激活项目标签右侧应放置关闭按钮");
+        assertEquals(eastComp.getPreferredSize().width, westComp.getPreferredSize().width,
+                "左右占位与关闭槽位宽度必须严格一致");
+
+        JLabel activeTitle = assertInstanceOf(JLabel.class, centerComp);
+        assertEquals("和亿", activeTitle.getText());
+        assertEquals(SwingConstants.CENTER, activeTitle.getHorizontalAlignment());
+        assertNotNull(activeTitle.getIcon(), "正在使用的项目标签应包含项目专属品牌色指示圆点");
+        assertTrue(activeTitle.getFont().isBold(), "正在使用的项目标签文字应为粗体");
+        assertIconColorMatches(activeTitle.getIcon(), TopBarPanel.resolveAvatarColor("和亿"),
+                "激活项目标签圆点配色应与顶部项目头像完全一致");
+
+        // 未选中标签不应展示激活圆点
+        Container inactiveTab = (Container) projectTabBar.getComponent(0);
+        JLabel inactiveTitle = assertInstanceOf(JLabel.class,
+                ((BorderLayout) inactiveTab.getLayout()).getLayoutComponent(BorderLayout.CENTER));
+        assertNull(inactiveTitle.getIcon(), "未选中项目标签不应显示激活圆点");
+        assertFalse(inactiveTitle.getFont().isBold(), "未选中项目标签应为常规字重");
+
+        // 校验深浅主题激活胶囊像素：与主工作区卡片材质统一，无刺眼亮蓝边框
+        BufferedImage darkImg = new BufferedImage(220, 24, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D dg = darkImg.createGraphics();
+        try {
+            ProjectTabBarPanel.paintProjectTab(dg, 220, 24, true, true, false);
+        } finally {
+            dg.dispose();
+        }
+        Color darkCenter = new Color(darkImg.getRGB(110, 12), true);
+        assertEquals(new Color(0x1E, 0x1E, 0x1E), new Color(darkCenter.getRed(), darkCenter.getGreen(), darkCenter.getBlue()),
+                "深色模式下激活项目标签主体表面应与悬浮工作区卡片 (#1E1E1E) 保持统一");
+        Color darkTopEdge = new Color(darkImg.getRGB(110, 0), true);
+        assertTrue(darkTopEdge.getBlue() - darkTopEdge.getRed() < 15,
+                "深色模式激活项目标签顶部描边应为柔和中性玻璃微光，不再使用刺眼亮蓝硬边框");
+
+        BufferedImage lightImg = new BufferedImage(220, 24, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D lg = lightImg.createGraphics();
+        try {
+            ProjectTabBarPanel.paintProjectTab(lg, 220, 24, false, true, false);
+        } finally {
+            lg.dispose();
+        }
+        Color lightCenter = new Color(lightImg.getRGB(110, 12), true);
+        assertEquals(Color.WHITE, new Color(lightCenter.getRed(), lightCenter.getGreen(), lightCenter.getBlue()),
+                "浅色模式下激活项目标签主体表面应为纯净白 (#FFFFFF)");
+    }
+
     private static JMenuItem findFolderMenuItem(JPopupMenu menu, String text) {
         for (Component comp : menu.getComponents()) {
             if (comp instanceof JMenuItem item && text.equals(item.getText())) {

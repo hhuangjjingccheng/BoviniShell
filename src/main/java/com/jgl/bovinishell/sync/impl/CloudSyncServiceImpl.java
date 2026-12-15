@@ -8,6 +8,7 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.CloudSyncConfig;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.EventBusManager.ThreadMode;
@@ -17,6 +18,7 @@ import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.playbook.PlaybookRepository;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.service.ConfigImportExportService.ConfigFileType;
 import com.jgl.bovinishell.service.ConfigImportExportService.ImportResult;
@@ -73,6 +75,18 @@ public class CloudSyncServiceImpl implements CloudSyncService {
     private static final Logger log = LoggerFactory.getLogger(CloudSyncServiceImpl.class);
     private static final DateTimeFormatter DISPLAY_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String DEFAULT_GIT_REPO_VAULT_SECRET = "BoviniShell:GitRepositoryBuiltInVaultKey:2026";
+    private static final List<String> MODULAR_GIT_SYNC_FILES = List.of(
+            "sessions.json",
+            "command_management.json",
+            "key_management.json",
+            "project_management.json",
+            "history.json",
+            AppConstants.PLAYBOOKS_FILENAME
+    );
+
+    private record ModularGitPullResult(boolean pulledFromRemote, int appliedFilesCount) {
+        static final ModularGitPullResult NONE = new ModularGitPullResult(false, 0);
+    }
 
     private final ConfigRepository configRepository;
     private final SyncSnapshotAssembler snapshotAssembler;
@@ -205,13 +219,26 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             updateStatus(SyncStatus.SYNCING, cfg.getLastSyncedRevision(),
                     I18nUtils.getString(I18nKeys.CLOUD_SYNC_STATUS_SYNCING));
 
-            healLocalRepositoriesFromGitVaultIfPossible(cfg);
+            ModularGitPullResult gitPull = syncModularGitRepositoryFromRemoteIfPossible(cfg, false);
             SyncPlainSnapshot localSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
             String localSha = localSnapshot.getCanonicalSha256();
             Map<ConfigFileType, Integer> localCounts = snapshotAssembler.inspectRecordCounts(localSnapshot);
 
             Optional<RemoteVaultRecord> remoteOpt = provider.fetchRemoteVault(cfg);
             if (remoteOpt.isEmpty()) {
+                if (!gitPull.pulledFromRemote()
+                        && cfg.getProviderTypeEnum().isGitRepositoryMode()
+                        && snapshotAssembler.isEffectivelyEmptySnapshot(localSnapshot)) {
+                    gitPull = syncModularGitRepositoryFromRemoteIfPossible(cfg, true);
+                    if (gitPull.pulledFromRemote()) {
+                        localSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
+                        localSha = localSnapshot.getCanonicalSha256();
+                        localCounts = snapshotAssembler.inspectRecordCounts(localSnapshot);
+                    }
+                }
+                if (gitPull.pulledFromRemote()) {
+                    return finishModularGitPull(appConfig, cfg, localSha, localCounts, gitPull.appliedFilesCount());
+                }
                 if (!allowSilentUpload) {
                     syncLocalGitWorkspaceBaselineIfPossible(cfg, 0L, "");
                     String idleMsg = "远端仓库尚无同步记录，请在 Commit 面板手动提交并推送";
@@ -442,6 +469,15 @@ public class CloudSyncServiceImpl implements CloudSyncService {
 
             Optional<RemoteVaultRecord> remoteOpt = provider.fetchRemoteVault(cfg);
             if (remoteOpt.isEmpty()) {
+                if (cfg.getProviderTypeEnum().isGitRepositoryMode()) {
+                    ModularGitPullResult gitPull = syncModularGitRepositoryFromRemoteIfPossible(cfg, true);
+                    if (gitPull.pulledFromRemote()) {
+                        SyncPlainSnapshot pulledSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
+                        Map<ConfigFileType, Integer> pulledCounts = snapshotAssembler.inspectRecordCounts(pulledSnapshot);
+                        return finishModularGitPull(appConfig, cfg, pulledSnapshot.getCanonicalSha256(),
+                                pulledCounts, gitPull.appliedFilesCount());
+                    }
+                }
                 String emptyMsg = I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_REMOTE_EMPTY);
                 updateStatus(SyncStatus.IDLE, 0L, emptyMsg);
                 return SyncResult.fail(emptyMsg);
@@ -512,6 +548,15 @@ public class CloudSyncServiceImpl implements CloudSyncService {
             CloudSyncProvider provider = resolveProvider(cfg);
             Optional<RemoteVaultRecord> remoteOpt = provider.fetchRemoteVault(cfg);
             if (remoteOpt.isEmpty()) {
+                if (cfg.getProviderTypeEnum().isGitRepositoryMode()) {
+                    ModularGitPullResult gitPull = syncModularGitRepositoryFromRemoteIfPossible(cfg, false);
+                    if (gitPull.pulledFromRemote()) {
+                        SyncPlainSnapshot pulledSnapshot = snapshotAssembler.buildLocalSnapshot(cfg);
+                        Map<ConfigFileType, Integer> pulledCounts = snapshotAssembler.inspectRecordCounts(pulledSnapshot);
+                        return finishModularGitPull(appConfig, cfg, pulledSnapshot.getCanonicalSha256(),
+                                pulledCounts, gitPull.appliedFilesCount());
+                    }
+                }
                 return SyncResult.ok(ActionType.UP_TO_DATE, 0L, 0, Map.of(), "");
             }
 
@@ -695,14 +740,28 @@ public class CloudSyncServiceImpl implements CloudSyncService {
      * </ul>
      */
     private void healLocalRepositoriesFromGitVaultIfPossible(CloudSyncConfig cfg) {
+        syncModularGitRepositoryFromRemoteIfPossible(cfg, false);
+    }
+
+    /**
+     * 现代模块化 Git 仓库同步引擎：
+     * 针对已废弃单体 {@code bovinishell-vault.json}、改为按模块存储独立 JSON 文件（sessions / projects / commands / keys / playbooks）的远程仓库，
+     * 自动执行 {@code ensureRepository -> fetch -> align/pull -> applyWorkingTreeFilesToRepositories}，
+     * 并在应用完仓储后广播 {@link LocalDataSavedEvent} 与刷新 {@link PlaybookRepository} 缓存，
+     * 确保首次在 Windows/新设备配置 Git 同步后所有面板立即展示拉取到的最新数据。
+     */
+    private ModularGitPullResult syncModularGitRepositoryFromRemoteIfPossible(
+            CloudSyncConfig cfg, boolean forcePullWhenHasCommits) {
         if (cfg == null) {
-            return;
+            return ModularGitPullResult.NONE;
         }
         String rawLocalDir = cfg.getGitLocalRepoDir();
         if (AppConstants.isUnitTestEnvironment()
                 && (rawLocalDir.isBlank() || AppConstants.DEFAULT_GIT_LOCAL_REPO_DIR.equals(rawLocalDir))) {
-            return;
+            return ModularGitPullResult.NONE;
         }
+        boolean pulledFromRemote = false;
+        int appliedFilesCount = 0;
         try {
             File repoDir = new File(rawLocalDir);
             String gitPath = gitEnvironmentService.detectGitExecutable(cfg.getGitExecutablePath());
@@ -714,14 +773,35 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                     && isLoopbackUrl(cfg.getCustomApiBaseUrl());
             if (!gitPath.isBlank() && !remoteUrl.isBlank() && !isLoopbackCustomApiWithoutExplicitGitRemote) {
                 gitEnvironmentService.ensureRepository(gitPath, repoDir, remoteUrl, branch);
+                String remoteRef = "origin/" + branch;
                 if (!gitEnvironmentService.hasAnyCommits(gitPath, repoDir)) {
                     GitEnvironmentService.GitExecResult fetchRes = gitEnvironmentService.fetch(gitPath, repoDir);
-                    if (fetchRes.isSuccess() && gitEnvironmentService.hasRemoteBranchRef(gitPath, repoDir, "origin/" + branch)) {
-                        gitEnvironmentService.alignUnbornBranchToRemote(gitPath, repoDir, branch, "origin/" + branch);
-                        snapshotAssembler.applyWorkingTreeFilesToRepositories(repoDir, List.of(
-                                "sessions.json", "command_management.json", "key_management.json",
-                                "project_management.json", "history.json", "playbooks.json"
-                        ));
+                    if (fetchRes.isSuccess() && gitEnvironmentService.hasRemoteBranchRef(gitPath, repoDir, remoteRef)) {
+                        boolean localEmpty = snapshotAssembler.isEffectivelyEmptySnapshot(snapshotAssembler.buildLocalSnapshot(cfg));
+                        if (localEmpty || forcePullWhenHasCommits) {
+                            GitEnvironmentService.GitExecResult alignRes =
+                                    gitEnvironmentService.alignUnbornBranchToRemote(gitPath, repoDir, branch, remoteRef);
+                            if (alignRes.isSuccess()) {
+                                appliedFilesCount = applyPulledModularFilesAndNotify(repoDir);
+                                pulledFromRemote = true;
+                            }
+                        } else {
+                            gitEnvironmentService.attachUnbornBranchToRemotePreservingWorkingTree(
+                                    gitPath, repoDir, branch, remoteRef);
+                        }
+                    }
+                } else if (forcePullWhenHasCommits) {
+                    if (gitEnvironmentService.isRebaseInProgress(repoDir)) {
+                        gitEnvironmentService.abortRebase(gitPath, repoDir);
+                    }
+                    GitEnvironmentService.GitExecResult fetchRes = gitEnvironmentService.fetch(gitPath, repoDir);
+                    if (fetchRes.isSuccess() && gitEnvironmentService.hasRemoteBranchRef(gitPath, repoDir, remoteRef)) {
+                        GitEnvironmentService.GitExecResult pullRes =
+                                gitEnvironmentService.pullRebase(gitPath, repoDir, branch);
+                        if (pullRes.isSuccess()) {
+                            appliedFilesCount = applyPulledModularFilesAndNotify(repoDir);
+                            pulledFromRemote = true;
+                        }
                     }
                 }
             }
@@ -729,8 +809,54 @@ public class CloudSyncServiceImpl implements CloudSyncService {
                 snapshotAssembler.healRepositoriesFromGitVaultIfNeeded(repoDir);
             }
         } catch (Exception e) {
-            log.debug("从本地 Git 仓库历史自愈凭据异常: {}", e.getMessage());
+            log.debug("从本地 Git 仓库历史自愈凭据或拉取模块化配置异常: {}", e.getMessage());
         }
+        return new ModularGitPullResult(pulledFromRemote, appliedFilesCount);
+    }
+
+    private int applyPulledModularFilesAndNotify(File repoDir) {
+        int existingCount = 0;
+        for (String relPath : MODULAR_GIT_SYNC_FILES) {
+            if (new File(repoDir, relPath).isFile()) {
+                existingCount++;
+            }
+        }
+        applyingRemoteSnapshot.set(true);
+        try {
+            snapshotAssembler.applyWorkingTreeFilesToRepositories(repoDir, MODULAR_GIT_SYNC_FILES);
+            reloadPlaybookRepositorySafely();
+        } finally {
+            applyingRemoteSnapshot.set(false);
+        }
+        eventBusManager.doPost(new LocalDataSavedEvent("GitSync"));
+        return Math.max(1, existingCount);
+    }
+
+    private static void reloadPlaybookRepositorySafely() {
+        try {
+            PlaybookRepository playbookRepo = AppContext.getService(PlaybookRepository.class);
+            if (playbookRepo != null) {
+                playbookRepo.reload();
+            }
+        } catch (Throwable t) {
+            log.trace("刷新 PlaybookRepository 缓存跳过: {}", t.getMessage());
+        }
+    }
+
+    private SyncResult finishModularGitPull(AppConfig appConfig,
+                                            CloudSyncConfig cfg,
+                                            String localSha,
+                                            Map<ConfigFileType, Integer> localCounts,
+                                            int appliedFilesCount) {
+        long targetRev = Math.max(1L, cfg.getLastSyncedRevision() + 1L);
+        String nowStr = LocalDateTime.now().format(DISPLAY_TIME_FMT);
+        persistSyncCursor(appConfig, cfg, targetRev, localSha, nowStr);
+        syncLocalGitWorkspaceBaselineIfPossible(cfg, targetRev, "");
+
+        String toastMsg = I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_TOAST_PULLED, appliedFilesCount, targetRev);
+        updateStatus(SyncStatus.UP_TO_DATE, targetRev,
+                I18nUtils.getMessage(I18nKeys.CLOUD_SYNC_STATUS_UP_TO_DATE, targetRev, nowStr));
+        return SyncResult.ok(ActionType.PULLED, targetRev, appliedFilesCount, localCounts, toastMsg);
     }
 
     private static boolean isLoopbackUrl(String url) {

@@ -37,4 +37,10 @@ public interface PlaybookRepository {
      * @return 若删除成功返回 true
      */
     boolean delete(String id);
+
+    /**
+     * 从磁盘重新加载剧本数据（供云同步/Git 拉取完成后实时刷新内存缓存）。
+     */
+    default void reload() {
+    }
 }

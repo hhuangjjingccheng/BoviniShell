@@ -10,6 +10,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.utils.I18nUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -295,6 +296,34 @@ public class GitEnvironmentService {
     }
 
     /**
+     * 判断指定路径是否为来自其他操作系统的标准默认 Git 安装路径（例如 Windows 端误读了 macOS/Linux 默认配置 {@code /usr/bin/git}）。
+     * <p>
+     * 仅匹配跨平台已知标准默认路径，不会放行人为输入的非法伪路径（如 {@code /path/does/not/exist/git-fake-binary}），
+     * 既能在跨平台配置迁移或首次安装时自动自愈，又保留显式错误路径的严格诊断能力。
+     */
+    public static boolean isCrossPlatformDefaultGitPath(String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) {
+            return false;
+        }
+        String normalized = rawPath.trim().replace('\\', '/');
+        if (IS_WINDOWS) {
+            return "/usr/bin/git".equals(normalized)
+                    || "/usr/local/bin/git".equals(normalized)
+                    || "/opt/homebrew/bin/git".equals(normalized)
+                    || "/opt/local/bin/git".equals(normalized)
+                    || "/snap/bin/git".equals(normalized)
+                    || "/Library/Developer/CommandLineTools/usr/bin/git".equals(normalized)
+                    || "/Applications/Xcode.app/Contents/Developer/usr/bin/git".equals(normalized);
+        }
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        return lower.endsWith("/git.exe")
+                && (lower.startsWith("c:/program files/git/")
+                || lower.startsWith("c:/program files (x86)/git/")
+                || lower.contains("/programs/git/")
+                || lower.contains("/chocolatey/bin/"));
+    }
+
+    /**
      * 自动探测或校验本地 Git 可执行文件路径。
      *
      * @param customPath 用户自定义路径（可为空）
@@ -302,11 +331,15 @@ public class GitEnvironmentService {
      */
     public String detectGitExecutable(String customPath) {
         if (customPath != null && !customPath.isBlank()) {
-            File customFile = new File(customPath.trim());
+            String trimmed = customPath.trim();
+            File customFile = new File(trimmed);
             if (customFile.exists() && customFile.canExecute()) {
                 return customFile.getAbsolutePath();
             }
-            return ""; // 若用户显式指定了路径但不可执行，则不静默回退到系统路径，方便提示诊断
+            if (!isCrossPlatformDefaultGitPath(trimmed)) {
+                return ""; // 若用户显式指定了路径但不可执行，则不静默回退到系统路径，方便提示诊断
+            }
+            log.info("检测到跨平台默认 Git 路径 [{}] 在当前系统不存在，自动回退探测本机 Git 环境", trimmed);
         }
 
         // 1. 尝试从 PATH 中通过 which / where 命令解析
@@ -389,6 +422,13 @@ public class GitEnvironmentService {
         List<String> command = new ArrayList<>();
         command.add(gitPath.trim());
         boolean isSubcommand = args != null && !args.isEmpty() && !args.getFirst().startsWith("-");
+        if (isSubcommand && IS_WINDOWS) {
+            // Windows 端强制 Git 禁用八进制中文路径转义并输出 UTF-8 日志，防止中文文件名与提交信息乱码
+            command.add("-c");
+            command.add("core.quotepath=false");
+            command.add("-c");
+            command.add("i18n.logOutputEncoding=utf-8");
+        }
         if (isSubcommand && AppConstants.isUnitTestEnvironment()) {
             // 单元测试沙箱隔离：禁用 Windows Git Credential Manager、fsmonitor 守护进程与后台 auto-gc，
             // 防止派生子进程或守护进程残留持有临时测试仓库目录句柄（导致 Windows 下 @TempDir 删除失败）
@@ -553,10 +593,13 @@ public class GitEnvironmentService {
             if (authority.contains("@")) {
                 return; // URL 已内联包含认证凭据
             }
-            boolean isGitee = authority.toLowerCase(Locale.ROOT).contains("gitee.com");
+            String lowerAuthority = authority.toLowerCase(Locale.ROOT);
+            boolean isGitee = lowerAuthority.contains("gitee.com");
+            boolean isGitLab = lowerAuthority.contains("gitlab")
+                    || syncCfg.getProviderTypeEnum() == CloudSyncProviderType.GITLAB_REPO;
             String user = isGitee
                     ? (!syncCfg.getRepoOwner().isBlank() ? syncCfg.getRepoOwner().trim() : "oauth2")
-                    : "x-access-token";
+                    : (isGitLab ? "oauth2" : "x-access-token");
             String basicToken = Base64.getEncoder().encodeToString((user + ":" + token.trim()).getBytes(StandardCharsets.UTF_8));
             commandOut.add("-c");
             commandOut.add("http.extraHeader=Authorization: Basic " + basicToken);

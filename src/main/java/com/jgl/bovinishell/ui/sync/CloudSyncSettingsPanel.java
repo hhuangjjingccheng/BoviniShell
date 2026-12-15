@@ -24,6 +24,7 @@ import com.jgl.bovinishell.sync.model.SyncResult;
 import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
+import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.ui.dialog.GitCommitDialog;
@@ -797,7 +798,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         gitNativeBranchField.setText(cfg.getRepoBranch().isBlank() ? AppConstants.DEFAULT_CLOUD_SYNC_BRANCH : cfg.getRepoBranch());
         gitLocalDirField.setText(cfg.getGitLocalRepoDir());
 
-        gitExecPathField.setText(cfg.getGitExecutablePath());
+        String loadedGitExecPath = cfg.getGitExecutablePath();
+        if (GitEnvironmentService.isCrossPlatformDefaultGitPath(loadedGitExecPath)
+                && !new File(loadedGitExecPath).exists()) {
+            loadedGitExecPath = "";
+        }
+        gitExecPathField.setText(loadedGitExecPath);
         gitAuthorField.setText(formatAuthorDisplay(cfg.getGitAuthorName(), cfg.getGitAuthorEmail()));
         gitCommitTemplateField.setText(cfg.getGitCommitMessageTemplate());
         gitShowCommitDialogCheckBox.setSelected(cfg.isGitShowCommitDialog());
@@ -1589,6 +1595,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 default -> "云端同步成功";
             };
             CloudSyncNotificationHelper.postSuccess(title, res.message());
+            if ((res.actionType() == SyncResult.ActionType.PULLED
+                    || res.actionType() == SyncResult.ActionType.MERGED)
+                    && ownerWindow instanceof MainWindow mainWindow) {
+                mainWindow.refreshData();
+            }
         } else if (res.errorMessage() != null && !res.errorMessage().isBlank()) {
             ToastUtils.showError(target, res.errorMessage());
             CloudSyncNotificationHelper.postError("云端同步失败", res.errorMessage());
@@ -1923,9 +1934,15 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 gitStatusBadgeLabel.setForeground(ThemeUtils.getSuccessColor());
                 gitStatusBadgeLabel.setText(res.getFormattedSummary());
                 boolean autoFilled = false;
-                if (gitExecPathField != null && gitExecPathField.getText().trim().isEmpty() && !res.executablePath().isBlank()) {
-                    gitExecPathField.setText(res.executablePath());
-                    autoFilled = true;
+                if (gitExecPathField != null && !res.executablePath().isBlank()) {
+                    String currentExec = gitExecPathField.getText().trim();
+                    boolean needsReplace = currentExec.isEmpty()
+                            || (GitEnvironmentService.isCrossPlatformDefaultGitPath(currentExec)
+                            && !new File(currentExec).exists());
+                    if (needsReplace) {
+                        gitExecPathField.setText(res.executablePath());
+                        autoFilled = true;
+                    }
                 }
                 if (gitAuthorField != null && gitAuthorField.getText().trim().isEmpty() && !res.getAuthorIdentity().isBlank()) {
                     gitAuthorField.setText(res.getAuthorIdentity());

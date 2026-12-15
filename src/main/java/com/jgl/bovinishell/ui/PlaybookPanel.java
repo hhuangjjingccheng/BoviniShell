@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.model.TerminalTab;
@@ -26,6 +27,7 @@ import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
+import com.jgl.bovinishell.utils.WindowsWindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -42,6 +44,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -287,8 +290,13 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                 JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
                 if (column == 0) {
                     label.setHorizontalAlignment(SwingConstants.CENTER);
+                    label.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+                } else if (column == 1) {
+                    label.setHorizontalAlignment(SwingConstants.LEFT);
+                    label.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
                 } else {
                     label.setHorizontalAlignment(SwingConstants.LEFT);
+                    label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
                 }
                 label.setOpaque(false);
                 if (isSelected) {
@@ -309,6 +317,23 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                     stepsTable.repaint();
                 }
             });
+        });
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
+            String fileName = event != null ? event.getFileName() : "";
+            if ("GitSync".equalsIgnoreCase(fileName)
+                    || "ConfigImport".equalsIgnoreCase(fileName)
+                    || "playbooks.json".equalsIgnoreCase(fileName)) {
+                SwingUtilities.invokeLater(() -> {
+                    String previousId = currentPlaybook != null ? currentPlaybook.getId() : null;
+                    if (playbookRepository != null) {
+                        playbookRepository.reload();
+                    }
+                    loadData();
+                    if (previousId != null && !previousId.isBlank()) {
+                        selectPlaybook(previousId);
+                    }
+                });
+            }
         });
 
         JScrollPane tableScrollPane = new JScrollPane(stepsTable) {
@@ -846,8 +871,8 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
     private PlaybookExecutionEngine.StepExecutionResult runCommandLocally(String command, int timeoutSeconds) throws Exception {
         ProcessBuilder pb;
-        String os = System.getProperty("os.name", "").toLowerCase();
-        if (os.contains("win")) {
+        boolean isWin = WindowsWindowUtils.isWindows();
+        if (isWin) {
             pb = new ProcessBuilder("cmd.exe", "/c", command);
         } else {
             pb = new ProcessBuilder("/bin/sh", "-c", command);
@@ -855,8 +880,9 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         pb.redirectErrorStream(true);
         Process p = pb.start();
 
+        Charset outputCharset = resolveLocalCommandCharset(isWin);
         StringBuilder out = new StringBuilder();
-        try (var reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+        try (var reader = new BufferedReader(new InputStreamReader(p.getInputStream(), outputCharset))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 out.append(line).append("\n");
@@ -868,6 +894,25 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             return new PlaybookExecutionEngine.StepExecutionResult(-1, "执行超时 (" + timeoutSeconds + "s)");
         }
         return new PlaybookExecutionEngine.StepExecutionResult(p.exitValue(), out.toString().trim());
+    }
+
+    /**
+     * 解析本地子进程输出字符集：Windows 下 {@code cmd.exe} 默认采用系统原生代码页（如中文环境 CP936/GBK），
+     * 优先使用 {@code native.encoding} 防止本地命令回显中文乱码；macOS / Linux 保持 UTF-8。
+     */
+    static Charset resolveLocalCommandCharset(boolean isWindows) {
+        if (!isWindows) {
+            return StandardCharsets.UTF_8;
+        }
+        String nativeEnc = System.getProperty("native.encoding", "");
+        if (nativeEnc != null && !nativeEnc.isBlank()) {
+            try {
+                return Charset.forName(nativeEnc.trim());
+            } catch (Exception e) {
+                log.debug("解析本地原生字符集 [{}] 失败，回退默认字符集: {}", nativeEnc, e.getMessage());
+            }
+        }
+        return Charset.defaultCharset();
     }
 
     /**

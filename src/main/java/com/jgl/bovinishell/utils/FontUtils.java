@@ -209,11 +209,11 @@ public final class FontUtils {
 
             // 1. 解析最佳 UI 字体
             String effectiveUiFamily = resolveEffectiveFont(configuredUiFont, getUiCandidatesForCurrentOS(), Font.SANS_SERIF);
-            uiFont = new Font(effectiveUiFamily, Font.PLAIN, configuredUiSize > 0 ? configuredUiSize : 13);
+            uiFont = createPlatformFont(effectiveUiFamily, Font.PLAIN, configuredUiSize > 0 ? configuredUiSize : 13);
 
             // 2. 解析最佳终端等宽字体
             String effectiveTermFamily = resolveEffectiveFont(configuredTermFont, getTerminalCandidatesForCurrentOS(), Font.MONOSPACED);
-            terminalFont = new Font(effectiveTermFamily, Font.PLAIN, configuredTermSize > 0 ? configuredTermSize : 13);
+            terminalFont = createPlatformFont(effectiveTermFamily, Font.PLAIN, configuredTermSize > 0 ? configuredTermSize : 13);
 
             // 3. 将解析出的 UI 字体注册为 FlatLaf / Swing 全局默认 UI 字体
             UIManager.put("defaultFont", uiFont);
@@ -251,7 +251,7 @@ public final class FontUtils {
         if (uiFont != null) {
             return uiFont.deriveFont(style, size);
         }
-        return new Font(Font.SANS_SERIF, style, (int) size);
+        return createPlatformFont(Font.SANS_SERIF, style, (int) size);
     }
 
     /**
@@ -271,7 +271,7 @@ public final class FontUtils {
         if (terminalFont != null) {
             return terminalFont.deriveFont(style, size);
         }
-        return new Font(Font.MONOSPACED, style, (int) size);
+        return createPlatformFont(Font.MONOSPACED, style, (int) size);
     }
 
     /**
@@ -288,7 +288,7 @@ public final class FontUtils {
         if (!initialized) {
             initGlobalFonts();
         }
-        return uiFont != null ? uiFont : new Font(Font.SANS_SERIF, Font.PLAIN, 13);
+        return uiFont != null ? uiFont : createPlatformFont(Font.SANS_SERIF, Font.PLAIN, 13);
     }
 
     // 专用于头像与徽标英文字母渲染的西文字体候选列表（确保英文字符高挑挺拔、不压扁、留白舒适）
@@ -305,7 +305,7 @@ public final class FontUtils {
         if (base == null) {
             for (String family : AVATAR_LATIN_FONTS) {
                 if (isFontAvailable(family)) {
-                    base = new Font(family, Font.PLAIN, 12);
+                    base = createPlatformFont(family, Font.PLAIN, 12);
                     cachedAvatarBaseFont = base;
                     break;
                 }
@@ -315,6 +315,17 @@ public final class FontUtils {
             return base.deriveFont(style, size);
         }
         return getUIFont(style, size);
+    }
+
+    /**
+     * 按当前操作系统创建字体：macOS 保持原生 {@link Font}（CoreText 自带全系统回退链），
+     * Windows / Linux 构造具备完整 CJK 中文与 Unicode 符号回退能力的复合字体，杜绝豆腐块乱码。
+     */
+    private static Font createPlatformFont(String family, int style, int size) {
+        if (MacWindowUtils.isMac()) {
+            return new Font(family, style, size);
+        }
+        return WindowsWindowUtils.createCompositeFont(family, style, size);
     }
 
     private static String resolveEffectiveFont(String configuredFamily, String[] osCandidates, String ultimateFallback) {

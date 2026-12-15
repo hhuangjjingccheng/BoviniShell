@@ -124,6 +124,11 @@ public class JsonPlaybookRepository implements PlaybookRepository {
         }
     }
 
+    @Override
+    public void reload() {
+        loadFromDisk();
+    }
+
     private void loadFromDisk() {
         rwLock.writeLock().lock();
         try {

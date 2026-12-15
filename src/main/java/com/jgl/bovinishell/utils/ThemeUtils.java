@@ -514,6 +514,7 @@ public class ThemeUtils {
         UIManager.put("OptionPane.buttonArea.background", cardBg);
         UIManager.put("TitlePane.background", cardBg);
         UIManager.put("TitlePane.inactiveBackground", cardBg);
+        WindowsWindowUtils.configureTitlePaneDefaults();
         UIManager.put("SplitPane.background", mainBg);
         UIManager.put("SplitPaneDivider.draggingColor", mainBg);
 

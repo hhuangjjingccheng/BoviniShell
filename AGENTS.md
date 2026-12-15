@@ -43,6 +43,7 @@
 - **全局桌面 UI 体系**：`bovinishell-ui-design`（悬浮圆角岛屿、30px 标题基线对齐、水晶玻璃模式、色彩令牌）
 - **顶栏交互与最大化**：`bovinishell-topbar-operations`（42px `TopBarPanel`、双击 `toggleNativeZoom` 铺满、全屏禁黑条、`NSVisualEffectView` 毛玻璃）
 - **macOS 红绿灯居中**：`macos-traffic-lights-centering`（窗口/全屏/34px 弹窗三态红绿灯坐标与 AppKit Swizzle）
+- **Windows 10/11 专项适配**：`bovinishell-windows-adaptation`（DWM 融合标题栏、满幅 HiDPI 任务栏图标、1280:1020 启动缩放露出底栏、复合字体与编码防乱码、底栏防裁剪、激活项目标签与跨平台 Git 路径自愈）
 - **设置中心布局**：`bovinishell-settings-layout`（Master-Detail、`130px + 320px` 严苛对齐表单栅格、`SettingsSection` 扩展、切片脏检查）
 - **快捷键与 Keymap**：`bovinishell-shortcuts`（`ShortcutManager` 41 项 SSOT、POSIX TTY 零冲突、模态隔离、纯净双击 Ctrl）
 - **终端引擎与多协议连接**：`bovinishell-terminal-and-connections`（SSH 虚拟线程 NIO2、TOFU 公钥、Pty4J 本地/容器、串口、SFTP 与 Mmap 回滚）

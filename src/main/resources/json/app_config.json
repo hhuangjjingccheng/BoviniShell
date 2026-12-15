@@ -90,7 +90,7 @@
     "webDavUsername": "",
     "webDavRemoteDir": "/BoviniShell",
     "localSyncFolderPath": "",
-    "gitExecutablePath": "/usr/bin/git",
+    "gitExecutablePath": "",
     "gitAuthorName": "",
     "gitAuthorEmail": "",
     "gitRemoteUrl": "",

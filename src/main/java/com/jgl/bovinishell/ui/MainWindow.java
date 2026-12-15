@@ -26,6 +26,7 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowsWindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -100,8 +101,12 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
                 handleWindowClosing();
             }
         });
-        setSize(AppConstants.DEFAULT_WINDOW_WIDTH, AppConstants.DEFAULT_WINDOW_HEIGHT);
-        setLocationRelativeTo(null);
+        if (WindowsWindowUtils.isWindows() && !Beans.isDesignTime() && !GraphicsEnvironment.isHeadless()) {
+            WindowsWindowUtils.applyDefaultStartupBounds(this);
+        } else {
+            setSize(AppConstants.DEFAULT_WINDOW_WIDTH, AppConstants.DEFAULT_WINDOW_HEIGHT);
+            setLocationRelativeTo(null);
+        }
     }
 
     /**
@@ -130,6 +135,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
             ThemeUtils.applySelectionColors(config);
             UIManager.put("SplitPane.dividerSize", 1);
             UIManager.put("defaultFont", FontUtils.getUIFont(Font.PLAIN, config.getUiFontSize() > 0 ? config.getUiFontSize() : 13f));
+            WindowsWindowUtils.ensureFlatRootPaneUi(this);
         } catch (Exception e) {
             log.warn("Failed to set FlatLaf", e);
         }
@@ -175,6 +181,9 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
 
         // 1. 顶栏
         topBarPanel = new TopBarPanel(this);
+        if (WindowsWindowUtils.isWindows() && Boolean.TRUE.equals(lastCompactMode)) {
+            topBarPanel.applyCompactMode(true);
+        }
         northPanel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
@@ -307,6 +316,11 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
             getRootPane().putClientProperty("apple.awt.transparentTitleBar", true);
             getRootPane().putClientProperty("apple.awt.windowTitleVisible", false);
             MacWindowUtils.applyTrafficLightsOffset(this, 2);
+        } else if (WindowsWindowUtils.isWindows()) {
+            int initialTitleBarHeight = Boolean.TRUE.equals(lastCompactMode)
+                    ? TopBarPanel.COMPACT_HEIGHT
+                    : AppConstants.DEFAULT_TOP_BAR_HEIGHT;
+            WindowsWindowUtils.configureMainWindowTitleBar(this, initialTitleBarHeight);
         }
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, ThemeUtils.getMainBackgroundColor());
 
@@ -464,6 +478,9 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
             statusBarPanel.setBackground(gapColor);
         }
         getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, gapColor);
+        if (WindowsWindowUtils.isWindows()) {
+            WindowsWindowUtils.syncTitleBarColors(this);
+        }
         if (MacWindowUtils.isMac()) {
             MacWindowUtils.enableWindowTranslucency(this);
         }
@@ -647,6 +664,9 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         }
         lastCompactMode = compact;
         if (topBarPanel != null) topBarPanel.applyCompactMode(compact);
+        if (WindowsWindowUtils.isWindows()) {
+            WindowsWindowUtils.updateTitleBarHeight(this, compact ? TopBarPanel.COMPACT_HEIGHT : AppConstants.DEFAULT_TOP_BAR_HEIGHT);
+        }
         if (farLeftBarPanel != null) farLeftBarPanel.applyCompactMode(compact);
         if (farRightBarPanel != null) farRightBarPanel.applyCompactMode(compact);
         if (statusBarPanel != null) statusBarPanel.applyCompactMode(compact);

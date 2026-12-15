@@ -30,6 +30,8 @@ import com.jgl.bovinishell.updater.ReleaseInfo;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowsWindowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -149,6 +151,11 @@ public class BoviniShellLauncher {
         // 启动 Swing 应用程序（在 EDT 中）
         SwingUtilities.invokeLater(() -> {
             try {
+                // Windows 平台必须在构造 MainWindow (JFrame) 之前初始化 FlatLaf 与原生窗口装饰，
+                // 确保 JRootPane 诞生即挂载 FlatRootPaneUI 与 DWM 无边框融合标题栏，彻底消除系统白底标题栏闪烁。
+                if (WindowsWindowUtils.isWindows()) {
+                    ThemeUtils.initLookAndFeel();
+                }
                 MainWindow mainWindow = new MainWindow();
                 // macOS 预创建 AWT Peer 并立即打通底层 NSWindow 原生透明度与毛玻璃视图，
                 // 彻底杜绝首次启动在 setVisible(true) 到异步主线程初始化之间的纯黑底色闪烁与延迟

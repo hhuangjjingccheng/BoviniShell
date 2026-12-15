@@ -7,6 +7,8 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.exception.BaseException;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
@@ -423,6 +425,15 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
         });
 
         keyTable.getSelectionModel().addListSelectionListener(this::onSelectionChanged);
+
+        EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
+            String fileName = event != null ? event.getFileName() : "";
+            if ("GitSync".equalsIgnoreCase(fileName)
+                    || "ConfigImport".equalsIgnoreCase(fileName)
+                    || "key_management.json".equalsIgnoreCase(fileName)) {
+                SwingUtilities.invokeLater(this::loadKeys);
+            }
+        });
 
         // 双击列表项弹出可视化编辑弹窗（参考可视化运维 Playbook 交互模式）；点击空白处取消选中
         keyTable.addMouseListener(new MouseAdapter() {
