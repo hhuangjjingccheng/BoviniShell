@@ -55,9 +55,11 @@ class LiveThemeSwitchTest {
         Color darkSepPixel = paintBottomEdgePixel(headerBorder);
         Color darkLinePixel = paintTopEdgePixel(lineBorder);
         Color darkRoundedPixel = paintTopEdgePixel(roundedInputBorder);
+        Color darkTableSepColor = ThemeUtils.getTableHeaderSeparatorColor();
         assertEquals(new Color(0x35, 0x37, 0x3C), darkSepPixel, "深色主题动态顶栏底部分割线应为 #35373C");
         assertEquals(new Color(0x35, 0x37, 0x3C), darkLinePixel, "深色主题动态边框应为 #35373C");
         assertEquals(ThemeUtils.getInputBorderColor(), darkRoundedPixel, "深色主题动态圆角输入框边框应同步为 Component.borderColor");
+        assertNotNull(darkTableSepColor, "深色主题表格标题栏分割线颜色不应为空");
         assertIconColorMatches(folderIcon, Color.WHITE, "深色主题下默认 SVG 图标应为纯白");
 
         // 2. 无重启热切换至浅色主题（复用同一个 Border 与 Icon 引用）
@@ -69,10 +71,12 @@ class LiveThemeSwitchTest {
         Color lightSepPixel = paintBottomEdgePixel(headerBorder);
         Color lightLinePixel = paintTopEdgePixel(lineBorder);
         Color lightRoundedPixel = paintTopEdgePixel(roundedInputBorder);
+        Color lightTableSepColor = ThemeUtils.getTableHeaderSeparatorColor();
         assertEquals(new Color(0xEB, 0xEC, 0xF0), lightSepPixel, "浅色主题动态顶栏底部分割线应实时变为 #EBECF0");
         assertEquals(new Color(0xEB, 0xEC, 0xF0), lightLinePixel, "浅色主题动态边框应实时变为 #EBECF0");
         assertEquals(ThemeUtils.getInputBorderColor(), lightRoundedPixel, "浅色主题动态圆角输入框边框应实时变为浅色 Component.borderColor");
         assertNotEquals(darkRoundedPixel, lightRoundedPixel, "深浅主题下的动态圆角输入框边框颜色应随主题实时切换");
+        assertNotEquals(darkTableSepColor, lightTableSepColor, "深浅主题下的表格表头与数据行分割线颜色应随主题实时切换");
         assertIconColorMatches(folderIcon, Color.BLACK, "浅色主题下默认 SVG 图标应实时变为纯黑");
 
         // 3. 再次热切换回深色主题

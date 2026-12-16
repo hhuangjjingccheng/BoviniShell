@@ -7,7 +7,11 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.monitor.ServerInspectionCollector;
 import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot;
 import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot.*;
+import com.jgl.bovinishell.model.AreaType;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
 import com.jgl.bovinishell.ssh.SshService;
+import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
+import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.MetricBar;
 import com.jgl.bovinishell.ui.components.RoundedSelectionTable;
@@ -32,11 +36,14 @@ import javax.swing.table.TableRowSorter;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -48,10 +55,8 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
-import com.jgl.bovinishell.ssh.SftpBrowserWidget;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 
 /**
  * 资深运维服务器深度诊断独立窗口 (ServerDetailDialog - 方案 C)。
@@ -64,7 +69,7 @@ import java.awt.event.ComponentEvent;
  *   <li>右键菜单打通当前终端排障闭环（进程 lsof/kill、挂载点 du/inode 热点、端口 ss 连接、systemd/Docker/JVM 日志下钻）。</li>
  * </ul>
  */
-public class ServerDetailDialog extends JFrame {
+public class ServerDetailDialog extends JFrame implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(ServerDetailDialog.class);
 
     public static final String CARD_OVERVIEW = "overview";
@@ -106,6 +111,7 @@ public class ServerDetailDialog extends JFrame {
     // 标题栏与顶栏工具组件
     private DialogTitleBarPanel titleBarPanel;
     private JToggleButton pinTopToggle;
+    private DropdownSelectButton<String> autoRefreshCombo;
     private JButton refreshBtn;
     private JButton exportBtn;
     private JLabel footerStatusLabel;
@@ -283,7 +289,8 @@ public class ServerDetailDialog extends JFrame {
 
         pinTopToggle = new JToggleButton(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_PIN));
         pinTopToggle.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        pinTopToggle.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
+        pinTopToggle.putClientProperty(FlatClientProperties.STYLE,
+                "arc: " + ThemeUtils.getComponentArc() + "; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
         pinTopToggle.setFocusable(false);
         pinTopToggle.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         pinTopToggle.setToolTipText(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_PIN_TOOLTIP));
@@ -293,12 +300,13 @@ public class ServerDetailDialog extends JFrame {
             pinTopToggle.setText(I18nUtils.getString(pinned ? I18nKeys.SERVER_DIAG_BTN_PINNED : I18nKeys.SERVER_DIAG_BTN_PIN));
         });
 
-        DropdownSelectButton<String> autoRefreshCombo = new DropdownSelectButton<>(new String[]{
+        autoRefreshCombo = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_OFF),
                 I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_3S),
                 I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_5S),
                 I18nUtils.getString(I18nKeys.SERVER_DIAG_AUTOREFRESH_10S)
         });
+        autoRefreshCombo.setCornerArc(ThemeUtils.getComponentArc());
         autoRefreshCombo.setPreferredSize(new Dimension(124, 24));
         autoRefreshCombo.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         autoRefreshCombo.addSelectionListener(this::onAutoRefreshIntervalChanged);
@@ -340,18 +348,19 @@ public class ServerDetailDialog extends JFrame {
         JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
         footer.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(1, 0, 0, 0, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(7, 14, 7, 14)
         ));
 
         footerStatusLabel = new JLabel(I18nUtils.getString(I18nKeys.SERVER_DIAG_STATUS_READY));
         footerStatusLabel.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        footerStatusLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(footerStatusLabel);
         footer.add(footerStatusLabel, BorderLayout.WEST);
 
         JButton closeBtn = new JButton(I18nUtils.getString(I18nKeys.SERVER_DIAG_BTN_CLOSE));
         closeBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        closeBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,14,2,14; focusWidth: 0; innerFocusWidth: 0;");
+        closeBtn.putClientProperty(FlatClientProperties.STYLE,
+                "arc: " + ThemeUtils.getComponentArc() + "; margin: 2,14,2,14; focusWidth: 0; innerFocusWidth: 0;");
         closeBtn.setFocusable(false);
         closeBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         closeBtn.addActionListener(e -> dispose());
@@ -366,7 +375,7 @@ public class ServerDetailDialog extends JFrame {
         navWrap.setOpaque(false);
         navWrap.setPreferredSize(new Dimension(186, -1));
         navWrap.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 0, 1, ThemeUtils.getHeaderSeparatorColor()),
+                ThemeUtils.createDynamicMatteBorder(0, 0, 0, 1, ThemeUtils::getHeaderSeparatorColor),
                 new EmptyBorder(10, 8, 10, 8)
         ));
 
@@ -377,6 +386,9 @@ public class ServerDetailDialog extends JFrame {
 
         navList = new JList<>(navListModel);
         navList.setOpaque(false);
+        navList.setSelectionBackground(new Color(0, 0, 0, 0));
+        navList.putClientProperty(FlatClientProperties.STYLE,
+                "selectionBackground: #00000000; selectionInactiveBackground: #00000000;");
         navList.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         navList.setSelectedIndex(0);
         navList.setFixedCellHeight(32);
@@ -393,7 +405,7 @@ public class ServerDetailDialog extends JFrame {
                             try {
                                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                                 g2.setColor(ThemeUtils.getSelectionBackground());
-                                g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 6, 6);
+                                g2.fillRoundRect(0, 1, getWidth(), getHeight() - 2, 8, 8);
                             } finally {
                                 g2.dispose();
                             }
@@ -493,6 +505,7 @@ public class ServerDetailDialog extends JFrame {
         toolbar.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         procModeSelect = new DropdownSelectButton<>(new String[]{"Top 15 CPU 进程", "Top 15 内存进程", "异常进程 (Z 僵尸 / D 不可中断)"});
+        procModeSelect.setCornerArc(ThemeUtils.getCardArc());
         procModeSelect.setPreferredSize(new Dimension(220, 28));
         procModeSelect.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         procModeSelect.addSelectionListener(mode -> populateProcessTable());
@@ -960,7 +973,7 @@ public class ServerDetailDialog extends JFrame {
 
         JLabel detail = new JLabel(alert.detail());
         detail.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        detail.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(detail);
         detail.setMinimumSize(new Dimension(0, 16));
         detail.setToolTipText(detail.getText());
         textCol.add(detail);
@@ -974,11 +987,12 @@ public class ServerDetailDialog extends JFrame {
             row.add(diagBtn, BorderLayout.EAST);
         }
 
-        JPanel card = wrapCardBorder(row);
-        card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(accent, 1, true),
+        boolean isCritical = alert.severity() == AlertSeverity.CRITICAL;
+        JPanel card = createRoundedBorderedCard(
+                row,
+                () -> isCritical ? ThemeUtils.getDangerColor() : ThemeUtils.getWarningColor(),
                 new EmptyBorder(6, 10, 6, 10)
-        ));
+        );
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setMaximumSize(new Dimension(Integer.MAX_VALUE, Math.max(58, card.getPreferredSize().height)));
         return card;
@@ -1526,7 +1540,39 @@ public class ServerDetailDialog extends JFrame {
     }
 
     private static JTable createCleanTable(DefaultTableModel model) {
-        return new RoundedSelectionTable(model);
+        RoundedSelectionTable table = new RoundedSelectionTable(model) {
+            @Override
+            public Color getGridColor() {
+                return ThemeUtils.getTableHeaderSeparatorColor();
+            }
+        };
+        table.setShowGrid(true);
+        table.setShowHorizontalLines(true);
+        table.setShowVerticalLines(true);
+        table.setIntercellSpacing(new Dimension(1, 1));
+        table.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
+        table.setDefaultRenderer(Object.class, createDefaultDiagnosticCellRenderer());
+        return table;
+    }
+
+    private static DefaultTableCellRenderer createDefaultDiagnosticCellRenderer() {
+        return new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int column) {
+                JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                label.setOpaque(false);
+                label.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+                label.setBorder(new EmptyBorder(0, 6, 0, 6));
+                label.setForeground(isSelected ? ThemeUtils.getSelectionForeground() : UIManager.getColor("Label.foreground"));
+                if (value != null && !value.toString().isBlank()) {
+                    label.setToolTipText(value.toString());
+                } else {
+                    label.setToolTipText(null);
+                }
+                return label;
+            }
+        };
     }
 
     private static void setColumnWidths(JTable t, int[] widths) {
@@ -1706,15 +1752,90 @@ public class ServerDetailDialog extends JFrame {
         });
     }
 
-    private static JScrollPane wrapTableInScroll(JTable table) {
-        JScrollPane sp = new JScrollPane(table);
+    private static Color resolveCardBorderColor() {
+        return AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()
+                ? ThemeUtils.getGlassBorderColor()
+                : ThemeUtils.getInputBorderColor();
+    }
+
+    private static JScrollPane createRoundedContentScrollPane(Component view) {
+        JScrollPane sp = new JScrollPane(view) {
+            @Override
+            public void setColumnHeaderView(Component headerView) {
+                super.setColumnHeaderView(headerView);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                }
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = ThemeUtils.getCardArc();
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+
+            @Override
+            protected void paintChildren(Graphics g) {
+                int w = getWidth();
+                int h = getHeight();
+                if (w > 2 && h > 2) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        int innerArc = Math.max(0, ThemeUtils.getCardArc() - 2);
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, innerArc, innerArc));
+                        super.paintChildren(g2);
+                    } finally {
+                        g2.dispose();
+                    }
+                } else {
+                    super.paintChildren(g);
+                }
+            }
+        };
         sp.setOpaque(false);
         sp.getViewport().setOpaque(false);
+        sp.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        ScrollBarUtils.applyIdeaScrollBar(sp);
+        sp.setBorder(ThemeUtils.createDynamicRoundedBorder(
+                1,
+                ThemeUtils.getCardArc(),
+                ServerDetailDialog::resolveCardBorderColor
+        ));
+        return sp;
+    }
+
+    private static JScrollPane wrapTableInScroll(JTable table) {
+        JScrollPane sp = createRoundedContentScrollPane(table);
+        sp.setColumnHeaderView(table.getTableHeader());
         if (sp.getColumnHeader() != null) {
             sp.getColumnHeader().setOpaque(false);
         }
-        sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
-        ScrollBarUtils.applyIdeaScrollBar(sp);
+        JPanel headerCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
+                    // 使用 fillRect 与 MatteBorder / FlatTableHeaderUI.paintBottomSeparator 像素严格对齐，杜绝 Retina 2x 屏上 1px 折线错位
+                    g2.fillRect(0, getHeight() - 1, getWidth(), 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        headerCorner.setOpaque(false);
+        sp.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
         installWheelForwarding(sp);
         int initHeight = computeScrollPaneHeightForTable(table);
         sp.setPreferredSize(new Dimension(0, initHeight));
@@ -1751,11 +1872,7 @@ public class ServerDetailDialog extends JFrame {
         p.setOpaque(false);
         p.setAlignmentX(Component.LEFT_ALIGNMENT);
         p.add(createSectionHeader(title), BorderLayout.NORTH);
-        JScrollPane sp = new JScrollPane(area);
-        sp.setOpaque(false);
-        sp.getViewport().setOpaque(false);
-        sp.setBorder(BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true));
-        ScrollBarUtils.applyIdeaScrollBar(sp);
+        JScrollPane sp = createRoundedContentScrollPane(area);
         installWheelForwarding(sp);
         sp.getViewport().addComponentListener(new ComponentAdapter() {
             private int lastWidth = -1;
@@ -1828,7 +1945,7 @@ public class ServerDetailDialog extends JFrame {
         inner.setMinimumSize(new Dimension(0, 64));
         JLabel titleLbl = new JLabel(title);
         titleLbl.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
-        titleLbl.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(titleLbl);
         inner.add(titleLbl, BorderLayout.NORTH);
         inner.add(centerComp, BorderLayout.CENTER);
         inner.add(footerLabel, BorderLayout.SOUTH);
@@ -1842,7 +1959,7 @@ public class ServerDetailDialog extends JFrame {
         inner.setOpaque(false);
         JLabel t = new JLabel(label);
         t.setFont(FontUtils.getUIFont(Font.PLAIN, 10.5f));
-        t.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(t);
         t.setHorizontalAlignment(SwingConstants.CENTER);
         inner.add(t, BorderLayout.NORTH);
         inner.add(valueLabel, BorderLayout.CENTER);
@@ -1857,11 +1974,35 @@ public class ServerDetailDialog extends JFrame {
     }
 
     private static JPanel wrapCardBorder(JComponent content) {
-        JPanel card = new JPanel(new BorderLayout());
+        return createRoundedBorderedCard(content, ServerDetailDialog::resolveCardBorderColor, new EmptyBorder(8, 10, 8, 10));
+    }
+
+    private static JPanel createRoundedBorderedCard(JComponent content, Supplier<Color> borderColorSupplier, EmptyBorder padding) {
+        JPanel card = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = ThemeUtils.getCardArc();
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+        };
         card.setOpaque(false);
         card.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(ThemeUtils.getHeaderSeparatorColor(), 1, true),
-                new EmptyBorder(8, 10, 8, 10)
+                ThemeUtils.createDynamicRoundedBorder(
+                        1,
+                        ThemeUtils.getCardArc(),
+                        borderColorSupplier
+                ),
+                padding
         ));
         card.add(content, BorderLayout.CENTER);
         return card;
@@ -1904,7 +2045,7 @@ public class ServerDetailDialog extends JFrame {
         row.setMinimumSize(new Dimension(0, 20));
         JLabel k = new JLabel(key + ":");
         k.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        k.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(k);
         JLabel v = new JLabel(val != null && !val.isBlank() ? val : "—");
         v.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
         v.setForeground(UIManager.getColor("Label.foreground"));
@@ -1918,7 +2059,7 @@ public class ServerDetailDialog extends JFrame {
     private static JLabel createSubStatLabel(String text) {
         JLabel l = new JLabel(text);
         l.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
-        l.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(l);
         l.setMinimumSize(new Dimension(0, 16));
         return l;
     }
@@ -1926,16 +2067,33 @@ public class ServerDetailDialog extends JFrame {
     private static JLabel createMutedHintLabel(String text) {
         JLabel l = new JLabel(text);
         l.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        l.setForeground(UIManager.getColor("Label.disabledForeground"));
+        markMutedLabel(l);
         l.setAlignmentX(Component.LEFT_ALIGNMENT);
         return l;
+    }
+
+    private static void markMutedLabel(JLabel label) {
+        label.putClientProperty("serverDiag.mutedLabel", Boolean.TRUE);
+        label.setForeground(UIManager.getColor("Label.disabledForeground"));
+    }
+
+    private static void syncMutedLabelsRecursively(Container root, Color mutedFg) {
+        if (root == null) return;
+        for (Component c : root.getComponents()) {
+            if (c instanceof JLabel lbl && Boolean.TRUE.equals(lbl.getClientProperty("serverDiag.mutedLabel"))) {
+                lbl.setForeground(mutedFg);
+            }
+            if (c instanceof Container sub) {
+                syncMutedLabelsRecursively(sub, mutedFg);
+            }
+        }
     }
 
     private static JTextField createSearchField(String placeholder) {
         JTextField tf = new JTextField();
         tf.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, placeholder);
         tf.putClientProperty(FlatClientProperties.TEXT_FIELD_SHOW_CLEAR_BUTTON, true);
-        tf.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8;");
+        tf.putClientProperty(FlatClientProperties.STYLE, "arc: " + ThemeUtils.getCardArc() + "; margin: 2,8,2,8;");
         tf.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         return tf;
     }
@@ -1943,10 +2101,11 @@ public class ServerDetailDialog extends JFrame {
     private static JButton createSmallToolbarBtn(String text, AppIcons icon) {
         JButton b = new JButton(text);
         if (icon != null) {
-            b.setIcon(icon.get(AppIcons.SIZE_SMALL, UIManager.getColor("Button.foreground")));
+            b.setIcon(icon.get(AppIcons.SIZE_SMALL));
         }
         b.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
-        b.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
+        b.putClientProperty(FlatClientProperties.STYLE,
+                "arc: " + ThemeUtils.getComponentArc() + "; margin: 2,8,2,8; focusWidth: 0; innerFocusWidth: 0;");
         b.setFocusable(false);
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return b;
@@ -1982,9 +2141,64 @@ public class ServerDetailDialog extends JFrame {
         return mb + " MB";
     }
 
+    @Override
+    public void refreshTheme() {
+        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        getContentPane().setBackground(cardBg);
+        getRootPane().putClientProperty(FlatClientProperties.TITLE_BAR_BACKGROUND, cardBg);
+        if (titleBarPanel != null) {
+            titleBarPanel.setLeadingIcon(AppIcons.COMPUTER.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+            titleBarPanel.refreshTheme();
+        }
+        DialogWallpaperSupport.syncContainerOpacityForWallpaper(getContentPane());
+
+        Color fg = UIManager.getColor("Label.foreground");
+        Color mutedFg = UIManager.getColor("Label.disabledForeground");
+        syncMutedLabelsRecursively(getContentPane(), mutedFg);
+        JLabel[] valueLabels = {loadKpiValueLabel, tcpEstVal, tcpTwVal, tcpCwVal, tcpListenVal, tcpSynVal, tcpTotalVal};
+        for (JLabel label : valueLabels) {
+            if (label != null) {
+                label.setForeground(fg);
+            }
+        }
+        JTextArea[] logAreas = {cronArea, oomLogArea, kernelErrLogArea, recentLoginArea};
+        for (JTextArea area : logAreas) {
+            if (area != null) {
+                area.setForeground(fg);
+            }
+        }
+
+        JTable[] allTables = {
+                procTable, diskTable, blockTable, ioTable, portTable, netIfTable,
+                failedSvcTable, activeSvcTable, containerTable, jvmTable, gpuTable
+        };
+        Color tableSep = ThemeUtils.getTableHeaderSeparatorColor();
+        for (JTable t : allTables) {
+            if (t != null) {
+                t.setGridColor(tableSep);
+                t.repaint();
+                if (t.getTableHeader() != null) {
+                    t.getTableHeader().repaint();
+                }
+            }
+        }
+        if (latestSnapshot != null) {
+            renderOverview(latestSnapshot);
+            renderNetwork(latestSnapshot);
+            renderKernelAndSecurity(latestSnapshot);
+        }
+        if (navList != null) {
+            navList.repaint();
+        }
+        revalidate();
+        repaint();
+    }
+
     // ==================== 测试访问器 ====================
 
     public JList<String> getNavList() { return navList; }
+    public DropdownSelectButton<String> getAutoRefreshCombo() { return autoRefreshCombo; }
+    public DropdownSelectButton<String> getProcModeSelect() { return procModeSelect; }
     public JTable getProcTable() { return procTable; }
     public JTable getDiskTable() { return diskTable; }
     public JTable getBlockTable() { return blockTable; }

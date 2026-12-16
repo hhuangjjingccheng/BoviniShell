@@ -61,6 +61,7 @@ public class DropdownSelectButton<T> extends JButton {
     private T selectedItem;
     private PopupDirection popupDirection = PopupDirection.AUTO;
     private int customPopupWidth = -1;
+    private int customArc = -1;
 
     public DropdownSelectButton(Function<T, String> textExtractor) {
         this.textExtractor = textExtractor != null ? textExtractor : (item -> item != null ? item.toString() : "");
@@ -100,8 +101,13 @@ public class DropdownSelectButton<T> extends JButton {
      */
     public void applyGlassStyle(boolean glass) {
         setOpaque(false);
+        int effectiveArc = customArc >= 0 ? customArc : 6;
         if (glass) {
-            putClientProperty(FlatClientProperties.STYLE, ThemeUtils.getGlassDropdownStyle());
+            String glassStyle = ThemeUtils.getGlassDropdownStyle();
+            if (customArc >= 0) {
+                glassStyle = glassStyle.replaceAll("arc:\\s*\\d+;", "arc: " + effectiveArc + ";");
+            }
+            putClientProperty(FlatClientProperties.STYLE, glassStyle);
         } else {
             putClientProperty(FlatClientProperties.STYLE,
                     "background: $TextField.background;" +
@@ -110,8 +116,20 @@ public class DropdownSelectButton<T> extends JButton {
                     "hoverBorderColor: $Component.focusedBorderColor;" +
                     "borderWidth: 1;" +
                     "focusWidth: 0; innerFocusWidth: 0;" +
-                    "arc: 6; margin: 2,8,2,8;");
+                    "arc: " + effectiveArc + "; margin: 2,8,2,8;");
         }
+    }
+
+    /**
+     * 设置自定义圆角弧度（传负值恢复默认 6px），并在壁纸微透水晶玻璃切换时自动保持一致。
+     */
+    public void setCornerArc(int arc) {
+        this.customArc = arc;
+        applyGlassStyle(false);
+    }
+
+    public int getCornerArc() {
+        return customArc >= 0 ? customArc : 6;
     }
 
     public DropdownSelectButton() {

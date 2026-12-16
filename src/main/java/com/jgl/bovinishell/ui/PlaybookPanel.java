@@ -120,6 +120,10 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         return stepsTableScrollPane;
     }
 
+    public JTable getStepsTable() {
+        return stepsTable;
+    }
+
     /**
      * 第一阶段：面板样式与尺寸策略
      */
@@ -260,6 +264,11 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         };
         stepsTable = new JTable(stepsTableModel) {
             @Override
+            public Color getGridColor() {
+                return ThemeUtils.getTableHeaderSeparatorColor();
+            }
+
+            @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
@@ -271,7 +280,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                         for (int r : selRows) {
                             if (r >= 0 && r < getRowCount()) {
                                 Rectangle sr = getCellRect(r, 0, true);
-                                g2.fillRoundRect(2, sr.y + 1, w, sr.height - 2, 6, 6);
+                                g2.fillRoundRect(2, sr.y + 1, w, Math.max(1, sr.height - 3), 6, 6);
                             }
                         }
                     }
@@ -284,7 +293,11 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         stepsTable.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
         stepsTable.setRowHeight(24);
         stepsTable.setOpaque(false);
-        stepsTable.setShowGrid(false);
+        stepsTable.setShowGrid(true);
+        stepsTable.setShowHorizontalLines(true);
+        stepsTable.setShowVerticalLines(true);
+        stepsTable.setIntercellSpacing(new Dimension(1, 1));
+        stepsTable.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
         stepsTable.setSelectionBackground(ThemeUtils.getSelectionBackground());
         stepsTable.setSelectionForeground(ThemeUtils.getSelectionForeground());
         stepsTable.getColumnModel().getColumn(0).setPreferredWidth(28);
@@ -415,14 +428,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                             g2.fillRect(0, 0, getWidth(), getHeight());
                         }
                     }
-                    Color bottomSep = UIManager.getColor("TableHeader.bottomSeparatorColor");
-                    if (bottomSep == null) {
-                        bottomSep = UIManager.getColor("TableHeader.separatorColor");
-                    }
-                    if (bottomSep == null) {
-                        bottomSep = ThemeUtils.getHeaderSeparatorColor();
-                    }
-                    g2.setColor(bottomSep);
+                    g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
                     g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
                 } finally {
                     g2.dispose();
@@ -604,6 +610,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             stepsTableScrollPane.repaint();
         }
         if (stepsTable != null) {
+            stepsTable.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
             stepsTable.repaint();
             if (stepsTable.getTableHeader() != null) {
                 stepsTable.getTableHeader().repaint();

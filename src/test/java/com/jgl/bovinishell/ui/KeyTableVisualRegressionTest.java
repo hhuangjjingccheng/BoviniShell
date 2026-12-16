@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
@@ -48,9 +49,11 @@ public class KeyTableVisualRegressionTest {
 
         JTable panelTable = (JTable) findComponent(keyPanel, JTable.class);
         assertNotNull(panelTable, "KeyManagerPanel 必须包含密钥 JTable");
-        assertFalse(panelTable.getShowHorizontalLines(), "KeyManagerPanel 数据行不应绘制额外水平分割线（与 PlaybookPanel 保持一致）");
-        assertFalse(panelTable.getShowVerticalLines(), "KeyManagerPanel 数据行不应启用竖直分割线以保持轻量美观");
-        assertEquals(0, panelTable.getIntercellSpacing().height, "KeyManagerPanel 数据行垂直间距应为 0");
+        assertTrue(panelTable.getShowHorizontalLines(), "KeyManagerPanel 数据行必须绘制与表头一致的灰色水平分割线");
+        assertTrue(panelTable.getShowVerticalLines(), "KeyManagerPanel 数据列必须绘制与表头一致的灰色垂直分割线");
+        assertEquals(new Dimension(1, 1), panelTable.getIntercellSpacing(), "KeyManagerPanel 数据单元格行列间距应为 1x1");
+        assertEquals(ThemeUtils.getTableHeaderSeparatorColor(), panelTable.getGridColor(),
+                "KeyManagerPanel 数据行列分割线颜色必须与表头灰线一致");
         assertEquals(-1, panelTable.getSelectedRow(), "初始加载时表格默认不选中任何行，所有数据行保持透明无灰色背景");
 
         JTableHeader panelHeader = panelTable.getTableHeader();
@@ -92,6 +95,13 @@ public class KeyTableVisualRegressionTest {
 
         JTable playbookTable = (JTable) findComponent(playbookPanel, JTable.class);
         assertNotNull(playbookTable, "PlaybookPanel 必须包含步骤 JTable");
+        assertTrue(playbookTable.getShowHorizontalLines(), "PlaybookPanel 数据行必须绘制与表头一致的灰色水平分割线");
+        assertTrue(playbookTable.getShowVerticalLines(), "PlaybookPanel 数据列必须绘制与表头一致的灰色垂直分割线");
+        assertEquals(new Dimension(1, 1), playbookTable.getIntercellSpacing(), "PlaybookPanel 数据单元格行列间距应为 1x1");
+        assertEquals(ThemeUtils.getTableHeaderSeparatorColor(), playbookTable.getGridColor(),
+                "PlaybookPanel 数据行列分割线颜色必须与表头灰线一致");
+        assertEquals(playbookTable.getGridColor(), panelTable.getGridColor(),
+                "KeyManagerPanel 与 PlaybookPanel 的数据行分割线颜色必须完全一致");
         assertEquals(playbookTable.getRowHeight(), panelTable.getRowHeight(),
                 "KeyManagerPanel 表格行高必须与 PlaybookPanel 完全一致");
         assertEquals(playbookTable.getTableHeader().getPreferredSize().height,

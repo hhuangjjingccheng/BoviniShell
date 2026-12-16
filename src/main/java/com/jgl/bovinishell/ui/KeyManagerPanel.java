@@ -185,6 +185,11 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
 
         keyTable = new JTable(tableModel) {
             @Override
+            public Color getGridColor() {
+                return ThemeUtils.getTableHeaderSeparatorColor();
+            }
+
+            @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
@@ -196,7 +201,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                         for (int r : selRows) {
                             if (r >= 0 && r < getRowCount()) {
                                 Rectangle sr = getCellRect(r, 0, true);
-                                g2.fillRoundRect(2, sr.y + 1, w, sr.height - 2, 6, 6);
+                                g2.fillRoundRect(2, sr.y + 1, w, Math.max(1, sr.height - 3), 6, 6);
                             }
                         }
                     }
@@ -207,10 +212,11 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             }
         };
         keyTable.setRowHeight(TABLE_ROW_HEIGHT);
-        keyTable.setShowGrid(false);
-        keyTable.setShowHorizontalLines(false);
-        keyTable.setShowVerticalLines(false);
-        keyTable.setIntercellSpacing(new Dimension(0, 0));
+        keyTable.setShowGrid(true);
+        keyTable.setShowHorizontalLines(true);
+        keyTable.setShowVerticalLines(true);
+        keyTable.setIntercellSpacing(new Dimension(1, 1));
+        keyTable.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
         keyTable.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         keyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         keyTable.setOpaque(false);
@@ -235,9 +241,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                 l.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
                 l.setForeground(UIManager.getColor("Label.disabledForeground"));
                 boolean isLast = col >= table.getColumnCount() - 1;
-                Color colSepColor = UIManager.getColor("TableHeader.separatorColor") != null
-                        ? UIManager.getColor("TableHeader.separatorColor")
-                        : ThemeUtils.getHeaderSeparatorColor();
+                Color colSepColor = ThemeUtils.getTableHeaderSeparatorColor();
                 l.setBorder(BorderFactory.createCompoundBorder(
                         BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, colSepColor),
                         new EmptyBorder(2, 8, 2, 8)
@@ -348,10 +352,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                 super.paintComponent(g);
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
-                    Color colSepColor = UIManager.getColor("TableHeader.separatorColor") != null
-                            ? UIManager.getColor("TableHeader.separatorColor")
-                            : ThemeUtils.getHeaderSeparatorColor();
-                    g2.setColor(colSepColor);
+                    g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
                     g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
                 } finally {
                     g2.dispose();
@@ -987,6 +988,7 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             tableScrollPane.repaint();
         }
         if (keyTable != null) {
+            keyTable.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
             keyTable.repaint();
             if (keyTable.getTableHeader() != null) {
                 keyTable.getTableHeader().repaint();

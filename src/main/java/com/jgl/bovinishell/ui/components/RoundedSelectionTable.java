@@ -44,7 +44,10 @@ public class RoundedSelectionTable extends JTable {
                 for (int rowIndex : selectedRows) {
                     if (rowIndex >= 0 && rowIndex < rowCount) {
                         Rectangle cellRect = getCellRect(rowIndex, 0, true);
-                        g2.fillRoundRect(2, cellRect.y + 1, width, cellRect.height - 2, 6, 6);
+                        int selHeight = getShowHorizontalLines()
+                                ? Math.max(1, cellRect.height - 3)
+                                : Math.max(1, cellRect.height - 2);
+                        g2.fillRoundRect(2, cellRect.y + 1, width, selHeight, 6, 6);
                     }
                 }
             } finally {
@@ -77,7 +80,7 @@ public class RoundedSelectionTable extends JTable {
             cell.setForeground(UIManager.getColor("Label.disabledForeground"));
             boolean isLast = col >= table.getColumnCount() - 1;
             cell.setBorder(BorderFactory.createCompoundBorder(
-                    BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, ThemeUtils.getHeaderSeparatorColor()),
+                    BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, ThemeUtils.getTableHeaderSeparatorColor()),
                     new EmptyBorder(4, 6, 4, 6)
             ));
             return cell;

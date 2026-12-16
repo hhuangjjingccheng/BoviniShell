@@ -1,13 +1,20 @@
 package com.jgl.bovinishell.ui.dialog;
 
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.monitor.ServerInspectionCollector;
 import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot;
 import com.jgl.bovinishell.core.monitor.ServerInspectionSnapshot.*;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
 import javax.swing.*;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -434,6 +441,178 @@ class ServerDetailDialogAndCollectorTest {
                 dialog.dispose();
             }
         });
+    }
+
+    @Test
+    void serverDetailDialogAllTablesAndCardsUseRoundedBordersAndMatchingGridDividers() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(), "Requires non-headless AWT environment");
+
+        ServerInspectionSnapshot snap = ServerInspectionCollector.parse("47.116.42.175", sampleFullProbeOutput());
+        SwingUtilities.invokeAndWait(() -> {
+            ThemeUtils.initLookAndFeel();
+            ServerDetailDialog dialog = new ServerDetailDialog(null, "47.116.42.175", null, null);
+            try {
+                dialog.applySnapshot(snap);
+                dialog.setSize(1060, 700);
+                dialog.doLayout();
+                layoutRecursively(dialog.getContentPane());
+
+                // 1. 校验全部 11 张诊断表格具备四边圆角灰线外框 + 与表头同色的行列分割线
+                JTable[] allTables = {
+                        dialog.getProcTable(),
+                        dialog.getDiskTable(),
+                        dialog.getBlockTable(),
+                        dialog.getIoTable(),
+                        dialog.getPortTable(),
+                        dialog.getNetIfTable(),
+                        dialog.getFailedSvcTable(),
+                        dialog.getActiveSvcTable(),
+                        dialog.getContainerTable(),
+                        dialog.getJvmTable(),
+                        dialog.getGpuTable()
+                };
+                Color expectedGrid = ThemeUtils.getTableHeaderSeparatorColor();
+                for (JTable table : allTables) {
+                    assertNotNull(table);
+                    assertTrue(table.getShowHorizontalLines(), "所有服务器深度诊断表格均应启用水平行分割线");
+                    assertTrue(table.getShowVerticalLines(), "所有服务器深度诊断表格均应启用垂直列分割线");
+                    assertEquals(new Dimension(1, 1), table.getIntercellSpacing(), "表格单元格间距应为 1x1 以容纳行列分割线");
+                    assertEquals(expectedGrid, table.getGridColor(), "表格行列分割线颜色必须与表头灰线一致");
+                    JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, table);
+                    assertNotNull(sp, "表格必须包裹在圆角滚动容器内");
+                    assertNotNull(sp.getBorder(), "表格滚动容器必须保留四边圆角灰线外框（不可被 ScrollBarUtils 清空）");
+                    assertEquals(new Insets(1, 1, 1, 1), sp.getBorder().getBorderInsets(sp),
+                            "表格圆角外框应为四边 1px 描边");
+                    assertNotNull(sp.getCorner(JScrollPane.UPPER_RIGHT_CORNER), "表格表头右上角必须配置连续底线补角");
+                }
+
+                // 2. 校验全部 4 个日志卡片（Crontab / OOM / 内核错误 / 最近登录）保留四边圆角灰线外框
+                JTextArea[] allLogAreas = {
+                        dialog.getCronArea(),
+                        dialog.getOomLogArea(),
+                        dialog.getKernelErrLogArea(),
+                        dialog.getRecentLoginArea()
+                };
+                for (JTextArea area : allLogAreas) {
+                    JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, area);
+                    assertNotNull(sp);
+                    assertNotNull(sp.getBorder(), "日志卡片必须保留四边圆角灰线外框");
+                    assertEquals(new Insets(1, 1, 1, 1), sp.getBorder().getBorderInsets(sp),
+                            "日志卡片圆角外框应为四边 1px 描边");
+                }
+
+                // 2.5 校验顶栏与进程工具栏下拉选择器的圆角设置（避免直角方框与圆角搜索框割裂）
+                assertEquals(ThemeUtils.getComponentArc(), dialog.getAutoRefreshCombo().getCornerArc(),
+                        "顶栏自动刷新下拉按钮应使用统一组件圆角");
+                assertEquals(ThemeUtils.getCardArc(), dialog.getProcModeSelect().getCornerArc(),
+                        "进程页下拉选择器应与相邻搜索框一致使用统一卡片圆角");
+
+                // 3. 导出全部 6 个分类页的离屏渲染图以便视觉验收
+                File outDir = new File("target/test-snapshots");
+                outDir.mkdirs();
+                dialog.addNotify();
+                dialog.setSize(1060, 700);
+                dialog.validate();
+                dialog.getProcTable().setRowSelectionInterval(0, 0);
+                for (int i = 0; i < 6; i++) {
+                    dialog.selectCategory(i);
+                    renderDialogSnapshot(dialog, new File(outDir, "server_diag_page_" + i + ".png"));
+                }
+
+                // 4. 导出无告警健康总览页快照（完整呈现 OK 卡片、4 个 KPI 水位卡片与主机硬件基线卡片）
+                ServerInspectionSnapshot healthySnap = ServerInspectionCollector.parse("10.0.0.88", "");
+                dialog.applySnapshot(healthySnap);
+                dialog.selectCategory(0);
+                renderDialogSnapshot(dialog, new File(outDir, "server_diag_overview_healthy_dark.png"));
+
+                // 5. 校验带垂直滚动条的表格在 2x Retina HiDPI 下表头底线与滚动条上方补角严格水平对齐（零折线错位）
+                dialog.applySnapshot(snap);
+                DefaultTableModel procModel = (DefaultTableModel) dialog.getProcTable().getModel();
+                for (int r = procModel.getRowCount(); r < 15; r++) {
+                    procModel.addRow(new Object[]{2000 + r, 1, "root", "S", 1.2, 0.4, 32.0, "00:10:00", "/usr/bin/worker-" + r});
+                }
+                dialog.selectCategory(1);
+                dialog.validate();
+                layoutRecursively(dialog.getContentPane());
+                JScrollPane procScroll = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, dialog.getProcTable());
+                assertNotNull(procScroll);
+                procScroll.setSize(820, 290);
+                layoutRecursively(procScroll);
+                Component procCorner = procScroll.getCorner(JScrollPane.UPPER_RIGHT_CORNER);
+                assertNotNull(procCorner);
+                assertTrue(procScroll.getVerticalScrollBar().isVisible(), "超过 10 行时应显示垂直滚动条");
+                assertTrue(procCorner.isVisible() && procCorner.getWidth() > 0 && procCorner.getHeight() > 0,
+                        "垂直滚动条可见时右上角补角必须可见");
+                int scale = 2;
+                BufferedImage hiDpiImg = new BufferedImage(
+                        procScroll.getWidth() * scale, procScroll.getHeight() * scale, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D hg = hiDpiImg.createGraphics();
+                try {
+                    hg.scale(scale, scale);
+                    hg.setColor(ThemeUtils.getCardBackgroundColor());
+                    hg.fillRect(0, 0, procScroll.getWidth(), procScroll.getHeight());
+                    procScroll.paint(hg);
+                } finally {
+                    hg.dispose();
+                }
+                int xHeader = (procCorner.getX() - 10) * scale;
+                int xCorner = (procCorner.getX() + Math.max(1, procCorner.getWidth() / 2)) * scale;
+                int yHeaderBottom2x = (procCorner.getY() + procCorner.getHeight()) * scale;
+                for (int y = yHeaderBottom2x - 4; y <= yHeaderBottom2x + 2; y++) {
+                    int rgbHeader = hiDpiImg.getRGB(xHeader, y) & 0xFFFFFF;
+                    int rgbCorner = hiDpiImg.getRGB(xCorner, y) & 0xFFFFFF;
+                    assertEquals(rgbHeader, rgbCorner,
+                            "2x HiDPI 下滚动条上方补角底线必须在 y2x=" + y + " 与表头底线完全齐平（无折线）");
+                }
+
+                // 6. 实时热切换至浅色主题并校验全部表格分割线色与圆角边框即时同步
+                dialog.applySnapshot(snap);
+                AppConfig lightCfg = new AppConfig();
+                lightCfg.setTheme(AppConstants.THEME_LIGHT);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_LIGHT, lightCfg);
+                dialog.refreshTheme();
+                Color lightExpectedGrid = ThemeUtils.getTableHeaderSeparatorColor();
+                assertNotEquals(expectedGrid, lightExpectedGrid, "浅色主题表格分割线颜色应与深色主题区分");
+                for (JTable table : allTables) {
+                    assertEquals(lightExpectedGrid, table.getGridColor(),
+                            "热切换浅色主题后表格行列分割线颜色必须同步更新");
+                }
+                dialog.selectCategory(1);
+                renderDialogSnapshot(dialog, new File(outDir, "server_diag_page_1_light.png"));
+                dialog.selectCategory(3);
+                renderDialogSnapshot(dialog, new File(outDir, "server_diag_page_3_light.png"));
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                AppConfig darkCfg = new AppConfig();
+                darkCfg.setTheme(AppConstants.THEME_DARK);
+                ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, darkCfg);
+                ThemeUtils.resetThemeOverride();
+                dialog.dispose();
+            }
+        });
+    }
+
+    private static void renderDialogSnapshot(ServerDetailDialog dialog, File outputFile) throws Exception {
+        dialog.validate();
+        layoutRecursively(dialog.getContentPane());
+        Container content = dialog.getContentPane();
+        int w = Math.max(content.getWidth(), 1060);
+        int h = Math.max(content.getHeight(), 700);
+        content.setSize(w, h);
+        layoutRecursively(content);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = img.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setColor(ThemeUtils.getCardBackgroundColor());
+            g2.fillRect(0, 0, w, h);
+            content.paint(g2);
+        } finally {
+            g2.dispose();
+        }
+        ImageIO.write(img, "png", outputFile);
     }
 
     private static void layoutRecursively(Container c) {

@@ -86,12 +86,19 @@ public class PlaybookHeaderVisualTest {
                 assertEquals(ThemeUtils.getHeaderHeight(), topHeader.getPreferredSize().height, "标题栏基准高度应为 30px");
                 assertNotNull(topHeader.getBorder(), "标题栏必须包含分割线边框");
 
-                // (c) 验证编排步骤清单列表具备与搜索框一致的四边 1px 圆角灰线边框
+                // (c) 验证编排步骤清单列表具备与搜索框一致的四边 1px 圆角灰线边框，以及与表头同色的每行水平分割线
                 JScrollPane stepsScrollPane = playbookPanel.getStepsTableScrollPane();
                 assertNotNull(stepsScrollPane, "PlaybookPanel 必须包含编排步骤清单滚动面板");
                 assertNotNull(stepsScrollPane.getBorder(), "编排步骤清单列表必须保留四边圆角灰线边框");
                 assertEquals(new Insets(1, 1, 1, 1), stepsScrollPane.getBorder().getBorderInsets(stepsScrollPane),
                         "编排步骤清单列表边框应为四边 1px 描边（不可被 ScrollBarUtils 覆盖清空）");
+                JTable stepsTable = playbookPanel.getStepsTable();
+                assertNotNull(stepsTable, "PlaybookPanel 必须包含编排步骤清单表格");
+                assertTrue(stepsTable.getShowHorizontalLines(), "编排步骤清单每行数据必须启用水平分割线");
+                assertTrue(stepsTable.getShowVerticalLines(), "编排步骤清单每列数据必须启用垂直分割线");
+                assertEquals(new Dimension(1, 1), stepsTable.getIntercellSpacing(), "编排步骤清单数据单元格行列间距应为 1x1");
+                assertEquals(ThemeUtils.getTableHeaderSeparatorColor(), stepsTable.getGridColor(),
+                        "编排步骤清单数据行列分割线颜色必须与表头灰色分割线完全一致");
 
                 // 5. 生成三者并排横向对比验证图
                 int compW = panelWidth * 3 + 40;

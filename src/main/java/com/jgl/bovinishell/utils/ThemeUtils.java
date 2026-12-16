@@ -165,6 +165,18 @@ public class ThemeUtils {
     }
 
     /**
+     * 获取表格标题栏分割线颜色（优先读取 FlatLaf {@code TableHeader.bottomSeparatorColor} /
+     * {@code TableHeader.separatorColor}，确保表头与数据行分割线在深浅主题实时热切换下完全一致）。
+     */
+    public static Color getTableHeaderSeparatorColor() {
+        Color color = UIManager.getColor("TableHeader.bottomSeparatorColor");
+        if (color == null) {
+            color = UIManager.getColor("TableHeader.separatorColor");
+        }
+        return color != null ? color : getHeaderSeparatorColor();
+    }
+
+    /**
      * 获取深浅模式下与搜索框/文本输入框一致的四边描边灰线颜色（优先读取 FlatLaf {@code Component.borderColor}）。
      */
     public static Color getInputBorderColor() {
