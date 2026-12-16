@@ -36,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.*;
+import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -236,9 +237,16 @@ public class BoviniShellLauncher {
                     }, 6, TimeUnit.SECONDS);
                 }
             } catch (Exception e) {
+                log.error("Launch error: {}", e.getMessage(), e);
                 BaseException ex = new ProgramException(
                         ErrorCode.OTHER_UNCAUGHT_RUNTIME_ERROR, "Launch error: " + e.getMessage(), e);
-                ExceptionDialog.showDialog(null, ex);
+                if (!GraphicsEnvironment.isHeadless() && !AppConstants.isUnitTestEnvironment()) {
+                    try {
+                        new ExceptionDialog(null, ex).setVisible(true);
+                    } catch (Throwable dialogErr) {
+                        log.error("Failed to display launch error dialog: {}", dialogErr.getMessage(), dialogErr);
+                    }
+                }
                 System.exit(1);
             }
         });
