@@ -86,6 +86,13 @@ public class PlaybookHeaderVisualTest {
                 assertEquals(ThemeUtils.getHeaderHeight(), topHeader.getPreferredSize().height, "标题栏基准高度应为 30px");
                 assertNotNull(topHeader.getBorder(), "标题栏必须包含分割线边框");
 
+                // (c) 验证编排步骤清单列表具备与搜索框一致的四边 1px 圆角灰线边框
+                JScrollPane stepsScrollPane = playbookPanel.getStepsTableScrollPane();
+                assertNotNull(stepsScrollPane, "PlaybookPanel 必须包含编排步骤清单滚动面板");
+                assertNotNull(stepsScrollPane.getBorder(), "编排步骤清单列表必须保留四边圆角灰线边框");
+                assertEquals(new Insets(1, 1, 1, 1), stepsScrollPane.getBorder().getBorderInsets(stepsScrollPane),
+                        "编排步骤清单列表边框应为四边 1px 描边（不可被 ScrollBarUtils 覆盖清空）");
+
                 // 5. 生成三者并排横向对比验证图
                 int compW = panelWidth * 3 + 40;
                 int compH = panelHeight + 60;

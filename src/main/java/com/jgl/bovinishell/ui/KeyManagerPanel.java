@@ -40,6 +40,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -297,13 +298,33 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
                 if (AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = ThemeUtils.getCardArc();
                         g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
-                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
                     } finally {
                         g2.dispose();
                     }
                 }
                 super.paintComponent(g);
+            }
+
+            @Override
+            protected void paintChildren(Graphics g) {
+                int w = getWidth();
+                int h = getHeight();
+                if (w > 2 && h > 2) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        int innerArc = Math.max(0, ThemeUtils.getCardArc() - 2);
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, innerArc, innerArc));
+                        super.paintChildren(g2);
+                    } finally {
+                        g2.dispose();
+                    }
+                } else {
+                    super.paintChildren(g);
+                }
             }
         };
         tableScrollPane.setOpaque(false);
@@ -313,8 +334,32 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
         if (tableScrollPane.getColumnHeader() != null) {
             tableScrollPane.getColumnHeader().setOpaque(false);
         }
-        tableScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
+        tableScrollPane.setBorder(ThemeUtils.createDynamicRoundedBorder(
+                1,
+                ThemeUtils.getCardArc(),
+                () -> AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()
+                        ? ThemeUtils.getGlassBorderColor()
+                        : ThemeUtils.getInputBorderColor()
+        ));
+        JPanel headerCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    Color colSepColor = UIManager.getColor("TableHeader.separatorColor") != null
+                            ? UIManager.getColor("TableHeader.separatorColor")
+                            : ThemeUtils.getHeaderSeparatorColor();
+                    g2.setColor(colSepColor);
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        headerCorner.setOpaque(false);
+        tableScrollPane.setCorner(JScrollPane.UPPER_RIGHT_CORNER, headerCorner);
         centerWrap.add(tableScrollPane, BorderLayout.CENTER);
 
         // 公钥内容预览卡片
@@ -937,6 +982,9 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
         }
         if (publicKeyArea != null) {
             publicKeyArea.setForeground(UIManager.getColor("TextField.foreground"));
+        }
+        if (tableScrollPane != null) {
+            tableScrollPane.repaint();
         }
         if (keyTable != null) {
             keyTable.repaint();

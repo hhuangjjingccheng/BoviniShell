@@ -124,6 +124,9 @@ public class KeyManagerPanelTest {
         assertFalse(keyTable.isOpaque(), "表格本身必须设为透明");
         assertFalse(panel.getTableScrollPane().isOpaque(), "表格滚动面板必须设为透明");
         assertFalse(panel.getTableScrollPane().getViewport().isOpaque(), "表格视口必须设为透明");
+        assertNotNull(panel.getTableScrollPane().getBorder(), "密钥管理列表必须保留四边圆角灰线边框");
+        assertEquals(new Insets(1, 1, 1, 1), panel.getTableScrollPane().getBorder().getBorderInsets(panel.getTableScrollPane()),
+                "密钥管理列表边框应为四边 1px 描边（不可被 ScrollBarUtils 覆盖清空）");
         if (panel.getTableScrollPane().getColumnHeader() != null) {
             assertFalse(panel.getTableScrollPane().getColumnHeader().isOpaque(), "表格表头视口必须透明");
         }

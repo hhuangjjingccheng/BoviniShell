@@ -19,6 +19,7 @@ import javax.swing.plaf.UIResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.awt.*;
+import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.function.Supplier;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -164,6 +165,17 @@ public class ThemeUtils {
     }
 
     /**
+     * 获取深浅模式下与搜索框/文本输入框一致的四边描边灰线颜色（优先读取 FlatLaf {@code Component.borderColor}）。
+     */
+    public static Color getInputBorderColor() {
+        Color color = UIManager.getColor("Component.borderColor");
+        if (color != null) {
+            return color;
+        }
+        return isDark() ? new Color(0x4E, 0x51, 0x57) : new Color(0xC4, 0xC7, 0xCE);
+    }
+
+    /**
      * 创建随深浅主题实时响应的动态单色描边边框（绘制期动态求值颜色，彻底杜绝静态 MatteBorder 主题切换残留旧色）。
      */
     public static Border createDynamicMatteBorder(int top, int left, int bottom, int right, Supplier<Color> colorSupplier) {
@@ -221,6 +233,56 @@ public class ThemeUtils {
                         for (int i = 0; i < thickness; i++) {
                             g2.drawRect(x + i, y + i, width - 1 - i * 2, height - 1 - i * 2);
                         }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c) {
+                return new Insets(thickness, thickness, thickness, thickness);
+            }
+
+            @Override
+            public Insets getBorderInsets(Component c, Insets insets) {
+                insets.set(thickness, thickness, thickness, thickness);
+                return insets;
+            }
+        };
+    }
+
+    /**
+     * 创建随深浅主题实时响应的动态圆角四边描边边框（支持指定精确圆角弧度，与搜索框等 FlatLaf 输入控件边框视觉一致）。
+     */
+    public static Border createDynamicRoundedBorder(int thickness, int arc, Supplier<Color> colorSupplier) {
+        return new AbstractBorder() {
+            @Override
+            public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+                Color color = colorSupplier != null ? colorSupplier.get() : getInputBorderColor();
+                if (color == null || width <= 0 || height <= 0) {
+                    return;
+                }
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                    g2.setColor(color);
+                    float strokeWidth = Math.max(1f, thickness);
+                    float inset = strokeWidth / 2f;
+                    g2.setStroke(new BasicStroke(strokeWidth));
+                    if (arc > 0) {
+                        float clampedArc = Math.min(arc, Math.min(width - strokeWidth, height - strokeWidth));
+                        g2.draw(new RoundRectangle2D.Float(
+                                x + inset, y + inset,
+                                width - strokeWidth, height - strokeWidth,
+                                clampedArc, clampedArc
+                        ));
+                    } else {
+                        g2.draw(new Rectangle2D.Float(
+                                x + inset, y + inset,
+                                width - strokeWidth, height - strokeWidth
+                        ));
                     }
                 } finally {
                     g2.dispose();

@@ -39,6 +39,7 @@ import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -72,6 +73,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
     private JTable stepsTable;
     private DefaultTableModel stepsTableModel;
+    private JScrollPane stepsTableScrollPane;
     private JButton addStepBtn;
     private JButton removeStepBtn;
     private JButton moveUpBtn;
@@ -112,6 +114,10 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
     public JSplitPane getSplitPane() {
         return splitPane;
+    }
+
+    public JScrollPane getStepsTableScrollPane() {
+        return stepsTableScrollPane;
     }
 
     /**
@@ -336,7 +342,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             }
         });
 
-        JScrollPane tableScrollPane = new JScrollPane(stepsTable) {
+        stepsTableScrollPane = new JScrollPane(stepsTable) {
             @Override
             public void setColumnHeaderView(Component view) {
                 super.setColumnHeaderView(view);
@@ -350,27 +356,82 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                 if (AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
                     Graphics2D g2 = (Graphics2D) g.create();
                     try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = ThemeUtils.getCardArc();
                         g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
-                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 6, 6);
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
                     } finally {
                         g2.dispose();
                     }
                 }
                 super.paintComponent(g);
             }
+
+            @Override
+            protected void paintChildren(Graphics g) {
+                int w = getWidth();
+                int h = getHeight();
+                if (w > 2 && h > 2) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        int innerArc = Math.max(0, ThemeUtils.getCardArc() - 2);
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, innerArc, innerArc));
+                        super.paintChildren(g2);
+                    } finally {
+                        g2.dispose();
+                    }
+                } else {
+                    super.paintChildren(g);
+                }
+            }
         };
-        tableScrollPane.setOpaque(false);
-        tableScrollPane.getViewport().setOpaque(false);
-        tableScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        tableScrollPane.setColumnHeaderView(stepsTable.getTableHeader());
-        if (tableScrollPane.getColumnHeader() != null) {
-            tableScrollPane.getColumnHeader().setOpaque(false);
+        stepsTableScrollPane.setOpaque(false);
+        stepsTableScrollPane.getViewport().setOpaque(false);
+        stepsTableScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        stepsTableScrollPane.setColumnHeaderView(stepsTable.getTableHeader());
+        if (stepsTableScrollPane.getColumnHeader() != null) {
+            stepsTableScrollPane.getColumnHeader().setOpaque(false);
         }
-        tableScrollPane.setMinimumSize(new Dimension(0, 60));
-        tableScrollPane.setPreferredSize(new Dimension(300, 180));
-        tableScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
-        ScrollBarUtils.applyIdeaScrollBar(tableScrollPane);
-        stepsPanel.add(tableScrollPane, BorderLayout.CENTER);
+        stepsTableScrollPane.setMinimumSize(new Dimension(0, 60));
+        stepsTableScrollPane.setPreferredSize(new Dimension(300, 180));
+        ScrollBarUtils.applyIdeaScrollBar(stepsTableScrollPane);
+        stepsTableScrollPane.setBorder(ThemeUtils.createDynamicRoundedBorder(
+                1,
+                ThemeUtils.getCardArc(),
+                () -> AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()
+                        ? ThemeUtils.getGlassBorderColor()
+                        : ThemeUtils.getInputBorderColor()
+        ));
+        JPanel stepsHeaderCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    if (!AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
+                        Color headerBg = UIManager.getColor("TableHeader.background");
+                        if (headerBg != null) {
+                            g2.setColor(headerBg);
+                            g2.fillRect(0, 0, getWidth(), getHeight());
+                        }
+                    }
+                    Color bottomSep = UIManager.getColor("TableHeader.bottomSeparatorColor");
+                    if (bottomSep == null) {
+                        bottomSep = UIManager.getColor("TableHeader.separatorColor");
+                    }
+                    if (bottomSep == null) {
+                        bottomSep = ThemeUtils.getHeaderSeparatorColor();
+                    }
+                    g2.setColor(bottomSep);
+                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        stepsHeaderCorner.setOpaque(false);
+        stepsTableScrollPane.setCorner(JScrollPane.UPPER_RIGHT_CORNER, stepsHeaderCorner);
+        stepsPanel.add(stepsTableScrollPane, BorderLayout.CENTER);
         topWorkArea.add(stepsPanel, BorderLayout.CENTER);
 
         // 目标环境与执行操作控制区 (固定高度，置于上半工作区底部)
@@ -538,6 +599,9 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         }
         if (clearConsoleBtn != null) {
             clearConsoleBtn.setForeground(ThemeUtils.getInfoColor());
+        }
+        if (stepsTableScrollPane != null) {
+            stepsTableScrollPane.repaint();
         }
         if (stepsTable != null) {
             stepsTable.repaint();
