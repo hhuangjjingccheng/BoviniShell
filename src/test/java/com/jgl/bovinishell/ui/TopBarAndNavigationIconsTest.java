@@ -427,29 +427,38 @@ class TopBarAndNavigationIconsTest {
     }
 
     @Test
-    @DisplayName("验证顶栏三点按钮左侧新增搜索图标，尺寸、水平中心线及左右位置严格对齐")
+    @DisplayName("验证顶栏搜索图标、QuickPing 图标与三点按钮依次排列，尺寸与水平中心线严格对齐")
     void testTopBarSearchButtonPlacementLeftOfMoreButton() throws Exception {
         TopBarPanel topBar = new TopBarPanel();
         JButton searchBtn = topBar.getSearchBtn();
+        JButton quickPingBtn = topBar.getQuickPingBtn();
         assertNotNull(searchBtn, "TopBarPanel 应包含搜索按钮");
         assertTrue(searchBtn.isVisible(), "搜索按钮默认应可见");
         assertNotNull(searchBtn.getIcon(), "搜索按钮应配置 SVG 矢量图标");
+
+        assertNotNull(quickPingBtn, "TopBarPanel 应包含 QuickPing 局域网扫描按钮");
+        assertTrue(quickPingBtn.isVisible(), "QuickPing 按钮默认应可见");
+        assertNotNull(quickPingBtn.getIcon(), "QuickPing 按钮应配置 SVG 矢量图标");
 
         Field moreBtnField = TopBarPanel.class.getDeclaredField("moreBtn");
         moreBtnField.setAccessible(true);
         JButton moreBtn = (JButton) moreBtnField.get(topBar);
         assertNotNull(moreBtn);
         assertSame(moreBtn.getParent(), searchBtn.getParent(), "搜索按钮与三点按钮应位于同一右侧工具栏容器");
+        assertSame(moreBtn.getParent(), quickPingBtn.getParent(), "QuickPing 按钮与三点按钮应位于同一右侧工具栏容器");
 
         Container rightBox = moreBtn.getParent();
         int searchIdx = -1;
+        int quickPingIdx = -1;
         int moreIdx = -1;
         for (int i = 0; i < rightBox.getComponentCount(); i++) {
             Component comp = rightBox.getComponent(i);
             if (comp == searchBtn) searchIdx = i;
+            if (comp == quickPingBtn) quickPingIdx = i;
             if (comp == moreBtn) moreIdx = i;
         }
-        assertEquals(moreIdx - 1, searchIdx, "搜索按钮必须紧贴在三点更多按钮的左侧");
+        assertEquals(searchIdx + 1, quickPingIdx, "QuickPing 按钮必须位于搜索按钮右侧");
+        assertEquals(moreIdx - 1, quickPingIdx, "QuickPing 按钮必须紧贴在三点更多按钮左侧（位于搜索与更多之间）");
 
         topBar.setSize(900, 42);
         topBar.doLayout();
@@ -459,9 +468,11 @@ class TopBarAndNavigationIconsTest {
             }
         }
         Point pSearch = SwingUtilities.convertPoint(searchBtn, searchBtn.getWidth() / 2, searchBtn.getHeight() / 2, topBar);
+        Point pQuickPing = SwingUtilities.convertPoint(quickPingBtn, quickPingBtn.getWidth() / 2, quickPingBtn.getHeight() / 2, topBar);
         Point pMore = SwingUtilities.convertPoint(moreBtn, moreBtn.getWidth() / 2, moreBtn.getHeight() / 2, topBar);
         assertEquals(pMore.y, pSearch.y, "搜索图标中心与三点按钮中心应在同一水平线上");
-        assertTrue(pSearch.x < pMore.x, "搜索图标 X 坐标应位于三点按钮左侧");
+        assertEquals(pMore.y, pQuickPing.y, "QuickPing 图标中心与三点按钮中心应在同一水平线上");
+        assertTrue(pSearch.x < pQuickPing.x && pQuickPing.x < pMore.x, "图标 X 坐标应满足 搜索 < QuickPing < 更多");
     }
 
     @Test

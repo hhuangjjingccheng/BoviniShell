@@ -320,7 +320,6 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         ));
 
         providerSelectBtn = new DropdownSelectButton<>(new CloudSyncProviderType[]{
-                CloudSyncProviderType.GIT_NATIVE,
                 CloudSyncProviderType.GITHUB_REPO,
                 CloudSyncProviderType.GITEE_REPO,
                 CloudSyncProviderType.GITLAB_REPO
@@ -774,9 +773,11 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         boolean autoEnabled = cfg.isEnabled() || cfg.hasValidBackendCredentials() || cfg.getLastSyncedRevision() > 0;
         enabledCheckBox.setSelected(autoEnabled);
         CloudSyncProviderType type = cfg.getProviderTypeEnum();
-        if ((type == CloudSyncProviderType.GITHUB_GIST || type == CloudSyncProviderType.GITEE_GIST)
+        if ((type == CloudSyncProviderType.GITHUB_GIST
+                || type == CloudSyncProviderType.GITEE_GIST
+                || type == CloudSyncProviderType.GIT_NATIVE)
                 && !cfg.hasValidBackendCredentials()) {
-            type = CloudSyncProviderType.GIT_NATIVE;
+            type = CloudSyncProviderType.GITHUB_REPO;
         }
         providerSelectBtn.setSelectedItem(type);
         switchSubFormByProvider(type);
@@ -980,8 +981,8 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
      */
     public void resetDefaults() {
         enabledCheckBox.setSelected(false);
-        providerSelectBtn.setSelectedItem(CloudSyncProviderType.GIT_NATIVE);
-        switchSubFormByProvider(CloudSyncProviderType.GIT_NATIVE);
+        providerSelectBtn.setSelectedItem(CloudSyncProviderType.GITHUB_REPO);
+        switchSubFormByProvider(CloudSyncProviderType.GITHUB_REPO);
         repoRemoteUrlField.setText("");
         repoOwnerField.setText("");
         repoNameField.setText("");
@@ -1345,7 +1346,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         }
         CloudSyncProviderType selectedType = providerSelectBtn.getSelectedItem();
         if (selectedType == null) {
-            selectedType = CloudSyncProviderType.GIT_NATIVE;
+            selectedType = CloudSyncProviderType.GITHUB_REPO;
         }
         cfg.setProviderTypeEnum(selectedType);
 

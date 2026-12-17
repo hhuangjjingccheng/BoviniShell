@@ -43,6 +43,7 @@ public enum AppIcons {
     PLAYBOOK("playbook.svg", IconCategory.TERMINAL_OPS, "运维剧本", "Playbook"),
     CONTAINER("container.svg", IconCategory.TERMINAL_OPS, "容器", "Container"),
     FLASH("flash.svg", IconCategory.TERMINAL_OPS, "快速执行", "Quick Run"),
+    QUICK_PING("quickping.svg", IconCategory.TERMINAL_OPS, "Ping Test", "Ping Test"),
 
     // 文件与传输
     FOLDER("folder.svg", IconCategory.FILE_SFTP, "文件夹", "Folder"),

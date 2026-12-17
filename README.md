@@ -20,8 +20,8 @@
 [![Protocols](https://img.shields.io/badge/Protocols-SSH%20%C2%B7%20Serial%20%C2%B7%20VNC%20%C2%B7%20RDP%20%C2%B7%20K8s-blueviolet.svg?style=flat-square)](#2-核心特性全景矩阵)
 [![Crypto Suite](https://img.shields.io/badge/Crypto-BouncyCastle%201.87%20%2B%20SM2%2FSM3%2FSM4-darkred.svg?style=flat-square)](#58-可视化运维剧本编排国密-sm2sm3sm4-与会话全景录像)
 [![E2EE Sync](https://img.shields.io/badge/Sync-Serverless%20E2EE%20%2B%20GitHub%2FGitee%2FGitLab-purple.svg?style=flat-square)](#51-零知识无服务器云同步多平台-git-协同与-idea-级版本控制工作台)
-[![AI MCP Bus](https://img.shields.io/badge/AI%20Ops-MCP%202.0%20%2B%20Local%20RAG%20%2812%20Tools%29-teal.svg?style=flat-square)](#52-零依赖内置双模-mcp-20-服务总线四级安全网关与主动式-ai-双擎诊断)
-[![Tests](https://img.shields.io/badge/Tests-124%20Suites%20%2F%20571%20Cases-brightgreen.svg?style=flat-square)](#3-现代化技术栈矩阵)
+[![AI MCP Bus](https://img.shields.io/badge/AI%20Ops-MCP%202.0%20%2B%20Local%20RAG%20%2813%20Tools%29-teal.svg?style=flat-square)](#52-零依赖内置双模-mcp-20-服务总线四级安全网关与主动式-ai-双擎诊断)
+[![Tests](https://img.shields.io/badge/Tests-135%20Suites%20%2F%20655%20Cases-brightgreen.svg?style=flat-square)](#3-现代化技术栈矩阵)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg?style=flat-square)](LICENSE)
 
 [核心特性](#2-核心特性全景矩阵) • [技术栈矩阵](#3-现代化技术栈矩阵) • [分层架构拓扑](#4-系统总体分层架构拓扑) • [核心子系统剖析](#5-核心子系统架构深度剖析) • [包结构索引](#6-工程包结构全景索引) • [快速开始与打包](#7-快速开始与跨平台分发构建) • [架构审计与演进路线](#8-架构师深度审计全量完成度矩阵治理闭环与演进路线图) • [用户手册](md/用户手册.md) • [架构规范](skills/SKILL-zh.md)
@@ -76,14 +76,14 @@
                    │                  │                   │
   ┌────────────────┴────────┐ ┌───────┴──────────────┐ ┌──┴─────────────────────────┐
   │ ④ 四级安全 MCP + 本地RAG│ │ ⑤ 堆外 MMAP 低内存   │ │ ⑥ 实时主题热切 + Metal自愈 │
-  │ 12工具/三擎会诊/全量审计│ │ 环形日志与向量库映射 │ │ 7区域双级LRU与60图标着色  │
+  │ 13工具/三擎会诊/全量审计│ │ 环形日志与向量库映射 │ │ 7区域双级LRU与62图标着色  │
   └─────────────────────────┘ └──────────────────────┘ └─────────────────────────────┘
 ```
 
 1. **Project Loom 虚拟线程舱壁隔离、异步 I/O 排空与全协议连接池化**：全局 `SshClientManager` 单例共享底层 Apache MINA SSHD 传输通道与双模自适应心跳策略，统一覆盖 SSH、本地 PTY、Docker/K8s 容器、Serial/COM 硬件串口以及 VNC/RDP 远程图形桌面；`AppExecutors` 将监控型虚拟线程（`bovini-vt-transfer` / `bovini-vt-io` / `bovini-vt-sshd`）、有界信号量虚拟线程执行器（`BoundedVirtualExecutorService`）、防载体固定（Carrier Pinning）弹性平台池以及全局在途异步 I/O 追踪与停机排空机制深度结合。
 2. **零新增冗余依赖与国密/国际双栈纵深防御**：深度整合 JDK 21 JCE、Bouncy Castle 1.87 与 `SunPKCS11`，同时支持国际标准（PBKDF2-HMAC-SHA256 + AES-256-GCM + Ed25519）与国家商用密码标准（SM2 + PBKDF2-HMAC-SM3 + SM4-128-GCM）、跨机共享口令与本机 `.master.key`（`0600`）双轨加密、YubiKey/HSM 硬件密钥隔离以及 SSH TOFU 主机公钥防篡改校验。
 3. **零知识无服务器云同步与 IDEA 级原生 Git 工作台**：全面支持通用本机 Git (`GIT_NATIVE`)、GitHub / Gitee / GitLab（含自建实例与多级子群组）私有仓库 API、WebDAV 与本地云盘目录；支持同步轻量 Markdown 私有运维 Runbook（`runbooks/*.md`）并自动隔离堆外派生向量索引（`rag/*.mmap`）；所有 Git 仓库模式严格遵循显式提交契约，内置 1:1 复刻 IntelliJ IDEA 的 `GitLogPanel`。
-4. **原生双模 MCP 2.0 协议总线、本地混合向量检索 (Local RAG)、四级安全护栏与 6 维 SRE 深度诊断**：基于 JDK 21 原生 `HttpServer` 构建 Streamable HTTP + SSE 双模 MCP 服务端（默认绑定 `127.0.0.1:1997`），暴露 **12 大核心运维 Tools、5 项只读 Resources 与 2 套诊断 Prompts**；配备企业级**四级安全审批网关**、堆外 Int8 量化向量 + BM25F RRF 双路混合本地知识库（`HybridRagQueryEngine`）、14 类终端实时错误拦截与三擎 AI 诊断（离线规则 + 本地 RAG + 在线 LLM），辅以独立顶层窗口 `ServerDetailDialog` 6 大维度深度诊断。
+4. **原生双模 MCP 2.0 协议总线、本地混合向量检索 (Local RAG)、四级安全护栏与 6 维 SRE 深度诊断**：基于 JDK 21 原生 `HttpServer` 构建 Streamable HTTP + SSE 双模 MCP 服务端（默认绑定 `127.0.0.1:1997`），暴露 **13 大核心运维 Tools（含可在设置页热开关的 `bovini_lan_ping_scan` 局域网发现工具）、5 项只读 Resources 与 2 套诊断 Prompts**；配备企业级**四级安全审批网关**、堆外 Int8 量化向量 + BM25F RRF 双路混合本地知识库（`HybridRagQueryEngine`）、14 类终端实时错误拦截与三擎 AI 诊断（离线规则 + 本地 RAG + 在线 LLM），辅以独立顶层窗口 `ServerDetailDialog` 6 大维度深度诊断与 `LanScannerDialog` Ping Test 局域网快速扫描工作台。
 5. **堆外 MMAP 环形回滚缓冲与 `-Xmx512m` 严苛内存治理**：通过 `MmapScrollbackBuffer`（直接内存行索引 + `MappedByteBuffer` 环形数据区，支持 2~256MB 动态容量配置）将海量终端滚动日志完全卸载至堆外页缓存，配合 `DirectBufferCleaner` 确定性解除文件映射，彻底消除超长 `tail -f` 日志引发的 Full GC。
 6. **GPU 硬件加速、无重启实时主题切换、SVG 图标自定义配色与 macOS 原生自愈窗口架构**：`GpuRenderPipeline` 自动激活 macOS Metal / Windows Direct3D / Linux OpenGL；`AreaWallpaperRenderer` 覆盖 **7 大独立 UI 区域**并内置双级 LRU 显存缓存；`ThemeUtils.switchThemeLive` 驱动深浅主题无重启平滑热切换并实时同步全工作区与 macOS 原生 `NSAppearance`；支持全量 **60+ 矢量 SVG 图标**全局与单图标独立 RGB 着色；`MacWindowUtils` 基于 Objective-C Method Swizzling 与熄屏唤醒监听器实现 34px 红绿灯居中、120Hz 零闪烁拖动与休眠唤醒 Metal 表面自愈。
 
@@ -97,8 +97,9 @@
 | **硬件串口与远程桌面** | ✅ 已完成 | • Serial / COM 嵌入式与交换机串口直连<br>• DTR / RTS 电平切换与硬件 Break 注入<br>• 交换机防丢字符流控与 Hex/ASCII 监视窗<br>• 纯 Java 嵌入式 RFB 3.8 VNC 图形桌面<br>• 自动 SSH 隧道穿透受管原生 RDP 通道 | • `jSerialComm` 2.11.0 跨平台免驱接入 UART / USB-TTL / Cisco IOS / Huawei VRP Console，支持 9600~921600 波特率在线热切<br>• `SerialControlStripPanel` 28px 控制条实时指示 `CTS/DSR/DCD/RI` 引脚状态、250ms ROM Monitor `Break` 信号与双工 `SerialHexTapBuffer`<br>• `SerialTtyConnector` 内置可调行间延时节流 (`lineDelayMs`) 与 `XON/XOFF` / `RTS/CTS` 硬件流控，杜绝批量粘贴配置刷爆交换机 UART FIFO<br>• `RfbVncClient` 零外部依赖支持 DES 位翻转鉴权、`Raw`/`CopyRect`/`RRE`/`Hextile`/`ZRLE`/`DesktopSize` 与单张 `TYPE_INT_ARGB_PRE` 零重分配缓冲<br>• `NativeRdpSessionLauncher` 自动建立前置 SSH 跳板本地隧道、生成 `0600` 零明文口令临时 `.rdp` 并受管调度 `mstsc` / `Windows App` / `xfreerdp`，关标签确定性销毁 |
 | **网络穿透、TOFU 与 SFTP** | ✅ 已完成 | • Apache MINA SSHD 全局连接池<br>• 双模自适应保活心跳与超时分级<br>• 多级 SSH 跳板机 (ProxyJump)<br>• 可视化端口转发隧道 (`-L`/`-R`/`-D`)<br>• SSH 主机公钥 TOFU 与变更拦截<br>• 双栏文件浏览器双击表头原位模糊搜索<br>• 虚拟线程双栏 SFTP 与传输队列<br>• 在线代码编辑器、Gutter Diff 与重连热绑 | • `SshClientManager` 全局共享 NIO2 Selector 与虚拟线程调度，关闭标签不销毁底层传输引擎<br>• 默认启用 `keepalive@openssh.com` 双向保活且永不空闲强踢；精准区分握手超时与凭据错误<br>• 最高 5 级级联 ProxyJump，内置环路阻断，同时赋能 SSH / SFTP / VNC / RDP 透明跳板穿透<br>• 本地转发 (`LOCAL`)、远程转发 (`REMOTE`)、动态 SOCKS5 (`DYNAMIC`) 随会话自动拉起与释放<br>• `BoviniServerKeyVerifier` 支持 `PROMPT` / `AUTO_ACCEPT` / `STRICT` / `OFF` 四级策略与 `HostKeyMismatchDialog`<br>• `FileNameFuzzySearchSupport` 支持双击「名称」表头或 `Cmd/Ctrl+F` 唤醒 24px 原位搜索、多维相关性排序与高亮<br>• `SftpFileEditorPanel` 集成语法高亮、一键格式化、`GutterDiffComputer` 局部回滚、关闭编辑标签不断共享 SSH 及断线重连 `rebindSshService` 自动热绑；默认下载收敛至 `~/Desktop/BoviniShellDownload` |
 | **资深 SRE 服务器深度诊断** | ✅ 已完成 | • 独立顶层 `JFrame` 诊断工作台<br>• 单次 RTT 采集 6 大维度 26 项探针<br>• 14 类生产基线自动告警诊断<br>• 10 行自适应视口与折行日志防裁切<br>• 右键一键下发排障命令至终端<br>• Markdown / JSON 巡检报告导出 | • `ServerDetailDialog` 无主窗口层级锁定 (`APPLICATION_EXCLUDE`)，支持多主机并行分屏对比与一键「置顶」<br>• `ServerInspectionCollector` 纯 POSIX + `/proc` 单通道合并采集：硬件/CPU 细分/内存构成、Top/Z/D 进程、空间/Inode/`lsblk` SSD vs HDD/磁盘 I/O、网卡丢包/路由 DNS/TCP 状态机/监听端口、Systemd/Docker/JVM/GPU/Crontab、内核参数/句柄/OOM/`dmesg`/登录审计<br>• 表格遵循 `MAX_DEFAULT_VISIBLE_ROWS=10` 动态高度与滚轮转发，日志区按真实折行视觉行数自适应高度<br>• 虚拟挂载 (`overlay/tmpfs/snap`) 一键过滤，右键直连终端执行 `lsof`、`du -shx`、`ss -tnp`、`journalctl`、`jstack` |
+| **Ping Test 局域网快速扫描** | ✅ 已完成 | • 顶栏直达独立顶层 `JFrame`（打开自动扫描 + 按需「置顶」）<br>• 零新增依赖跨平台免提权高精度 ICMP<br>• 本机默认路由与网卡多维评分探测<br>• 80ms 批绘 1–255 双缓冲高 DPI 矩阵<br>• 零依赖 ARP MAC + 常见运维端口快扫<br>• 已纳管会话角标高亮与一键建连/直连<br>• 单机持续 Ping 监控与 CSV/JSON 原子导出 | • `LanScannerDialog`（`APPLICATION_EXCLUDE` 不遮挡主界面）+ `IpMatrixCanvas` 扁平数组零 GC 渲染，支持 `F5` 开始/重扫、`Esc` 停止/关闭与「仅看在线」筛选<br>• 复用既有 `jna:5.14.0` 隔离封装 Windows `IPHLPAPI.DLL`（`IcmpSendEcho` 显式偏移防 x64 对齐坑 + `GetIpNetTable`）与 macOS/Linux 非特权 `SOCK_DGRAM + IPPROTO_ICMP`，受限环境自动降级系统 `ping`<br>• `LanScanCoordinator` 1 平台工作线程 = 1 独占句柄 + 单调 `generationId` 防竞态；`PortProbeService` 基于 JDK 21 虚拟线程并发探测 `22/80/443/3389/5900`<br>• 右键一键预填 IP 新建 SSH 或直连已纳管会话，同时暴露为可热开关的只读 MCP 工具 `bovini_lan_ping_scan` |
 | **零知识云同步与原生 Git** | ✅ 已完成 | • 无服务器端到端加密 (E2EE)<br>• 多平台 Git 仓库与云存储后端<br>• 私有 Runbook 同步与本地向量库隔离<br>• 严禁静默提交与未初始化仓库自愈<br>• 跨机口令派生与 SSH 私钥 `0600` 重映射<br>• IDEA 级 Git Log / Graph / Diff 工作台 | • 支持国际 (PBKDF2-SHA256 + AES-256-GCM) 与国密 (PBKDF2-SM3 + SM4-128-GCM) + GZIP + AAD 防篡改信封<br>• 覆盖通用 Git (`GIT_NATIVE`)、GitHub / Gitee / GitLab（支持自建域名与嵌套子组）私有仓库 API、WebDAV、本地云盘<br>• 自动将脱敏后的 `runbooks/*.md` 纳入 E2EE 快照与 Git 版本追踪，同时通过 `.gitignore` 严格隔离 `rag/*.mmap` 本地派生索引<br>• 全部 Git 模式禁用静默自动提交，支持空本地仓库无损拉取对齐、远端默认分支自动探测与底栏进度可视化<br>• `PasswordCrypto` 支持跨设备共享口令派生与本机 `.master.key` 双轨隔离；`SyncSnapshotAssembler` 自动打包私钥落盘至 `~/.bovinishell/synced-keys` (`0600`) 并支持 Git 历史链凭据自愈<br>• `GitLogPanel` + `GitLogPresenter` MVP 架构，`GitGraphSubjectCellRenderer` 拓扑图、`GitCommitDialog` 与 `GitDiffDialog` |
-| **AI 运维协同、Local RAG 与诊断** | ✅ 已完成 | • 零依赖内置双模 MCP 2.0 服务端<br>• 12 大核心运维、Git 与 RAG Tools<br>• 5 项工作区 Resources 与 2 套 Prompts<br>• 堆外 Int8 量化 + BM25F 本地混合 RAG<br>• 四级 AI 安全策略、Diff 审批与凭据脱敏<br>• 问答级多步调用聚合与按天全量日志跳转<br>• 终端 14 类故障拦截与三擎 AI 诊断 | • 基于 JDK 原生 `HttpServer` 绑定 `127.0.0.1:1997`，支持 `/mcp` (Streamable HTTP) 与 `/sse` + `/message` 双传输<br>• `HybridRagQueryEngine` 融合 `SreBm25InvertedIndex` 与 `MmapQuantizedVectorStore` (`vectors.mmap` + `DirectBufferCleaner`)，入库强制经 `McpSecretRedactor` 脱敏，右侧 `KnowledgeBaseSidePanel` 支持命令草稿回填与源码跳转<br>• `McpSecurityGateway` 提供 `READ_ONLY`、`DRAFT_ONLY`（草稿审阅）、`GUARDED`（`McpApprovalDialog` Unified Diff 预览、最小作用域临时租约、60s 超时自拒）与 `AUTO_APPROVE` 四档策略 + 一键只读止血熔断<br>• 120s 窗口内单轮多步调用按 `turnId` 聚合至 `mcp.json`；`McpOperationFileLogger` 按天零截断落盘 `mcp-yyyy-MM-dd.log`，双击审计卡片自动打开并高亮选中整轮日志区间；内置 `McpUsageGuideDialog` 场景模板<br>• `TerminalErrorInterceptor` 毫秒级识别 14 类故障（含 `Kernel Panic` 与交换机环路/端口错包），`AiDiagnosticService` 离线规则 + 本地 RAG Top-3 + 在线 LLM 三擎会诊 |
+| **AI 运维协同、Local RAG 与诊断** | ✅ 已完成 | • 零依赖内置双模 MCP 2.0 服务端<br>• 13 大核心运维、Git、RAG 与局域网扫描 Tools<br>• 5 项工作区 Resources 与 2 套 Prompts<br>• 堆外 Int8 量化 + BM25F 本地混合 RAG<br>• 四级 AI 安全策略、Diff 审批与凭据脱敏<br>• 问答级多步调用聚合与按天全量日志跳转<br>• 终端 14 类故障拦截与三擎 AI 诊断 | • 基于 JDK 原生 `HttpServer` 绑定 `127.0.0.1:1997`，支持 `/mcp` (Streamable HTTP) 与 `/sse` + `/message` 双传输<br>• `HybridRagQueryEngine` 融合 `SreBm25InvertedIndex` 与 `MmapQuantizedVectorStore` (`vectors.mmap` + `DirectBufferCleaner`)，入库强制经 `McpSecretRedactor` 脱敏，右侧 `KnowledgeBaseSidePanel` 支持命令草稿回填与源码跳转<br>• `McpSecurityGateway` 提供 `READ_ONLY`、`DRAFT_ONLY`（草稿审阅）、`GUARDED`（`McpApprovalDialog` Unified Diff 预览、最小作用域临时租约、60s 超时自拒）与 `AUTO_APPROVE` 四档策略 + 一键只读止血熔断<br>• 120s 窗口内单轮多步调用按 `turnId` 聚合至 `mcp.json`；`McpOperationFileLogger` 按天零截断落盘 `mcp-yyyy-MM-dd.log`，双击审计卡片自动打开并高亮选中整轮日志区间；内置 `McpUsageGuideDialog` 场景模板<br>• `TerminalErrorInterceptor` 毫秒级识别 14 类故障（含 `Kernel Panic` 与交换机环路/端口错包），`AiDiagnosticService` 离线规则 + 本地 RAG Top-3 + 在线 LLM 三擎会诊 |
 | **剧本编排、国密与审计** | ✅ 已完成 | • 可视化自动化运维脚本 (Playbook)<br>• 国家商用密码套件 (SM2/SM3/SM4)<br>• PKCS#11 硬件安全密钥免密登录<br>• Asciinema v2 会话全景录像与回放 | • `PlaybookExecutionEngine` 基于有界虚拟线程池，支持 `${VAR}` 插值、前置检查、正则断言与 `ABORT`/`CONTINUE` 策略<br>• `NationalSmCrypto` 基于 BouncyCastle 1.87 原生提供 SM2 签名验签、PBKDF2-HMAC-SM3 与 SM4-128-GCM 认证加密<br>• `Pkcs11HardwareKeyService` 动态桥接 `SunPKCS11`，支持 YubiKey / 智能卡 / HSM 硬件私钥隔离认证<br>• `SessionCastRecorder` 无锁队列虚拟线程异步落盘 `.cast` NDJSON，`SessionCastPlayer` 支持 `0.5x~4.0x` 倍速时间轴回放 |
 | **GPU 渲染、实时主题与窗口自愈** | ✅ 已完成 | • 跨平台 GPU 硬件加速渲染管线<br>• 深浅主题无重启实时平滑热切换<br>• 全局与 60+ 单 SVG 矢量图标独立配色<br>• 7 大 UI 区域独立壁纸与双级 LRU<br>• macOS 原生红绿灯、零闪烁拖动与熄屏自愈<br>• 应用内 SHA-256 校验热替换自动更新 | • `GpuRenderPipeline` 启动引导 Metal / Direct3D / OpenGL，将壁纸转换为 `TYPE_INT_ARGB_PRE` 显存兼容纹理<br>• `ThemeUtils.switchThemeLive` 集成 `FlatAnimatedLafChange` 过渡动画、`ThemeRefreshable` 全工作区联动与 `MacWindowUtils.syncAllWindowsAppearance` GCD 原生毛玻璃深浅实时同步（仅切换语言需重启）<br>• `IconColorSettingsSection` 支持全局图标 RGB 着色与全量 60+ 矢量 SVG 图标检索、分类筛选及单图标覆盖配色<br>• `AreaWallpaperRenderer` L1 源图缓存 (8 项) + L2 离屏合成帧缓存 (16 帧) + 350ms 动态缩放 GPU 直通防抖<br>• `MacWindowUtils` 基于 JNA Method Swizzling 实现 34px 红绿灯居中、120Hz 原生拖动与休眠唤醒 Metal 三段脉冲自愈<br>• `AutoUpdateService` 基于 GitHub Releases 实现流式下载、SHA-256 摘要校验与 `BoviniShell-fat.jar` 热替换升级 |
 
@@ -137,9 +138,9 @@
 | **端到端加密与硬件密钥** | **JDK JCE & SunPKCS11** | `JDK 21` | 原生提供 PBKDF2-HMAC-SHA256、AES-256-GCM、AAD 认证绑定及 YubiKey / 智能卡 PKCS#11 硬件隔离桥接。 |
 | **AI MCP、RAG 与大模型通信** | **JDK HttpServer / Client + MMAP** | `JDK 21` | 零外部依赖实现双模 MCP 2.0 总线、堆外 Int8 量化向量 + BM25F 混合检索引擎，以及 HTTP/2 异步 LLM / Embedding 客户端。 |
 | **数据持久化** | **Google Gson** | `2.10.1` | 驱动原子化 `.tmp` + `ATOMIC_MOVE` 串行异步 JSON 持久化、确定性 SHA256 快照指纹计算与 Asciinema v2 `.cast` 流式序列化。 |
-| **原生系统互操作** | **JNA (Java Native Access)** | `5.14.0` | 动态桥接 macOS AppKit / Objective-C Runtime (`libobjc.A.dylib`) 与 Grand Central Dispatch (`_dispatch_main_q`)。 |
+| **原生系统互操作** | **JNA (Java Native Access)** | `5.14.0` | 动态桥接 macOS AppKit / Objective-C Runtime (`libobjc.A.dylib`)、GCD (`_dispatch_main_q`)，并零新增依赖支撑 Windows `IPHLPAPI.DLL` 与 POSIX `libc` 非特权 ICMP / ARP。 |
 | **拼音检索与日志** | **Pinyin4j + Logback** | `2.5.1` / `1.6.6` | 支持会话/命令全拼与首字母检索及多色首字头像生成；Logback 异步滚动日志输出，杜绝 I/O 阻塞 EDT。 |
-| **自动化质量门禁** | **JUnit 5 (Jupiter)** | `5.12.1` | 构建 **124 个自动化测试套件 + 1 个全局生命周期守卫扩展、571 个测试用例（2.9 万行测试代码）**，全量护航三端 CI。 |
+| **自动化质量门禁** | **JUnit 5 (Jupiter)** | `5.12.1` | 构建 **135 个自动化测试套件 + 1 个全局生命周期守卫扩展、655 个测试用例**，全量护航三端 CI。 |
 
 ---
 
@@ -154,9 +155,10 @@ BoviniShell 采用严谨的五层单向依赖架构，跨组件解耦通信通�
 │   ExplorerPanel · CloudSyncSidePanel · GitLogPanel (MVP) · SftpPanelWrapper · PlaybookPanel  │
 │   SwingTerminalPanel · RemoteDesktopPanel · SerialControlStripPanel · TerminalSessionManager │
 │   SftpFileEditorPanel (LineNumberGutter + GutterDiffPopup + RangeJump) · CommandEditorPanel  │
-│   SystemInfoPanel · ServerDetailDialog (独立顶层 JFrame 6维诊断台) · KnowledgeBaseSidePanel  │
+│   SystemInfoPanel · ServerDetailDialog (独立顶层 JFrame 6维诊断台) · LanScannerDialog (Ping Test)│
 │   McpMonitorPanel · NotificationPanel · StatusBarPanel · SideBarBadgePainter · ToolWindowMgr │
 │   Components: RoundedSelectionTable · FileBrowserTableSupport · FileNameFuzzySearchSupport   │
+│               IpMatrixCanvas (双缓冲 255 格矩阵) · TiledTerminalPanel · DropdownSelectButton │
 │   Dialogs (SettingsDialog + 10 SettingsSections [含 IconColorSettingsSection], NewSession,   │
 │            PortForward, GitCommit, GitDiff, CloudSyncConflict, HostKeyMismatch, McpApproval, │
 │            McpUsageGuide, AiDiagnostic, SessionReplay, KeyEdit, SftpBatchDelete, etc.)       │
@@ -179,6 +181,7 @@ BoviniShell 采用严谨的五层单向依赖架构，跨组件解耦通信通�
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
 │                           3. 业务领域与智能服务层 (Domain & AI Ops Layer)                    │
 │   ServerInspectionCollector & ServerInspectionSnapshot (26分节单次RTT探针 + 14类基线健康告警)│
+│   LanScanCoordinator · SubnetDiscoveryService · ArpTableResolver · PortProbeService (Ping Test)│
 │   SessionHierarchyService · ConfigImportExportService (多端配置迁移与 manifest 归档导入导出) │
 │   CloudSyncService (三路 SHA256 状态机) · SyncSnapshotAssembler (私钥 0600 打包与历史自愈)   │
 │   GitEnvironmentService (原生 Git CLI 探测、防中文劫持与无损分支对齐) · AutoUpdateService    │
@@ -288,12 +291,13 @@ BoviniShell 原生实现了企业级 **Model Context Protocol (MCP 2.0)** 双模
                                       │ (Guice Multibinder 自动路由)
                                       ▼
  ┌──────────────────────────────────────────────────────────────────────────┐
- │           12 Tools · 5 Workspace Resources · 2 Diagnostic Prompts        │
+ │           13 Tools · 5 Workspace Resources · 2 Diagnostic Prompts        │
  │  Tools: bovini_list_sessions · bovini_open_session · bovini_ssh_exec     │
  │         bovini_terminal_send · bovini_terminal_read · bovini_get_metrics │
  │         bovini_sftp_operation · bovini_open_remote_editor                │
  │         bovini_git_status · bovini_git_diff                              │
  │         bovini_rag_search · bovini_rag_save_runbook                      │
+ │         bovini_lan_ping_scan (只读 /24 Ping Test，受设置页开关热控制)    │
  │  Resources: bovini://sessions/active · bovini://terminal/current/screen  │
  │             bovini://library/scripts · bovini://library/commands         │
  │             bovini://knowledge/runbooks                                  │
@@ -412,7 +416,7 @@ public class FeaturePanel extends JPanel {
 
 ## 6. 工程包结构全景索引
 
-经全量扫描统计，当前工程共包含 **360 个主源码 Java 类（112,884 行代码）**、**125 个测试 Java 类（124 个测试套件 + 1 个全局 CI 生命周期守卫扩展，共 571 个测试用例 / 28,967 行测试代码）** 与 **79 项打包资源文件**，按单一职责分布于 **69 个 Java 包** 中：
+经全量扫描统计，当前工程共包含 **393 个主源码 Java 类**、**136 个测试 Java 类（135 个测试套件 + 1 个全局 CI 生命周期守卫扩展，共 655 个测试用例）** 与 **80 项打包资源文件**，按单一职责分布于 **72 个 Java 包** 中：
 
 ```
 com.jgl.bovinishell
@@ -456,13 +460,17 @@ com.jgl.bovinishell
 │   ├── security/                    # McpSecurityGateway, McpSecurityPolicy (4档), McpApprovalDecision, CommandRiskClassifier,
 │   │                                #   McpSensitivePathGuard, McpSecretRedactor, McpAuditRecord, McpAuditStep
 │   ├── protocol/                    # JsonRpcMessage, McpToolSchema, McpResourceSchema, McpPromptSchema
-│   ├── tools/                       # 12 大内置 MCP 工具 (SessionList, SessionConnect, SshBackgroundExec, TerminalSendCommand,
+│   ├── tools/                       # 13 大内置 MCP 工具 (SessionList, SessionConnect, SshBackgroundExec, TerminalSendCommand,
 │   │                                #   TerminalReadScreen, ServerMetrics, SftpFile, OpenRemoteEditor, GitStatus, GitDiff,
-│   │                                #   RagSearch, RagSaveRunbook)
+│   │                                #   RagSearch, RagSaveRunbook, LanPingScan)
 │   ├── resources/                   # BoviniWorkspaceResourceProvider (暴露活动会话、终端屏幕、脚本库、快捷命令库与私有 Runbook 知识库)
 │   ├── prompts/                     # ServerDiagnosePromptProvider, TerminalErrorExplainPromptProvider
 │   └── client/                      # McpClientConnection (外部 MCP 扩展客户端连接器)
 ├── model/                           # 核心领域模型 (AreaType 7大区域, TerminalTab, TerminalModel, CommandItem, domain/tree/*)
+├── netscan/                         # Ping Test 跨平台零依赖局域网快速扫描子系统
+│   ├── engine/                      # PingEngine SPI, PlatformPingEngine, WindowsIcmpJnaBridge (IPHLPAPI), PosixIcmpJnaBridge (libc), ProcessPingFallbackEngine
+│   ├── model/                       # LanScanConfig, HostScanState, HostScanEvent, HostScanSnapshot, LanScanSummary, PingResult, SubnetCandidate
+│   └── LanScanCoordinator / LanScanConfigValidator / SubnetDiscoveryService / ArpTableResolver / PortProbeService
 ├── pipeline/                        # 安全指令执行责任链管道
 │   ├── DefaultCommandPipeline       # 责任链编排器 (CommandPipeline, CommandFilterChain, CommandExecutionContext)
 │   └── filter/                      # VariableInterpolationFilter -> DangerousCommandFilter (11类高危规则) -> HistoryAuditFilter
@@ -511,8 +519,8 @@ com.jgl.bovinishell
 │   ├── SwingTerminalPanel / TerminalAreaController / TerminalSessionManager / LocalFileBrowserWidget
 │   ├── ExplorerPanel / SftpPanelWrapper / CommandEditorPanel / SystemInfoPanel / KeyManagerPanel / PlaybookPanel / McpMonitorPanel
 │   ├── components/                  # RoundedCardPanel, RoundedSelectionTable, FileBrowserTableSupport, FileNameFuzzySearchSupport,
-│   │                                #   TiledTerminalPanel, TerminalTileCard, DropdownSelectButton, MetricBar, ImageHoverPreviewSupport 等
-│   ├── dialog/                      # ServerDetailDialog (独立顶层 JFrame), SettingsDialog, NewSessionDialog, PortForwardDialog,
+│   │                                #   IpMatrixCanvas, TiledTerminalPanel, TerminalTileCard, DropdownSelectButton, MetricBar, ImageHoverPreviewSupport 等
+│   ├── dialog/                      # ServerDetailDialog (独立顶层 JFrame), LanScannerDialog (独立顶层 JFrame Ping Test), SettingsDialog, NewSessionDialog, PortForwardDialog,
 │   │   │                            # GitCommitDialog, GitDiffDialog, HostKeyMismatchDialog, McpApprovalDialog, McpUsageGuideDialog,
 │   │   │                            # AiDiagnosticDialog, SessionReplayDialog, DialogTitleBarPanel, DialogWallpaperSupport 等
 │   │   └── settings/                # 11 个模块化设置组件 (About, IconColorSettingsSection, ImportExport, JavaRuntime, Keymap,
@@ -548,7 +556,7 @@ com.jgl.bovinishell
 git clone https://github.com/hhuangjjingccheng/BoviniShell.git
 cd BoviniShell
 
-# 2. 执行全量自动化测试套件 (124 个测试套件 / 571 个测试用例)
+# 2. 执行全量自动化测试套件 (135 个测试套件 / 655 个测试用例)
 ./mvnw clean test
 
 # (可选) 无头 CI 沙箱模式运行全量单测 (与 GitHub Actions 三端矩阵一致)
@@ -584,7 +592,7 @@ java -Xmx512m -XX:+UseG1GC -XX:+UseStringDeduplication \
 
 ## 8. 架构师深度审计：全量完成度矩阵、治理闭环与演进路线图
 
-通过对全工程 **360 个主源码类（112,884 行）与 125 个测试类（571 个测试用例 / 28,967 行）** 进行全量静态扫描与架构合规性审计（严格对照 [`skills/SKILL-zh.md`](skills/SKILL-zh.md) 15 项最高工程准则），汇总当前各子系统完成度状态、已闭环的五轮架构治理成果以及后续演进路线图。
+通过对全工程 **393 个主源码类与 136 个测试类（655 个测试用例）** 进行全量静态扫描与架构合规性审计（严格对照 [`AGENTS.md`](AGENTS.md) 与 [`skills/SKILL-zh.md`](skills/SKILL-zh.md) 工程准则），汇总当前各子系统完成度状态、已闭环的架构治理成果以及后续演进路线图。
 
 ### 8.1 全工程核心模块完成度审计总表
 
@@ -597,8 +605,9 @@ java -Xmx512m -XX:+UseG1GC -XX:+UseStringDeduplication \
 | **现代终端、容器直连与堆外缓冲** | `terminal/*`、`container/*`、`ui/terminal/*` (10+ 类) | `MmapScrollbackBufferTest`、`DirectBufferCleanerTest`、`ContainerConnectionProviderTest`、`TerminalTabDoubleClickMaximizeTest` | JediTerm + Pty4J (`ConPTY` 兼容)、Docker/K8s 看门狗探测、堆外 MMAP 环形回滚、三层补全、关键字着色、双击沉浸最大化 | ✅ 已完成 |
 | **双栏 SFTP 与 Gutter Diff 编辑器** | `ui/editor/*`、`ui/transfer/*`、`FileNameFuzzySearchSupport` | `SftpDualPaneAndWallpaperTest`、`FileBrowserFuzzySearchTest`、`GutterDiffTest`、`SftpFileEditorAndDownloadClickTest` | 虚拟线程限流传输、双击「名称」表头原位模糊检索、实时 Gutter Diff 局部回滚、重连热绑、日志区间跳转定位 | ✅ 已完成 |
 | **独立窗口 6 维 SRE 服务器深诊** | `core/monitor/*`、`ServerDetailDialog` (6 类) | `ServerDetailDialogAndCollectorTest`、`CoreMonitorAndExceptionTest` | 独立顶层 `JFrame`、单次 RTT 26 分节采集、14 类健康告警、10 行自适应视口、折行日志防裁切、右键终端排障联动 | ✅ 已完成 |
+| **Ping Test 局域网快速扫描** | `netscan/*`、`LanScannerDialog`、`IpMatrixCanvas`、`LanPingScanTool` (19 类) | `QuickPingAndMcpLanScanTest`、`PosixIcmpPacketTest`、`TopBarAndNavigationIconsTest` | 零新增依赖跨平台原生 JNA ICMP、独立顶层 `JFrame`（打开自动扫描 + 置顶）、ARP MAC、运维端口快扫、会话高亮、单机持续 Ping 与可开关 MCP 只读工具 | ✅ 已完成 |
 | **零知识 E2EE 云同步与原生 Git** | `sync/*`、`ui/sync/*` (34 类) | `CloudSyncProvidersAndServiceTest`、`SyncVaultCryptoTest`、`GitEnvironmentServiceTest`、`GitLogAndConsoleOperationTest` | AES/SM4 双栈信封、GitHub/Gitee/GitLab/通用 Git/WebDAV/本地云盘、私有 Runbook 同步与 `rag/` 隔离、IDEA 级拓扑工作台 | ✅ 已完成 |
-| **双模 MCP 2.0 总线与四级安全网关** | `mcp/*`、`McpMonitorPanel`、`McpApprovalDialog`、`McpUsageGuideDialog` (30 类) | `McpSecurityHardeningTest`、`McpServerAndSecurityTest`、`McpToolsAndProtocolTest`、`McpAuditPersistenceAndJumpTest`、`McpOperationFileLoggerTest` | 12 Tools / 5 Resources / 2 Prompts、4 档安全策略、Diff 审批与租约、高敏读写守卫、输出凭据脱敏、轮次聚合与按天全量日志双向跳转 | ✅ 已完成 |
+| **双模 MCP 2.0 总线与四级安全网关** | `mcp/*`、`McpMonitorPanel`、`McpApprovalDialog`、`McpUsageGuideDialog` (31 类) | `McpSecurityHardeningTest`、`McpServerAndSecurityTest`、`McpToolsAndProtocolTest`、`McpAuditPersistenceAndJumpTest`、`McpOperationFileLoggerTest` | 13 Tools（含可热开关的 Ping Test 工具）/ 5 Resources / 2 Prompts、4 档安全策略、Diff 审批与租约、高敏读写守卫、输出凭据脱敏、轮次聚合与按天全量日志双向跳转 | ✅ 已完成 |
 | **本地混合向量检索 (Local RAG) 与三擎诊断** | `rag/*`、`ai/*`、`ui/rag/*` (16 类) | `HybridRagEngineAndSyncBoundaryTest`、`TerminalErrorInterceptorAndAiServiceTest` | 堆外 `vectors.mmap` Int8 量化 + BM25F RRF 混合语义检索、强制入库脱敏、14 类故障毫秒级拦截、离线+RAG+LLM 三擎会诊 | ✅ 已完成 |
 | **剧本编排、国密套件与全景录像** | `playbook/*`、`crypto/*`、`keymanager/*`、`recording/*` (12 类) | `PlaybookEngineAndRepositoryTest`、`NationalSmCryptoAndVaultTest`、`Pkcs11HardwareKeyServiceTest`、`SessionCastRecorderAndPlayerTest` | 可视化 Playbook 编排、国密 SM2/SM3/SM4、PKCS#11 YubiKey/HSM 硬件密钥、Asciinema v2 `.cast` 无锁录制与倍速回放 | ✅ 已完成 |
 | **GPU 管线、实时换肤与窗口自愈** | `GpuRenderPipeline`、`AreaWallpaperRenderer`、`ThemeUtils`、`MacWindowUtils`、`IconColorSettingsSection` | `GpuRenderPipelineTest`、`AreaWallpaperLruCacheTest`、`LiveThemeSwitchTest`、`IconColorCustomizationTest`、`MacWindowTest` | Metal/D3D/OpenGL 加速、7 区域双级 LRU 壁纸、无重启深浅主题热切换、60+ SVG 图标配色、macOS 120Hz 拖动与熄屏自愈 | ✅ 已完成 |

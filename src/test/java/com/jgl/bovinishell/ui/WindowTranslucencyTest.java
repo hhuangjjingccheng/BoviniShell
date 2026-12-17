@@ -38,20 +38,37 @@ public class WindowTranslucencyTest {
     @Test
     @DisplayName("验证色彩 Token: 主体背景保持 100% 原始不透明度 (alpha=255) 杜绝混色污染，调和色包含方案 A 纯净透通 (alpha=0)，卡片背景保持 100% 不透明 (alpha=255)")
     void testBackgroundAlphaTokens() {
-        Color mainBg = ThemeUtils.getMainBackgroundColor();
-        Color opaqueMainBg = ThemeUtils.getOpaqueMainBackgroundColor();
-        Color translucentMainBg = ThemeUtils.getTranslucentMainBackgroundColor();
-        Color cardBg = ThemeUtils.getCardBackgroundColor();
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig config = configRepo.loadConfig();
+        int origTrans = config.getFrameBackgroundTransparency();
+        try {
+            Color mainBg = ThemeUtils.getMainBackgroundColor();
+            Color opaqueMainBg = ThemeUtils.getOpaqueMainBackgroundColor();
+            Color cardBg = ThemeUtils.getCardBackgroundColor();
 
-        assertEquals(255, mainBg.getAlpha(), "主体背景 Alpha 应严格为 255 (保持原始不透明度以维护卡片对比度)");
-        assertEquals(255, opaqueMainBg.getAlpha(), "不透明版本主体背景 Alpha 应为 255");
-        assertEquals(0, translucentMainBg.getAlpha(), "调和背景 Alpha 应为 0 (方案 A 微信同款 100% 纯净透通)");
-        assertEquals(255, cardBg.getAlpha(), "卡片背景 Alpha 应严格为 255 (完全不透明)");
+            assertEquals(255, mainBg.getAlpha(), "主体背景 Alpha 应严格为 255 (保持原始不透明度以维护卡片对比度)");
+            assertEquals(255, opaqueMainBg.getAlpha(), "不透明版本主体背景 Alpha 应为 255");
+            assertEquals(255, cardBg.getAlpha(), "卡片背景 Alpha 应严格为 255 (完全不透明)");
 
-        assertEquals(opaqueMainBg.getRed(), translucentMainBg.getRed(), "透明前后 RGB 通道 R 应一致");
-        assertEquals(opaqueMainBg.getGreen(), translucentMainBg.getGreen(), "透明前后 RGB 通道 G 应一致");
-        assertEquals(opaqueMainBg.getBlue(), translucentMainBg.getBlue(), "透明前后 RGB 通道 B 应一致");
-        assertEquals(AppConstants.DEFAULT_MAIN_BG_ALPHA, translucentMainBg.getAlpha(), "Alpha 应与 AppConstants 常量一致");
+            // 默认 frameBackgroundTransparency = 0 时为不透明 (alpha = 255)
+            config.setFrameBackgroundTransparency(0);
+            configRepo.saveConfig(config);
+            assertEquals(255, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
+                    "默认透明度 0 时调和背景 Alpha 应为 255");
+
+            // 启用 100% 纯净透通毛玻璃时，调和背景 Alpha 应为 0 且与 AppConstants 常量一致
+            config.setFrameBackgroundTransparency(100);
+            configRepo.saveConfig(config);
+            Color translucentMainBg = ThemeUtils.getTranslucentMainBackgroundColor();
+            assertEquals(0, translucentMainBg.getAlpha(), "100% 透通模式下调和背景 Alpha 应为 0 (方案 A 微信同款 100% 纯净透通)");
+            assertEquals(opaqueMainBg.getRed(), translucentMainBg.getRed(), "透明前后 RGB 通道 R 应一致");
+            assertEquals(opaqueMainBg.getGreen(), translucentMainBg.getGreen(), "透明前后 RGB 通道 G 应一致");
+            assertEquals(opaqueMainBg.getBlue(), translucentMainBg.getBlue(), "透明前后 RGB 通道 B 应一致");
+            assertEquals(AppConstants.DEFAULT_MAIN_BG_ALPHA, translucentMainBg.getAlpha(), "Alpha 应与 AppConstants 常量一致");
+        } finally {
+            config.setFrameBackgroundTransparency(origTrans);
+            configRepo.saveConfig(config);
+        }
     }
 
     @Test
@@ -69,6 +86,12 @@ public class WindowTranslucencyTest {
         if (GraphicsEnvironment.isHeadless()) {
             return;
         }
+
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig config = configRepo.loadConfig();
+        int origTrans = config.getFrameBackgroundTransparency();
+        config.setFrameBackgroundTransparency(100);
+        configRepo.saveConfig(config);
 
         MainWindow window = new MainWindow();
         try {
@@ -92,6 +115,8 @@ public class WindowTranslucencyTest {
             assertEquals(0, alpha, "经 20 次重绘后，通过 AlphaComposite.Clear 渲染的像素 Alpha 必须恒定为 0");
         } finally {
             window.dispose();
+            config.setFrameBackgroundTransparency(origTrans);
+            configRepo.saveConfig(config);
         }
     }
 

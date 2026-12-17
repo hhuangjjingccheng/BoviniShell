@@ -48,11 +48,11 @@ class IconColorCustomizationTest {
     }
 
     @Test
-    @DisplayName("验证全量 SVG 图标盘点完整性：61 个独立 SVG 均存在对应资源文件、分类与双语标签，且别名键归一化一致")
+    @DisplayName("验证全量 SVG 图标盘点完整性：62 个独立 SVG 均存在对应资源文件、分类与双语标签，且别名键归一化一致")
     void testSvgIconInventoryCompletenessAndAliasNormalization() {
         List<AppIcons> distinct = AppIcons.getDistinctSvgIcons();
-        assertEquals(61, distinct.size(), "AppIcons 去重后应完整覆盖 61 个独立 SVG 矢量图标");
-        assertEquals(63, AppIcons.values().length, "AppIcons 枚举总数应为 63（含 CLOSE_SMALL / GIT_COMMIT 别名）");
+        assertEquals(62, distinct.size(), "AppIcons 去重后应完整覆盖 62 个独立 SVG 矢量图标");
+        assertEquals(64, AppIcons.values().length, "AppIcons 枚举总数应为 64（含 CLOSE_SMALL / GIT_COMMIT 别名）");
 
         for (AppIcons icon : distinct) {
             assertNotNull(icon.getCategory(), icon.name() + " 缺少分类");
@@ -121,7 +121,7 @@ class IconColorCustomizationTest {
     }
 
     @Test
-    @DisplayName("验证 IconColorSettingsSection 的 61 图标画廊加载、搜索过滤、全局/单图标配色回写与重置")
+    @DisplayName("验证 IconColorSettingsSection 的 62 图标画廊加载、搜索过滤、全局/单图标配色回写与重置")
     void testIconColorSettingsSectionUiAndConfigRoundTrip() {
         IconColorSettingsSection section = new IconColorSettingsSection(null, () -> true, () -> {});
         JPanel form = new JPanel(new GridBagLayout());
@@ -134,15 +134,15 @@ class IconColorCustomizationTest {
                 new TitledSeparator("SVG 图标颜色自定义")
         );
 
-        assertEquals(61, section.getTotalDistinctIconTileCount(), "图标画廊应渲染全部 61 个独立 SVG 图标");
-        assertEquals(61, section.getVisibleIconTileCount(), "初始无筛选时应全部展示 61 个图标");
+        assertEquals(62, section.getTotalDistinctIconTileCount(), "图标画廊应渲染全部 62 个独立 SVG 图标");
+        assertEquals(62, section.getVisibleIconTileCount(), "初始无筛选时应全部展示 62 个图标");
 
         // 搜索过滤验证
         section.getGallerySearchField().setText("folder");
         int filteredCount = section.getVisibleIconTileCount();
-        assertTrue(filteredCount >= 3 && filteredCount < 61, "搜索 folder 应命中所有文件夹类 SVG 图标 (实际=" + filteredCount + ")");
+        assertTrue(filteredCount >= 3 && filteredCount < 62, "搜索 folder 应命中所有文件夹类 SVG 图标 (实际=" + filteredCount + ")");
         section.getGallerySearchField().setText("");
-        assertEquals(61, section.getVisibleIconTileCount(), "清空搜索框后应恢复全部 61 个图标");
+        assertEquals(62, section.getVisibleIconTileCount(), "清空搜索框后应恢复全部 62 个图标");
 
         // 全局与单图标自定义颜色写入 & 实时预览生效验证
         section.setGlobalIconColorHex("#A855F7", true);
@@ -179,7 +179,7 @@ class IconColorCustomizationTest {
 
                 IconColorSettingsSection section = dialog.getIconColorSettingsSection();
                 assertNotNull(section, "外观面板必须挂载 IconColorSettingsSection");
-                assertEquals(61, section.getTotalDistinctIconTileCount());
+                assertEquals(62, section.getTotalDistinctIconTileCount());
                 assertFalse(dialog.hasUnsavedChangesForCard("card_appearance"), "初始打开设置页不应标记为未保存");
 
                 section.setGlobalIconColorHex("#3574F0", true);

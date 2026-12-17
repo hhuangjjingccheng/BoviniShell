@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
+import com.jgl.bovinishell.ui.dialog.LanScannerDialog;
 import com.jgl.bovinishell.ui.dialog.SessionReplayDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -86,9 +87,11 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private JLabel projectArrowLabel;
     private JButton arrangeBtn;
     private JButton searchBtn;
+    private JButton quickPingBtn;
     private JButton moreBtn;
     private JButton localTerminalBtn;
     private TopBarSearchPopup searchPopup;
+    private LanScannerDialog lanScannerDialog;
     private Component nativeTrafficLightsPlaceholder;
     private Component avatarGapStrut;
     private JLabel windowsAppIconLabel;
@@ -280,6 +283,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         searchBtn = createToolbarButton(AppIcons.SEARCH, I18nUtils.getString(I18nKeys.TOPBAR_SEARCH_TOOLTIP));
         rightBox.add(searchBtn);
 
+        quickPingBtn = createToolbarButton(AppIcons.QUICK_PING, I18nUtils.getString(I18nKeys.TOPBAR_QUICKPING_TOOLTIP));
+        rightBox.add(quickPingBtn);
+
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
 
@@ -320,6 +326,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         refreshCachedProjectPopupTheme();
         if (searchPopup != null) {
             searchPopup.refreshTheme();
+        }
+        if (lanScannerDialog != null && lanScannerDialog.isDisplayable()) {
+            lanScannerDialog.refreshTheme();
         }
         revalidate();
         repaint();
@@ -510,6 +519,7 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
                 IconUtils.warmupIcon(AppIcons.APP, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.CLOSE_ROUNDED, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.SEARCH, AppIcons.SIZE_SMALL);
+                IconUtils.warmupIcon(AppIcons.QUICK_PING, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.FLASH, AppIcons.SIZE_SMALL);
                 IconUtils.warmupIcon(AppIcons.UBUNTU, AppIcons.SIZE_SMALL);
             } catch (Throwable t) {
@@ -592,6 +602,8 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         });
 
         searchBtn.addActionListener(e -> toggleSearchPopup());
+
+        quickPingBtn.addActionListener(e -> openLanScannerDialog());
 
         moreBtn.addActionListener(e -> {
             if (PopupMenuUtils.shouldBlockPopupReopen(moreBtn)) {
@@ -1341,8 +1353,35 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         searchPopup.togglePopup();
     }
 
+    private void openLanScannerDialog() {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        hideFolderContextMenu();
+        if (searchPopup != null && searchPopup.isVisible()) {
+            searchPopup.hidePopup();
+        }
+        if (lanScannerDialog != null && lanScannerDialog.isDisplayable()) {
+            if ((lanScannerDialog.getExtendedState() & Frame.ICONIFIED) != 0) {
+                lanScannerDialog.setExtendedState(lanScannerDialog.getExtendedState() & ~Frame.ICONIFIED);
+            }
+            if (!lanScannerDialog.isVisible()) {
+                lanScannerDialog.setVisible(true);
+            }
+            lanScannerDialog.toFront();
+            lanScannerDialog.requestFocus();
+            return;
+        }
+        lanScannerDialog = new LanScannerDialog(mainWindow);
+        lanScannerDialog.setVisible(true);
+    }
+
     public JButton getSearchBtn() {
         return searchBtn;
+    }
+
+    public JButton getQuickPingBtn() {
+        return quickPingBtn;
     }
 
     public JButton getArrangeBtn() {

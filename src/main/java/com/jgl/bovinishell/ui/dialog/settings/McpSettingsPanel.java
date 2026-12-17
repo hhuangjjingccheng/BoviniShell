@@ -70,6 +70,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
     private JCheckBox mcpSecretRedactionCheckBox;
     private JCheckBox mcpAutoBackupCheckBox;
     private JCheckBox mcpSensitiveReadGuardCheckBox;
+    private JCheckBox mcpLanScanToolCheckBox;
     private Consumer<McpConfig> onExternalConfigSyncedCallback;
 
     public McpSettingsPanel(Window parentWindow) {
@@ -125,6 +126,10 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         }
         if (mcpEnabledCheckBox != null && mcpEnabledCheckBox.isSelected() != updatedMcp.isEnabled()) {
             mcpEnabledCheckBox.setSelected(updatedMcp.isEnabled());
+            syncedAny = true;
+        }
+        if (mcpLanScanToolCheckBox != null && mcpLanScanToolCheckBox.isSelected() != updatedMcp.isLanScanToolEnabled()) {
+            mcpLanScanToolCheckBox.setSelected(updatedMcp.isLanScanToolEnabled());
             syncedAny = true;
         }
         if (syncedAny && onExternalConfigSyncedCallback != null) {
@@ -284,13 +289,18 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         form.add(mcpAutoBackupCheckBox, gbc);
 
         gbc.gridy = 11;
-        gbc.insets = new Insets(2, 0, 6, 12);
+        gbc.insets = new Insets(2, 0, 2, 12);
         mcpSensitiveReadGuardCheckBox = createGuardCheckBox(I18nUtils.getString(I18nKeys.MCP_GUARD_SENSITIVE_READ));
         form.add(mcpSensitiveReadGuardCheckBox, gbc);
 
+        gbc.gridy = 12;
+        gbc.insets = new Insets(2, 0, 6, 12);
+        mcpLanScanToolCheckBox = createGuardCheckBox(I18nUtils.getString(I18nKeys.MCP_GUARD_LAN_SCAN));
+        form.add(mcpLanScanToolCheckBox, gbc);
+
         // 底部垂直弹性填充，吸收多余高度
         gbc.gridx = 0;
-        gbc.gridy = 12;
+        gbc.gridy = 13;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         gbc.weighty = 1.0;
@@ -355,6 +365,9 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
             if (mcpSensitiveReadGuardCheckBox != null) {
                 mcpSensitiveReadGuardCheckBox.setSelected(mcp.isSensitiveReadProtection());
             }
+            if (mcpLanScanToolCheckBox != null) {
+                mcpLanScanToolCheckBox.setSelected(mcp.isLanScanToolEnabled());
+            }
         }
     }
 
@@ -399,6 +412,9 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         if (mcpSensitiveReadGuardCheckBox != null) {
             mcp.setSensitiveReadProtection(mcpSensitiveReadGuardCheckBox.isSelected());
         }
+        if (mcpLanScanToolCheckBox != null) {
+            mcp.setLanScanToolEnabled(mcpLanScanToolCheckBox.isSelected());
+        }
     }
 
     @Override
@@ -441,6 +457,7 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
         if (mcpSecretRedactionCheckBox != null) mcpSecretRedactionCheckBox.setSelected(true);
         if (mcpAutoBackupCheckBox != null) mcpAutoBackupCheckBox.setSelected(true);
         if (mcpSensitiveReadGuardCheckBox != null) mcpSensitiveReadGuardCheckBox.setSelected(true);
+        if (mcpLanScanToolCheckBox != null) mcpLanScanToolCheckBox.setSelected(true);
     }
 
     private JCheckBox createGuardCheckBox(String text) {
@@ -525,5 +542,9 @@ public class McpSettingsPanel extends JPanel implements SettingsSection {
 
     public DropdownSelectButton<Integer> getMcpMaxOutputSelectBtn() {
         return mcpMaxOutputSelectBtn;
+    }
+
+    public JCheckBox getMcpLanScanToolCheckBox() {
+        return mcpLanScanToolCheckBox;
     }
 }

@@ -242,11 +242,11 @@ class McpServerAndSecurityTest {
         assertNotNull(registry);
         assertNotNull(dispatcher);
 
-        // 验证 12 个核心、Git 与 Local RAG 工具全部完成 Guice Multibinder 注册
+        // 验证 13 个核心、Git、Local RAG 与 QuickPing 工具全部完成 Guice Multibinder 注册
         Set<String> toolNames = registry.listTools().stream()
                 .map(s -> s.name())
                 .collect(Collectors.toSet());
-        assertEquals(12, toolNames.size(), "应注册全部 12 个核心、Git 与 Local RAG MCP 工具");
+        assertEquals(13, toolNames.size(), "应注册全部 13 个核心、Git、Local RAG 与 QuickPing MCP 工具");
         assertTrue(toolNames.containsAll(Set.of(
                 "bovini_list_sessions",
                 "bovini_open_session",
@@ -259,7 +259,8 @@ class McpServerAndSecurityTest {
                 "bovini_git_status",
                 "bovini_git_diff",
                 "bovini_rag_search",
-                "bovini_rag_save_runbook"
+                "bovini_rag_save_runbook",
+                "bovini_lan_ping_scan"
         )));
 
         // 1. 测试 initialize 握手
@@ -366,7 +367,7 @@ class McpServerAndSecurityTest {
 
             JsonObject toolsResult = client.listTools().get(5, TimeUnit.SECONDS);
             JsonArray toolsArray = toolsResult.getAsJsonObject("result").getAsJsonArray("tools");
-            assertEquals(12, toolsArray.size());
+            assertEquals(13, toolsArray.size());
 
             JsonObject callResult = client.callTool("bovini_list_sessions", new JsonObject()).get(5, TimeUnit.SECONDS);
             assertFalse(callResult.getAsJsonObject("result").get("isError").getAsBoolean());

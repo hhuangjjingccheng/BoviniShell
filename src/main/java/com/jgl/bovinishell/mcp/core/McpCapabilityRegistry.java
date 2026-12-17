@@ -109,7 +109,9 @@ public class McpCapabilityRegistry {
     public List<McpToolSchema> listTools() {
         List<McpToolSchema> list = new ArrayList<>();
         for (McpToolHandler handler : toolMap.values()) {
-            list.add(handler.getSchema());
+            if (handler.isEnabled()) {
+                list.add(handler.getSchema());
+            }
         }
         list.sort(Comparator.comparing(McpToolSchema::name));
         return list;

@@ -29,6 +29,7 @@ import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.mcp.tools.GitDiffTool;
 import com.jgl.bovinishell.mcp.tools.GitStatusTool;
+import com.jgl.bovinishell.mcp.tools.LanPingScanTool;
 import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
 import com.jgl.bovinishell.mcp.tools.RagSaveRunbookTool;
 import com.jgl.bovinishell.mcp.tools.RagSearchTool;
@@ -39,6 +40,12 @@ import com.jgl.bovinishell.mcp.tools.SftpFileTool;
 import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
 import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
 import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
+import com.jgl.bovinishell.netscan.ArpTableResolver;
+import com.jgl.bovinishell.netscan.LanScanCoordinator;
+import com.jgl.bovinishell.netscan.PortProbeService;
+import com.jgl.bovinishell.netscan.SubnetDiscoveryService;
+import com.jgl.bovinishell.netscan.engine.PingEngine;
+import com.jgl.bovinishell.netscan.engine.PlatformPingEngine;
 import com.jgl.bovinishell.pipeline.CommandFilter;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.pipeline.filter.DangerousCommandFilter;
@@ -127,6 +134,13 @@ public class AppModule extends AbstractModule {
         bind(SshService.class);
         bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
 
+        // QuickPing 局域网快速 Ping 扫描引擎与跨平台服务
+        bind(PingEngine.class).to(PlatformPingEngine.class).asEagerSingleton();
+        bind(SubnetDiscoveryService.class).asEagerSingleton();
+        bind(ArpTableResolver.class).asEagerSingleton();
+        bind(PortProbeService.class).asEagerSingleton();
+        bind(LanScanCoordinator.class).asEagerSingleton();
+
         // In-App MCP 核心总线、全量按天操作日志引擎、安全网关、工具集与本地嵌入式 Server
         bind(McpOperationFileLogger.class).asEagerSingleton();
         bind(McpSessionBridge.class).asEagerSingleton();
@@ -145,6 +159,7 @@ public class AppModule extends AbstractModule {
         mcpToolBinder.addBinding().to(GitDiffTool.class);
         mcpToolBinder.addBinding().to(RagSearchTool.class);
         mcpToolBinder.addBinding().to(RagSaveRunbookTool.class);
+        mcpToolBinder.addBinding().to(LanPingScanTool.class);
 
         bind(HybridRagQueryEngine.class).asEagerSingleton();
 

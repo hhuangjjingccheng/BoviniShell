@@ -133,6 +133,7 @@ public final class DialogWallpaperSupport {
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "GitCommitDialog", "com.jgl.bovinishell.ui.dialog.GitCommitDialog", "IDEA 风格云端同步 Git 提交信息编辑对话框"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "GitDiffDialog", "com.jgl.bovinishell.ui.dialog.GitDiffDialog", "双栏代码差异对比与冲突分析窗口"),
             new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "CloudSyncConflictDialog", "com.jgl.bovinishell.ui.sync.CloudSyncConflictDialog", "云同步多设备冲突手动解决对话框"),
+            new DialogCatalogEntry(PopupCategory.MODAL_WINDOW, "LanScannerDialog", "com.jgl.bovinishell.ui.dialog.LanScannerDialog", "Ping Test 局域网快速 Ping 扫描、ARP MAC 解析与端口快扫独立顶层窗口"),
 
             // 二类：复合悬浮交互卡片 (FLOATING_POPOVER)
             new DialogCatalogEntry(PopupCategory.FLOATING_POPOVER, "TransferProgressPopup", "com.jgl.bovinishell.ui.transfer.TransferProgressPopup", "底栏右侧上传记录/下载记录实时进度悬浮卡片"),

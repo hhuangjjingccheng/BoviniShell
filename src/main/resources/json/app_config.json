@@ -64,11 +64,12 @@
     "maxOutputChars": 16384,
     "aiEndpoint": "https://api.openai.com/v1/chat/completions",
     "aiApiKey": "",
-    "aiModel": "gpt-4o-mini"
+    "aiModel": "gpt-4o-mini",
+    "lanScanToolEnabled": true
   },
   "cloudSync": {
     "enabled": false,
-    "providerType": "GIT_NATIVE",
+    "providerType": "GITHUB_REPO",
     "syncOnStartup": true,
     "autoPushOnChange": false,
     "syncSessions": true,

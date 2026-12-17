@@ -19,6 +19,15 @@ public interface McpToolHandler {
     McpToolSchema getSchema();
 
     /**
+     * 判断当前工具是否在运行配置中启用（关闭后不会出现在 {@code tools/list} 列表且调用将被安全拒绝）。
+     *
+     * @return 默认返回 true
+     */
+    default boolean isEnabled() {
+        return true;
+    }
+
+    /**
      * 执行工具逻辑并返回标准 MCP 结果。
      *
      * @param arguments 客户端传入的 JSON 参数对象（保证非 null）

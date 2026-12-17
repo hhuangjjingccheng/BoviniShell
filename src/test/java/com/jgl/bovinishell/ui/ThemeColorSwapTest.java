@@ -1,6 +1,9 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -36,8 +39,26 @@ public class ThemeColorSwapTest {
                 "深色模式下主工作台主体背景色应为纯正质感灰 #2B2D30 (alpha = 255)");
         assertEquals(255, mainBg.getAlpha(), "主体背景色 Alpha 通道应严格为 255 (保持原始不透明度以维护卡片对比度)");
         assertEquals(255, cardBg.getAlpha(), "卡片背景色 Alpha 通道应严格为 255 (完全不透明)");
-        assertEquals(0, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
-                "调和底色 Alpha 通道应为 0 (方案 A 微信同款 100% 纯净透通)");
+
+        ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+        AppConfig config = configRepo.loadConfig();
+        int origTrans = config.getFrameBackgroundTransparency();
+        try {
+            // 默认 frameBackgroundTransparency = 0 时为不透明基色 (alpha = 255)
+            config.setFrameBackgroundTransparency(0);
+            configRepo.saveConfig(config);
+            assertEquals(255, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
+                    "默认透明度为 0 时调和底色 Alpha 通道应为 255");
+
+            // 开启 100% 纯净毛玻璃透通时，调和底色 Alpha 通道应为 0
+            config.setFrameBackgroundTransparency(100);
+            configRepo.saveConfig(config);
+            assertEquals(0, ThemeUtils.getTranslucentMainBackgroundColor().getAlpha(),
+                    "100% 透通模式下调和底色 Alpha 通道应为 0 (方案 A 微信同款 100% 纯净透通)");
+        } finally {
+            config.setFrameBackgroundTransparency(origTrans);
+            configRepo.saveConfig(config);
+        }
     }
 
     @Test

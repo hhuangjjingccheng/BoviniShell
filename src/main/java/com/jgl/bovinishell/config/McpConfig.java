@@ -24,6 +24,7 @@ public class McpConfig {
     private boolean secretRedactionEnabled = true;
     private boolean autoBackupBeforeWrite = true;
     private boolean sensitiveReadProtection = true;
+    private boolean lanScanToolEnabled = true;
     private int approvalTimeoutSeconds = 60;
     private int approvalLeaseMinutes = 15;
     private int maxMutationsPerMinute = 15;
@@ -276,6 +277,17 @@ public class McpConfig {
 
     public void setSensitiveReadProtection(boolean sensitiveReadProtection) {
         this.sensitiveReadProtection = sensitiveReadProtection;
+    }
+
+    /**
+     * 是否允许外部 MCP 客户端发现并调用 QuickPing 局域网快速 Ping 扫描工具（默认开启）。
+     */
+    public boolean isLanScanToolEnabled() {
+        return lanScanToolEnabled;
+    }
+
+    public void setLanScanToolEnabled(boolean lanScanToolEnabled) {
+        this.lanScanToolEnabled = lanScanToolEnabled;
     }
 
     /**

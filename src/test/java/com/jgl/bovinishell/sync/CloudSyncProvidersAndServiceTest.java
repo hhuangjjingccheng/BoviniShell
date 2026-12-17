@@ -236,18 +236,21 @@ public class CloudSyncProvidersAndServiceTest {
         assertEquals("https://git.corp.local:8443/api/v4",
                 com.jgl.bovinishell.sync.provider.impl.GitRepoContentsSyncProvider.resolveBaseUrl(selfHosted));
 
-        // 3. 验证设置界面下拉选项已移除 GitHub Gist 与 Gitee 代码片段，并新增 GitLab 私有 Git 仓库
+        // 3. 验证设置界面下拉选项仅保留 3 个私有仓库后端并简化展示名为 GitHub / Gitee / GitLab
         CloudSyncSettingsPanel panel = new CloudSyncSettingsPanel(null);
         List<CloudSyncProviderType> options = new java.util.ArrayList<>();
         for (int i = 0; i < panel.getProviderSelectBtn().getItemCount(); i++) {
             options.add(panel.getProviderSelectBtn().getItemAt(i));
         }
         assertEquals(List.of(
-                CloudSyncProviderType.GIT_NATIVE,
                 CloudSyncProviderType.GITHUB_REPO,
                 CloudSyncProviderType.GITEE_REPO,
                 CloudSyncProviderType.GITLAB_REPO
-        ), options, "存储后端下拉列表应仅包含通用 Git 及 GitHub/Gitee/GitLab 私有仓库");
+        ), options, "存储后端下拉列表应仅包含 GitHub / Gitee / GitLab 三个私有仓库后端");
+        assertEquals("GitHub", CloudSyncProviderType.GITHUB_REPO.getDisplayName());
+        assertEquals("Gitee", CloudSyncProviderType.GITEE_REPO.getDisplayName());
+        assertEquals("GitLab", CloudSyncProviderType.GITLAB_REPO.getDisplayName());
+        assertFalse(options.contains(CloudSyncProviderType.GIT_NATIVE));
         assertFalse(options.contains(CloudSyncProviderType.GITHUB_GIST));
         assertFalse(options.contains(CloudSyncProviderType.GITEE_GIST));
 
@@ -600,11 +603,11 @@ public class CloudSyncProvidersAndServiceTest {
     @Test
     @DisplayName("验证 1:1 复刻 IDEA Git Commit / Git Log / Side-by-Side Diff 全链路功能")
     void testIdeaGitCommitLogAndSideBySideDiffWorkflow() throws Exception {
-        // 1. 验证设置页下拉框仅保留 4 种 Git 仓库存储后端（通用 Git + GitHub/Gitee/GitLab 私有仓库）
+        // 1. 验证设置页下拉框仅保留 3 种私有 Git 仓库存储后端（GitHub / Gitee / GitLab）
         if (!GraphicsEnvironment.isHeadless()) {
             CloudSyncSettingsPanel settingsPanel = new CloudSyncSettingsPanel(null);
-            assertEquals(4, settingsPanel.getProviderSelectBtn().getItemCount(),
-                    "存储后端下拉列表应仅展示 4 种 Git 仓库后端（通用 Git 及 GitHub/Gitee/GitLab 私有仓库）");
+            assertEquals(3, settingsPanel.getProviderSelectBtn().getItemCount(),
+                    "存储后端下拉列表应仅展示 3 种私有 Git 仓库后端（GitHub / Gitee / GitLab）");
 
             CloudSyncSidePanel commitPanel = new CloudSyncSidePanel();
             assertNotNull(commitPanel.getMasterChangesCheckBox(), "Commit 面板必须包含 Changes 全选复选框");

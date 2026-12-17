@@ -1609,6 +1609,29 @@ public class NewSessionDialog extends JDialog {
         return dialog.resultConfig;
     }
 
+    /**
+     * 打开新建 SSH 会话对话框并预填目标主机地址与端口（供 QuickPing 等运维发现工具一键建连使用）。
+     *
+     * @param owner         父窗口
+     * @param host          预填主机 IP 或域名
+     * @param port          预填端口（<= 0 时使用默认 SSH 端口）
+     * @param defaultFolder 默认归属分类
+     * @return 保存成功后的会话配置，取消返回 null
+     */
+    public static SessionConfig showNewSessionWithHost(Window owner, String host, int port, String defaultFolder) {
+        NewSessionDialog dialog = new NewSessionDialog(owner, null, defaultFolder);
+        if (host != null && !host.isBlank()) {
+            String trimmed = host.trim();
+            dialog.hostField.setText(trimmed);
+            dialog.nameField.setText(trimmed);
+        }
+        if (port > 0 && port <= 65535) {
+            dialog.portField.setText(String.valueOf(port));
+        }
+        dialog.setVisible(true);
+        return dialog.resultConfig;
+    }
+
     private boolean saveSession(SessionConfig existingConfig) {
         int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
         boolean isLocal = idx == 1;

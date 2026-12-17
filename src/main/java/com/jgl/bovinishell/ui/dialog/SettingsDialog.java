@@ -754,7 +754,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
 
         // 5.1 MCP 服务（一级顶级分类）
         DefaultMutableTreeNode mcpCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.MCP_NAV_TITLE), null, CARD_MCP_SERVER, "mcp ai claude cursor windsurf agent server token security"));
+                new NavNodeUserObject(I18nUtils.getString(I18nKeys.MCP_NAV_TITLE), null, CARD_MCP_SERVER, "mcp ai claude cursor windsurf agent server token security ping test lan scan"));
         root.add(mcpCategory);
 
         // 6. 导入导出（一级顶级分类，与外观与行为同级）
@@ -4192,6 +4192,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         if (baseMcp != null) {
             baseMcp.setSecurityPolicy(updatedMcp.getSecurityPolicy());
             baseMcp.setEnabled(updatedMcp.isEnabled());
+            baseMcp.setLanScanToolEnabled(updatedMcp.isLanScanToolEnabled());
         }
     }
 
