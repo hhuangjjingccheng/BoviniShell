@@ -19,6 +19,15 @@ public interface McpToolHandler {
     McpToolSchema getSchema();
 
     /**
+     * 获取当前工具的粗粒度副作用与安全分类（默认 {@link McpToolKind#EXEC}，遵循 Fail-Closed 原则）。
+     *
+     * @return 工具分类枚举
+     */
+    default McpToolKind getToolKind() {
+        return McpToolKind.EXEC;
+    }
+
+    /**
      * 判断当前工具是否在运行配置中启用（关闭后不会出现在 {@code tools/list} 列表且调用将被安全拒绝）。
      *
      * @return 默认返回 true

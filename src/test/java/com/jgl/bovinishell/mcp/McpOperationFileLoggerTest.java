@@ -208,14 +208,23 @@ class McpOperationFileLoggerTest {
         try {
             int port = server.getActivePort();
 
-            // 1. 未授权请求（带敏感 query token），应记录 UNAUTHORIZED 且对 token 脱敏，并诊断出 invalid_token
+            // 1. 未授权请求（带已废弃的敏感 query token），应返回 401、记录 query_token_unsupported 且对 URL token 脱敏
             HttpClient rawClient = HttpClient.newHttpClient();
-            HttpRequest unauthReq = HttpRequest.newBuilder()
+            HttpRequest queryTokenReq = HttpRequest.newBuilder()
                     .uri(URI.create("http://127.0.0.1:" + port + "/mcp?token=wrong-secret-leak"))
                     .POST(HttpRequest.BodyPublishers.ofString("{}"))
                     .build();
-            HttpResponse<String> unauthResp = rawClient.send(unauthReq, HttpResponse.BodyHandlers.ofString());
-            assertEquals(401, unauthResp.statusCode());
+            HttpResponse<String> queryTokenResp = rawClient.send(queryTokenReq, HttpResponse.BodyHandlers.ofString());
+            assertEquals(401, queryTokenResp.statusCode());
+
+            // 1.2 错误的 Bearer Token 请求，应返回 401 并诊断为 invalid_token
+            HttpRequest badBearerReq = HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:" + port + "/mcp"))
+                    .header("Authorization", "Bearer wrong-bearer-secret")
+                    .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                    .build();
+            HttpResponse<String> badBearerResp = rawClient.send(badBearerReq, HttpResponse.BodyHandlers.ofString());
+            assertEquals(401, badBearerResp.statusCode());
 
             // 1.5 模拟 MCP 客户端自动 OAuth 探测请求 (/.well-known/openid-configuration)，应诊断为 oauth_discovery_probe 且单行紧凑记录
             HttpRequest probeReq = HttpRequest.newBuilder()
@@ -255,6 +264,7 @@ class McpOperationFileLoggerTest {
         assertTrue(content.contains("[SERVER_START]"), "应记录 MCP 服务启动日志");
         assertTrue(content.contains("[SERVER_STOP]"), "应记录 MCP 服务停止日志");
         assertTrue(content.contains("[HTTP_AUTH]") && content.contains("[UNAUTHORIZED]"), "应记录未授权拦截日志");
+        assertTrue(content.contains("reason=query_token_unsupported"), "应明确标注已废弃的 URL Query token 拒绝原因");
         assertTrue(content.contains("reason=invalid_token"), "应明确标注错误 Token 的鉴权失败原因");
         assertTrue(content.contains("reason=oauth_discovery_probe"), "应精准识别 OAuth 自动探测请求");
         assertFalse(content.contains("client=/127.0.0.1:"), "客户端地址不得残留前导斜杠");

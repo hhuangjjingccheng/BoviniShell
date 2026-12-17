@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 public final class CommandRiskClassifier {
     /**
-     * 命令风险等级枚举。
+     * 命令风险等级枚举（向后兼容二档接口）。
      */
     public enum RiskLevel {
         /**
@@ -32,6 +32,47 @@ public final class CommandRiskClassifier {
          */
         MUTATING
     }
+
+    /**
+     * 精细四级风险分档枚举（对标企业级堡垒机分层管控）。
+     */
+    public enum RiskTier {
+        /** 纯只读探测 */
+        LOW,
+        /** 常规状态变更（如 mkdir / touch / systemctl reload） */
+        MEDIUM,
+        /** 高风险操作（提权 sudo/su、解释器包装、删除/改权/防火墙、超长 >8KiB 或引号未闭合解析异常） */
+        HIGH,
+        /** 毁灭性指令（由 DangerousCommandFilter 无条件阻断） */
+        CRITICAL
+    }
+
+    /**
+     * 详细风险评估结果。
+     *
+     * @param tier   四级风险档位
+     * @param level  兼容二档风险等级
+     * @param reason 触发升级为高风险时的原因说明（低/中风险可为空）
+     */
+    public record RiskAssessment(RiskTier tier, RiskLevel level, String reason) {
+    }
+
+    /**
+     * 静态风险分析允许的最大安全命令长度（8 KiB），超出即 Fail-Closed 升为 HIGH。
+     */
+    public static final int MAX_SAFE_COMMAND_LENGTH = 8 * 1024;
+
+    /**
+     * 属于高风险（HIGH）的破坏邻近/系统管理主命令集合（即使在 AUTO_APPROVE 下也应降级人工审批）。
+     */
+    private static final Set<String> HIGH_RISK_COMMANDS = Set.of(
+            "rm", "unlink", "shred", "wipefs", "mkfs", "dd", "fdisk", "parted", "gdisk",
+            "chmod", "chown", "chgrp", "chattr",
+            "iptables", "ip6tables", "nft", "ufw", "firewall-cmd",
+            "useradd", "userdel", "usermod", "groupadd", "groupdel", "passwd", "chpasswd", "visudo",
+            "mount", "umount", "kill", "pkill", "killall",
+            "reboot", "shutdown", "poweroff", "halt", "init", "crontab"
+    );
 
     /**
      * 无子命令副作用的纯只读基础命令白名单。
@@ -73,6 +114,89 @@ public final class CommandRiskClassifier {
     );
 
     private CommandRiskClassifier() {
+    }
+
+    /**
+     * 评估整条 Shell 命令行的详细四级风险分档（{@link RiskTier}）与升级原因。
+     *
+     * @param rawCommand 待执行的原始命令字符串
+     * @return 详细风险评估结果
+     */
+    public static RiskAssessment classifyDetailed(String rawCommand) {
+        if (rawCommand == null || rawCommand.isBlank()) {
+            return new RiskAssessment(RiskTier.LOW, RiskLevel.READ_ONLY, null);
+        }
+        String trimmed = rawCommand.trim();
+
+        // 1. 超长命令（> 8 KiB）难以可靠静态判定，Fail-Closed 升为 HIGH
+        if (trimmed.length() > MAX_SAFE_COMMAND_LENGTH) {
+            return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                    "Command length (" + trimmed.length() + " chars) exceeds 8 KiB static analysis ceiling");
+        }
+
+        // 2. 引号未闭合属于词法解析异常，Fail-Closed 升为 HIGH
+        if (hasUnbalancedQuotes(trimmed)) {
+            return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                    "Unbalanced shell quotes detected; fail-closed to HIGH risk");
+        }
+
+        // 3. 兼容二档只读检查：若全部子句均通过严格白名单则判为 LOW
+        RiskLevel baseLevel = classify(trimmed);
+        if (baseLevel == RiskLevel.READ_ONLY) {
+            return new RiskAssessment(RiskTier.LOW, RiskLevel.READ_ONLY, null);
+        }
+
+        // 4. 进一步识别是否命中提权、解释器包装、深层子 Shell 嵌套或高危系统变更命令 -> HIGH
+        if (containsSubshellOrProcessSubstitution(trimmed)) {
+            return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                    "Command substitution or process substitution requires elevated review");
+        }
+
+        String withoutDevNull = SAFE_DEV_NULL_REDIRECT.matcher(trimmed).replaceAll("");
+        List<String> segments = splitCommandSegments(withoutDevNull);
+        for (String seg : segments) {
+            List<String> tokens = tokenizeShellWords(seg.trim());
+            int idx = skipEnvAssignments(tokens);
+            if (idx >= tokens.size()) {
+                continue;
+            }
+            String cmd = normalizeCommandName(tokens.get(idx));
+            if (EXECUTION_WRAPPERS.contains(cmd)) {
+                return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                        "Elevated wrapper or script interpreter [" + cmd + "] requires manual approval");
+            }
+            if (HIGH_RISK_COMMANDS.contains(cmd)) {
+                return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                        "High-impact system/file command [" + cmd + "] requires manual approval");
+            }
+            if ("systemctl".equals(cmd) && idx + 1 < tokens.size()) {
+                String sub = tokens.get(idx + 1).toLowerCase(Locale.ROOT);
+                if ("stop".equals(sub) || "disable".equals(sub) || "mask".equals(sub)) {
+                    return new RiskAssessment(RiskTier.HIGH, RiskLevel.MUTATING,
+                            "Service stop/disable command [systemctl " + sub + "] requires manual approval");
+                }
+            }
+        }
+
+        return new RiskAssessment(RiskTier.MEDIUM, RiskLevel.MUTATING, null);
+    }
+
+    private static boolean hasUnbalancedQuotes(String cmd) {
+        boolean inSingle = false;
+        boolean inDouble = false;
+        for (int i = 0; i < cmd.length(); i++) {
+            char c = cmd.charAt(i);
+            if (c == '\\' && !inSingle && i + 1 < cmd.length()) {
+                i++;
+                continue;
+            }
+            if (c == '\'' && !inDouble) {
+                inSingle = !inSingle;
+            } else if (c == '"' && !inSingle) {
+                inDouble = !inDouble;
+            }
+        }
+        return inSingle || inDouble;
     }
 
     /**

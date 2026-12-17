@@ -5,12 +5,11 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.SessionConfig;
-import com.jgl.bovinishell.core.AppExecutors;
-import com.jgl.bovinishell.exception.ErrorCode;
-import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.mcp.core.McpCancellationToken;
 import com.jgl.bovinishell.mcp.core.McpExecutionContext;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.core.McpToolKind;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.McpToolCallResult;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.SchemaBuilder;
@@ -19,10 +18,7 @@ import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway.GatewayCheckResult;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SshService;
-
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
+import com.jgl.bovinishell.ssh.SshService.CancellableExecResult;
 
 /**
  * MCP 工具：通过独立 SSH `exec` 后台通道静默执行命令并返回输出 (`bovini_ssh_exec`)。
@@ -46,6 +42,11 @@ public class SshBackgroundExecTool implements McpToolHandler {
     public SshBackgroundExecTool(McpSessionBridge sessionBridge, McpSecurityGateway securityGateway) {
         this.sessionBridge = sessionBridge;
         this.securityGateway = securityGateway;
+    }
+
+    @Override
+    public McpToolKind getToolKind() {
+        return McpToolKind.EXEC;
     }
 
     @Override
@@ -108,31 +109,92 @@ public class SshBackgroundExecTool implements McpToolHandler {
             }
         }
 
-        // 2. 在虚拟线程中执行远程命令并施加超时控制
+        // 2. 在当前虚拟线程执行可取消 SSH exec 通道：超时或收到取消信号即刻关闭底层 ChannelExec，杜绝远端残留与退出码丢失
         String cmdToRun = check.processedCommand();
+        McpCancellationToken cancelToken = context != null ? context.getCancellationToken() : new McpCancellationToken();
         try {
-            CompletableFuture<String> execFuture = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return sshService.executeRemoteCommand(cmdToRun);
-                } catch (Exception e) {
-                    throw new ServerException(ErrorCode.SERVER_COMMAND_EXECUTION_ERROR, e.getMessage(), e);
-                }
-            }, AppExecutors.virtualExecutor());
+            CancellableExecResult execResult = sshService.executeRemoteCommandCancellable(
+                    cmdToRun,
+                    timeoutSec,
+                    cancelToken::isCancelled,
+                    cancelToken::onCancel
+            );
+            long elapsed = System.currentTimeMillis() - start;
+            McpSecurityGateway.TruncatedOutput stdoutRetained =
+                    securityGateway.truncateOutputWithRetention(execResult.stdout(), TOOL_NAME, sessionLabel);
+            McpSecurityGateway.TruncatedOutput stderrRetained =
+                    securityGateway.truncateOutputWithRetention(execResult.stderr(), TOOL_NAME, sessionLabel);
+            String safeStdout = stdoutRetained.text();
+            String safeStderr = stderrRetained.text();
 
-            String output = execFuture.get(timeoutSec, TimeUnit.SECONDS);
-            String truncated = securityGateway.truncateOutput(output);
-            long elapsed = System.currentTimeMillis() - start;
+            JsonObject structured = new JsonObject();
+            structured.addProperty("exitCode", execResult.exitCode());
+            structured.addProperty("stdout", safeStdout);
+            structured.addProperty("stderr", safeStderr);
+            structured.addProperty("timedOut", execResult.timedOut());
+            structured.addProperty("cancelled", execResult.cancelled());
+            structured.addProperty("truncated", execResult.truncated() || stdoutRetained.truncated() || stderrRetained.truncated());
+            if (stdoutRetained.outputId() != null) {
+                structured.addProperty("outputId", stdoutRetained.outputId());
+                structured.addProperty("totalStdoutChars", stdoutRetained.totalChars());
+            }
+            if (stderrRetained.outputId() != null) {
+                structured.addProperty("stderrOutputId", stderrRetained.outputId());
+            }
+            structured.addProperty("durationMs", elapsed);
+
+            if (execResult.cancelled()) {
+                securityGateway.recordAudit(TOOL_NAME, sessionLabel, "[CANCELLED] " + cmdToRun, "CANCELLED", elapsed);
+                return McpToolCallResult.error(
+                        "Command cancelled (" + cancelToken.getCancelReason() + "): " + cmdToRun, structured);
+            }
+            if (execResult.timedOut()) {
+                securityGateway.recordAudit(TOOL_NAME, sessionLabel, "[TIMEOUT] " + cmdToRun, "ERROR", elapsed);
+                StringBuilder timeoutMsg = new StringBuilder();
+                timeoutMsg.append("Command timed out after ").append(timeoutSec)
+                        .append(" seconds (remote SSH exec channel closed): ").append(cmdToRun);
+                if (!safeStdout.isBlank()) {
+                    timeoutMsg.append("\n--- partial stdout ---\n").append(safeStdout);
+                }
+                if (!safeStderr.isBlank()) {
+                    timeoutMsg.append("\n--- partial stderr ---\n").append(safeStderr);
+                }
+                return McpToolCallResult.error(timeoutMsg.toString(), structured);
+            }
+
+            String formatted = formatExecText(execResult.exitCode(), safeStdout, safeStderr);
             securityGateway.recordAudit(TOOL_NAME, sessionLabel, cmdToRun, "ALLOWED", elapsed);
-            return McpToolCallResult.success(truncated.isEmpty() ? "(Command completed with empty output)" : truncated);
-        } catch (TimeoutException te) {
-            long elapsed = System.currentTimeMillis() - start;
-            securityGateway.recordAudit(TOOL_NAME, sessionLabel, cmdToRun, "ERROR", elapsed);
-            return McpToolCallResult.error("Command timed out after " + timeoutSec + " seconds: " + cmdToRun);
+            return McpToolCallResult.success(formatted, structured);
         } catch (Exception e) {
             long elapsed = System.currentTimeMillis() - start;
             securityGateway.recordAudit(TOOL_NAME, sessionLabel, cmdToRun, "ERROR", elapsed);
             String msg = e.getCause() != null ? e.getCause().getMessage() : e.getMessage();
             return McpToolCallResult.error("Failed to execute SSH command: " + msg);
         }
+    }
+
+    private static String formatExecText(int exitCode, String stdout, String stderr) {
+        StringBuilder sb = new StringBuilder();
+        if (!stdout.isEmpty()) {
+            sb.append(stdout);
+        }
+        if (!stderr.isEmpty()) {
+            if (!sb.isEmpty() && sb.charAt(sb.length() - 1) != '\n') {
+                sb.append('\n');
+            }
+            sb.append("[stderr]\n").append(stderr);
+        }
+        if (sb.isEmpty()) {
+            return exitCode == 0
+                    ? "(Command completed with empty output, exitCode=0)"
+                    : "(Command completed with empty output, exitCode=" + exitCode + ")";
+        }
+        if (exitCode != 0) {
+            if (sb.charAt(sb.length() - 1) != '\n') {
+                sb.append('\n');
+            }
+            sb.append("[exitCode=").append(exitCode).append(']');
+        }
+        return sb.toString();
     }
 }

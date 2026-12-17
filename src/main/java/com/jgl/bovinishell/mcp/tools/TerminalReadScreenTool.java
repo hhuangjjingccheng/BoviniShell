@@ -7,6 +7,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.mcp.core.McpExecutionContext;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.core.McpToolKind;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.McpToolCallResult;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.SchemaBuilder;
@@ -33,6 +34,11 @@ public class TerminalReadScreenTool implements McpToolHandler {
     public TerminalReadScreenTool(McpSessionBridge sessionBridge, McpSecurityGateway securityGateway) {
         this.sessionBridge = sessionBridge;
         this.securityGateway = securityGateway;
+    }
+
+    @Override
+    public McpToolKind getToolKind() {
+        return McpToolKind.READ;
     }
 
     @Override

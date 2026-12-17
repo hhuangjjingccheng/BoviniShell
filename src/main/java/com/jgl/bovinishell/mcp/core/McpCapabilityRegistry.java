@@ -4,17 +4,21 @@ import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.mcp.protocol.McpPromptSchema;
 import com.jgl.bovinishell.mcp.protocol.McpResourceSchema;
+import com.jgl.bovinishell.mcp.protocol.McpResourceSchema.McpResourceTemplateSchema;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * MCP 核心能力注册表。
@@ -26,9 +30,22 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class McpCapabilityRegistry {
     private static final Logger log = LoggerFactory.getLogger(McpCapabilityRegistry.class);
 
+    /**
+     * 不可变工具目录快照：确保同一时刻 {@code tools/list} 暴露清单与 {@code tools/call} 白名单完全一致。
+     *
+     * @param schemas         按名称排序的已启用工具 Schema 列表
+     * @param allowedHandlers 允许被调用的已启用工具处理器映射
+     */
+    public record ToolCatalogSnapshot(
+            List<McpToolSchema> schemas,
+            Map<String, McpToolHandler> allowedHandlers
+    ) {
+    }
+
     private final Map<String, McpToolHandler> toolMap = new ConcurrentHashMap<>();
     private final List<McpResourceProvider> resourceProviders = new CopyOnWriteArrayList<>();
     private final Map<String, McpPromptProvider> promptMap = new ConcurrentHashMap<>();
+    private final AtomicReference<ToolCatalogSnapshot> lastCatalogSnapshot = new AtomicReference<>();
 
     /**
      * 通过 Guice 注入集合初始化 MCP 能力注册表。
@@ -102,32 +119,60 @@ public class McpCapabilityRegistry {
     }
 
     /**
-     * 获取按名称排序的所有已注册工具定义。
+     * 生成当前所有已启用工具的不可变目录快照并原子更新缓存。
+     *
+     * @return 不可变工具目录快照
+     */
+    public ToolCatalogSnapshot snapshotEnabledTools() {
+        List<McpToolHandler> enabled = new ArrayList<>();
+        for (McpToolHandler handler : toolMap.values()) {
+            if (handler.isEnabled() && handler.getSchema() != null && handler.getSchema().name() != null) {
+                enabled.add(handler);
+            }
+        }
+        enabled.sort(Comparator.comparing(h -> h.getSchema().name()));
+        List<McpToolSchema> schemas = new ArrayList<>(enabled.size());
+        Map<String, McpToolHandler> allowed = new LinkedHashMap<>(enabled.size());
+        for (McpToolHandler handler : enabled) {
+            McpToolSchema schema = handler.getSchema();
+            if (schema.annotations() == null) {
+                schema = schema.withAnnotations(McpToolSchema.McpToolAnnotations.fromToolKind(handler.getToolKind()));
+            }
+            schemas.add(schema);
+            allowed.put(schema.name(), handler);
+        }
+        ToolCatalogSnapshot snapshot = new ToolCatalogSnapshot(
+                Collections.unmodifiableList(schemas),
+                Collections.unmodifiableMap(allowed)
+        );
+        lastCatalogSnapshot.set(snapshot);
+        return snapshot;
+    }
+
+    /**
+     * 获取按名称排序的所有已启用工具定义。
      *
      * @return 工具 Schema 列表
      */
     public List<McpToolSchema> listTools() {
-        List<McpToolSchema> list = new ArrayList<>();
-        for (McpToolHandler handler : toolMap.values()) {
-            if (handler.isEnabled()) {
-                list.add(handler.getSchema());
-            }
-        }
-        list.sort(Comparator.comparing(McpToolSchema::name));
-        return list;
+        return snapshotEnabledTools().schemas();
     }
 
     /**
-     * 根据工具名称获取对应的处理器。
+     * 根据工具名称获取对应的处理器（仅返回已注册且 {@link McpToolHandler#isEnabled()} 为 true 的工具）。
      *
      * @param toolName 工具名称
-     * @return 匹配的 McpToolHandler，未找到时返回 null
+     * @return 匹配的已启用 McpToolHandler，未找到或已禁用时返回 null
      */
     public McpToolHandler getTool(String toolName) {
         if (toolName == null) {
             return null;
         }
-        return toolMap.get(toolName);
+        McpToolHandler handler = toolMap.get(toolName);
+        if (handler == null || !handler.isEnabled()) {
+            return null;
+        }
+        return handler;
     }
 
     /**
@@ -139,6 +184,22 @@ public class McpCapabilityRegistry {
         List<McpResourceSchema> list = new ArrayList<>();
         for (McpResourceProvider provider : resourceProviders) {
             List<McpResourceSchema> items = provider.listResources();
+            if (items != null) {
+                list.addAll(items);
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 汇总获取所有已注册的参数化资源模板列表。
+     *
+     * @return 资源模板 Schema 列表
+     */
+    public List<McpResourceTemplateSchema> listResourceTemplates() {
+        List<McpResourceTemplateSchema> list = new ArrayList<>();
+        for (McpResourceProvider provider : resourceProviders) {
+            List<McpResourceTemplateSchema> items = provider.listResourceTemplates();
             if (items != null) {
                 list.addAll(items);
             }

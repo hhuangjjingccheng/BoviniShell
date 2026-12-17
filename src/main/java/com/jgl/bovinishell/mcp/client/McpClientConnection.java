@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -43,6 +44,7 @@ public class McpClientConnection implements AutoCloseable {
     private final HttpClient httpClient;
     private final McpOperationFileLogger operationLogger;
     private final String stdioCommandSummary;
+    private volatile String activeSessionId;
 
     private Process stdioProcess;
     private BufferedWriter stdioWriter;
@@ -90,6 +92,7 @@ public class McpClientConnection implements AutoCloseable {
         this.stdioProcess = pb.start();
         this.stdioWriter = new BufferedWriter(
                 new OutputStreamWriter(stdioProcess.getOutputStream(), StandardCharsets.UTF_8));
+        startStdioStderrDrainLoop();
         startStdioReaderLoop();
     }
 
@@ -168,7 +171,12 @@ public class McpClientConnection implements AutoCloseable {
                 .uri(httpEndpoint)
                 .timeout(Duration.ofSeconds(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS))
                 .header("Content-Type", "application/json; charset=utf-8")
+                .header("MCP-Protocol-Version", AppConstants.MCP_PROTOCOL_VERSION)
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
+        String sid = this.activeSessionId;
+        if (sid != null && !sid.isBlank()) {
+            builder.header("Mcp-Session-Id", sid);
+        }
         if (bearerToken != null && !bearerToken.isBlank()) {
             builder.header("Authorization", "Bearer " + bearerToken.trim());
         }
@@ -180,6 +188,9 @@ public class McpClientConnection implements AutoCloseable {
                                 "ERROR", durationMs, body, null, err);
                         throw (err instanceof RuntimeException re) ? re : new RuntimeException(err);
                     }
+                    resp.headers().firstValue("Mcp-Session-Id")
+                            .filter(v -> !v.isBlank())
+                            .ifPresent(v -> this.activeSessionId = v.trim());
                     String rawResp = resp.body();
                     JsonObject respObj = new JsonObject();
                     try {
@@ -213,8 +224,10 @@ public class McpClientConnection implements AutoCloseable {
         String target = McpOperationFileLogger.extractTarget(method, params);
         String rpcId = String.valueOf(reqId);
 
-        CompletableFuture<JsonObject> future = new CompletableFuture<>();
+        CompletableFuture<JsonObject> future = new CompletableFuture<JsonObject>()
+                .orTimeout(AppConstants.DEFAULT_MCP_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         future.whenComplete((respObj, err) -> {
+            pendingStdioRequests.remove(reqId, future);
             long durationMs = (System.nanoTime() - startNanos) / 1_000_000L;
             if (err != null) {
                 operationLogger.logClientRpc("stdio", stdioCommandSummary, method, target, rpcId,
@@ -244,6 +257,22 @@ public class McpClientConnection implements AutoCloseable {
         return future;
     }
 
+    private void startStdioStderrDrainLoop() {
+        AppExecutors.virtualExecutor().execute(() -> {
+            try (BufferedReader errReader = new BufferedReader(
+                    new InputStreamReader(stdioProcess.getErrorStream(), StandardCharsets.UTF_8))) {
+                String errLine;
+                while ((errLine = errReader.readLine()) != null) {
+                    if (!errLine.isBlank()) {
+                        log.debug("[MCP Stdio stderr] {}", errLine);
+                    }
+                }
+            } catch (IOException e) {
+                log.trace("Stdio MCP 子进程 stderr 排空循环结束: {}", e.getMessage());
+            }
+        });
+    }
+
     private void startStdioReaderLoop() {
         AppExecutors.virtualExecutor().execute(() -> {
             try (BufferedReader reader = new BufferedReader(
@@ -269,18 +298,36 @@ public class McpClientConnection implements AutoCloseable {
                 }
             } catch (IOException e) {
                 log.debug("Stdio MCP 子进程读取循环结束: {}", e.getMessage());
+            } finally {
+                IOException terminated = new IOException("Stdio MCP subprocess closed stdout or exited");
+                for (Map.Entry<Long, CompletableFuture<JsonObject>> entry : pendingStdioRequests.entrySet()) {
+                    if (pendingStdioRequests.remove(entry.getKey(), entry.getValue())) {
+                        entry.getValue().completeExceptionally(terminated);
+                    }
+                }
             }
         });
     }
 
     @Override
     public void close() {
-        for (CompletableFuture<JsonObject> f : pendingStdioRequests.values()) {
-            f.cancel(true);
+        IOException closedEx = new IOException("McpClientConnection closed");
+        for (Map.Entry<Long, CompletableFuture<JsonObject>> entry : pendingStdioRequests.entrySet()) {
+            if (pendingStdioRequests.remove(entry.getKey(), entry.getValue())) {
+                entry.getValue().completeExceptionally(closedEx);
+            }
         }
         pendingStdioRequests.clear();
         if (stdioProcess != null && stdioProcess.isAlive()) {
             stdioProcess.destroy();
+            try {
+                if (!stdioProcess.waitFor(500, TimeUnit.MILLISECONDS) && stdioProcess.isAlive()) {
+                    stdioProcess.destroyForcibly();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                stdioProcess.destroyForcibly();
+            }
         }
     }
 }

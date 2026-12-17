@@ -63,6 +63,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -710,6 +712,136 @@ public class SshService {
      * 防止远端命令产生海量输出在超时前击穿 JVM 堆内存。
      */
     public static final int MAX_REMOTE_EXEC_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+    /**
+     * 可取消 SSH 后台命令执行结果（分离 stdout/stderr、保留真实退出码并标识超时/取消/截断状态）。
+     *
+     * @param exitCode  远端进程退出码（超时或取消时为 -1）
+     * @param stdout    标准输出内容
+     * @param stderr    标准错误内容
+     * @param timedOut  是否因达到超时上限被主动强杀关闭通道
+     * @param cancelled 是否因外部取消令牌被主动关闭通道
+     * @param truncated stdout 或 stderr 是否触发 4 MB 内存安全上限截断
+     */
+    public record CancellableExecResult(
+            int exitCode,
+            String stdout,
+            String stderr,
+            boolean timedOut,
+            boolean cancelled,
+            boolean truncated
+    ) {
+    }
+
+    /**
+     * 在独立 SSH {@code exec} 通道中执行命令，支持超时即刻强制关闭通道、协作取消、分离采集 stdout/stderr 与返回真实退出码。
+     *
+     * @param command          要执行的远端命令
+     * @param timeoutSeconds   超时秒数（有效范围 1~300）
+     * @param isCancelled      可选的取消状态查询器
+     * @param onCancelRegister 可选的取消回调注册器（触发时立即关闭底层 ChannelExec 释放远端与本地资源）
+     * @return 结构化执行结果
+     * @throws IOException 当 SSH 会话未连接或通道打开失败时抛出
+     */
+    public CancellableExecResult executeRemoteCommandCancellable(String command,
+                                                                 int timeoutSeconds,
+                                                                 BooleanSupplier isCancelled,
+                                                                 Consumer<Runnable> onCancelRegister) throws IOException {
+        if (session == null || !session.isOpen()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        if (isCancelled != null && isCancelled.getAsBoolean()) {
+            return new CancellableExecResult(-1, "", "", false, true, false);
+        }
+        int effectiveTimeout = Math.clamp(timeoutSeconds > 0 ? timeoutSeconds : 30, 1, 300);
+        String effectiveCmd = prepareUtf8ExecCommand(command);
+        try (ChannelExec channel = session.createExecChannel(effectiveCmd)) {
+            BoundedOutputStream out = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
+            BoundedOutputStream err = new BoundedOutputStream(MAX_REMOTE_EXEC_OUTPUT_BYTES);
+            channel.setOut(out);
+            channel.setErr(err);
+            if (onCancelRegister != null) {
+                onCancelRegister.accept(() -> channel.close(true));
+            }
+            if (isCancelled != null && isCancelled.getAsBoolean()) {
+                channel.close(true);
+                return new CancellableExecResult(-1, "", "", false, true, false);
+            }
+            channel.open().verify(Math.min(10, effectiveTimeout), TimeUnit.SECONDS);
+            Set<ClientChannelEvent> events = channel.waitFor(
+                    EnumSet.of(ClientChannelEvent.CLOSED),
+                    TimeUnit.SECONDS.toMillis(effectiveTimeout)
+            );
+            boolean cancelled = isCancelled != null && isCancelled.getAsBoolean();
+            boolean timedOut = !cancelled && events.contains(ClientChannelEvent.TIMEOUT);
+            if (timedOut || cancelled) {
+                channel.close(true);
+            }
+            Integer exitStatus = channel.getExitStatus();
+            int exitCode = (timedOut || cancelled) ? -1 : (exitStatus != null ? exitStatus : 0);
+            String outText = out.toDecodedString();
+            String errText = err.toDecodedString();
+            boolean truncated = out.isTruncated() || err.isTruncated();
+            return new CancellableExecResult(exitCode, outText, errText, timedOut, cancelled, truncated);
+        }
+    }
+
+    /**
+     * 在独立 SSH {@code exec} 通道中流式执行长耗时或持续追踪命令（如构建编译、{@code tail -f}、{@code kubectl logs -f}），
+     * 每收到输出分片即回调 {@code onOutputChunk}，支持通过取消回调即时关闭远端通道。
+     *
+     * @param command          要执行的远端命令
+     * @param onOutputChunk    实时输出分片回调（合并 stdout 与 stderr）
+     * @param isCancelled      取消状态查询器
+     * @param onCancelRegister 取消清理回调注册器
+     * @return 进程最终退出码（被主动取消时返回 -1）
+     * @throws IOException 当 SSH 会话未连接或通道打开失败时抛出
+     */
+    public int executeRemoteCommandStreaming(String command,
+                                             Consumer<String> onOutputChunk,
+                                             BooleanSupplier isCancelled,
+                                             Consumer<Runnable> onCancelRegister) throws IOException {
+        if (session == null || !session.isOpen()) {
+            throw new IOException("SSH Session is not active.");
+        }
+        if (isCancelled != null && isCancelled.getAsBoolean()) {
+            return -1;
+        }
+        String effectiveCmd = prepareUtf8ExecCommand(command);
+        try (ChannelExec channel = session.createExecChannel(effectiveCmd)) {
+            OutputStream streamSink = new OutputStream() {
+                @Override
+                public void write(int b) {
+                    if (onOutputChunk != null) {
+                        onOutputChunk.accept(new String(new byte[]{(byte) b}, StandardCharsets.UTF_8));
+                    }
+                }
+
+                @Override
+                public void write(byte[] b, int off, int len) {
+                    if (onOutputChunk != null && b != null && len > 0) {
+                        onOutputChunk.accept(new String(b, off, len, StandardCharsets.UTF_8));
+                    }
+                }
+            };
+            channel.setOut(streamSink);
+            channel.setErr(streamSink);
+            if (onCancelRegister != null) {
+                onCancelRegister.accept(() -> channel.close(true));
+            }
+            if (isCancelled != null && isCancelled.getAsBoolean()) {
+                channel.close(true);
+                return -1;
+            }
+            channel.open().verify(10, TimeUnit.SECONDS);
+            channel.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), 0L);
+            if (isCancelled != null && isCancelled.getAsBoolean()) {
+                return -1;
+            }
+            Integer exitStatus = channel.getExitStatus();
+            return exitStatus != null ? exitStatus : 0;
+        }
+    }
 
     /**
      * 远程执行一条 Bash 命令，并同时获取输出与退出码。

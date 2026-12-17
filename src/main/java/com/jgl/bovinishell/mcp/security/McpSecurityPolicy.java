@@ -22,9 +22,30 @@ public enum McpSecurityPolicy {
     GUARDED,
 
     /**
-     * 自动托管模式：自动放行只读与常规修改操作（生产环境与高敏系统路径仍强制降级为人工审批），阻断命中高危黑名单的毁灭性指令。
+     * 自动托管模式：自动放行只读与常规修改操作（生产环境、高危指令与高敏系统路径仍强制降级为人工审批），阻断命中高危黑名单的毁灭性指令。
      */
     AUTO_APPROVE;
+
+    /**
+     * 返回当前策略的权限开放等级（数值越小越严格，用于准确判定策略降级）。
+     *
+     * @return 0=READ_ONLY, 1=DRAFT_ONLY, 2=GUARDED, 3=AUTO_APPROVE
+     */
+    public int privilegeRank() {
+        return switch (this) {
+            case READ_ONLY -> 0;
+            case DRAFT_ONLY -> 1;
+            case GUARDED -> 2;
+            case AUTO_APPROVE -> 3;
+        };
+    }
+
+    /**
+     * 判断当前策略是否严格比 {@code previous} 更严格（即发生权限降级）。
+     */
+    public boolean isDowngradeFrom(McpSecurityPolicy previous) {
+        return previous != null && this.privilegeRank() < previous.privilegeRank();
+    }
 
     /**
      * 根据配置字符串安全解析安全策略枚举（默认回退为 GUARDED）。

@@ -1,5 +1,6 @@
 package com.jgl.bovinishell.mcp;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -31,6 +32,7 @@ import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
 import com.jgl.bovinishell.ui.FarRightBarPanel;
 import com.jgl.bovinishell.ui.McpMonitorPanel;
 import com.jgl.bovinishell.ui.NotificationPanel;
+import com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -42,17 +44,27 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTree;
 import javax.swing.SwingUtilities;
+import javax.swing.border.CompoundBorder;
 import javax.swing.tree.DefaultMutableTreeNode;
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
+import java.awt.Insets;
+import java.awt.LayoutManager;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.InputStream;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -67,10 +79,13 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * 方案三：内置双模 MCP 总线、三级安全护栏、JSON-RPC 路由、嵌入式 HTTP/SSE 服务与 UI 集成全量单元测试。
@@ -246,12 +261,15 @@ class McpServerAndSecurityTest {
         Set<String> toolNames = registry.listTools().stream()
                 .map(s -> s.name())
                 .collect(Collectors.toSet());
-        assertEquals(13, toolNames.size(), "应注册全部 13 个核心、Git、Local RAG 与 QuickPing MCP 工具");
+        assertEquals(24, toolNames.size(), "应注册全部 24 个核心、Git、Local RAG、QuickPing、输出分页、后台作业、Playbook、隧道与终端交互 MCP 工具");
         assertTrue(toolNames.containsAll(Set.of(
                 "bovini_list_sessions",
                 "bovini_open_session",
                 "bovini_ssh_exec",
+                "bovini_ssh_exec_many",
                 "bovini_terminal_send",
+                "bovini_terminal_send_keys",
+                "bovini_terminal_wait",
                 "bovini_terminal_read",
                 "bovini_get_metrics",
                 "bovini_sftp_operation",
@@ -260,7 +278,15 @@ class McpServerAndSecurityTest {
                 "bovini_git_diff",
                 "bovini_rag_search",
                 "bovini_rag_save_runbook",
-                "bovini_lan_ping_scan"
+                "bovini_lan_ping_scan",
+                "bovini_output_read",
+                "bovini_job_start",
+                "bovini_job_poll",
+                "bovini_job_stop",
+                "bovini_playbook_list",
+                "bovini_playbook_run",
+                "bovini_tunnel_list",
+                "bovini_tunnel_manage"
         )));
 
         // 1. 测试 initialize 握手
@@ -269,7 +295,7 @@ class McpServerAndSecurityTest {
         JsonObject initResp = JsonRpcMessage.gson().fromJson(initRespRaw, JsonObject.class);
         assertEquals("2.0", initResp.get("jsonrpc").getAsString());
         assertTrue(initResp.has("result"));
-        assertEquals("2024-11-05",
+        assertEquals(AppConstants.MCP_PROTOCOL_VERSION,
                 initResp.getAsJsonObject("result").get("protocolVersion").getAsString());
 
         // 2. 测试 tools/call -> bovini_list_sessions
@@ -367,16 +393,17 @@ class McpServerAndSecurityTest {
 
             JsonObject toolsResult = client.listTools().get(5, TimeUnit.SECONDS);
             JsonArray toolsArray = toolsResult.getAsJsonObject("result").getAsJsonArray("tools");
-            assertEquals(13, toolsArray.size());
+            assertEquals(24, toolsArray.size());
 
             JsonObject callResult = client.callTool("bovini_list_sessions", new JsonObject()).get(5, TimeUnit.SECONDS);
             assertFalse(callResult.getAsJsonObject("result").get("isError").getAsBoolean());
         }
 
-        // 3. 验证一键生成客户端配置 JSON 包含端口与鉴权头
+        // 3. 验证一键生成客户端配置 JSON 仅包含端口与纯 Bearer 鉴权头（严禁在 URL 中拼接 ?token=）
         String clientJson = EmbeddedMcpHttpServer.buildClientConfigJson(boundPort, token);
         assertTrue(clientJson.contains("\"bovinishell\""));
         assertTrue(clientJson.contains("Bearer " + token));
+        assertFalse(clientJson.contains("?token="), "客户端配置 URL 不得包含明文 ?token= 查询参数");
 
         server.stop();
         assertFalse(server.isRunning());
@@ -479,12 +506,12 @@ class McpServerAndSecurityTest {
 
         // 1. 预先在 127.0.0.1 绑定并占用一个测试端口
         int testPort;
-        try (ServerSocket blocker = new ServerSocket(0, 50, java.net.InetAddress.getByName(AppConstants.DEFAULT_MCP_HOST))) {
+        try (ServerSocket blocker = new ServerSocket(0, 50, InetAddress.getByName(AppConstants.DEFAULT_MCP_HOST))) {
             testPort = blocker.getLocalPort();
             // 尝试启动 MCP 服务监听该已被占用的端口
             try {
                 server.start(testPort);
-                org.junit.jupiter.api.Assertions.fail("应抛出端口占用异常");
+                fail("应抛出端口占用异常");
             } catch (Exception expected) {
                 assertFalse(server.isRunning());
             }
@@ -523,15 +550,15 @@ class McpServerAndSecurityTest {
 
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest sseReq = HttpRequest.newBuilder()
-                .uri(URI.create("http://127.0.0.1:" + port + "/sse?token=" + token))
+                .uri(URI.create("http://127.0.0.1:" + port + "/sse"))
                 .header("Authorization", "Bearer " + token)
                 .GET()
                 .build();
 
         // 开启后台异步读取 SSE 流
-        CompletableFuture<HttpResponse<java.io.InputStream>> futureResp = client.sendAsync(
+        CompletableFuture<HttpResponse<InputStream>> futureResp = client.sendAsync(
                 sseReq, HttpResponse.BodyHandlers.ofInputStream());
-        HttpResponse<java.io.InputStream> resp = futureResp.get(5, TimeUnit.SECONDS);
+        HttpResponse<InputStream> resp = futureResp.get(5, TimeUnit.SECONDS);
         assertEquals(200, resp.statusCode());
 
         // 验证 server 记录了该活动 SSE 流
@@ -684,24 +711,24 @@ class McpServerAndSecurityTest {
         panel.setSize(340, 620);
         layoutRecursively(panel);
 
-        javax.swing.JButton guideBtn = panel.getGuideBtn();
-        javax.swing.JButton clearBtn = panel.getClearBtn();
+        JButton guideBtn = panel.getGuideBtn();
+        JButton clearBtn = panel.getClearBtn();
         assertNotNull(guideBtn, "MCP 监控面板顶部标题栏右侧应存在「使用说明」按钮");
         assertNotNull(clearBtn, "MCP 监控面板应存在「清空日志」按钮");
         assertEquals(I18nUtils.getString(I18nKeys.MCP_GUIDE_BTN), guideBtn.getText());
         assertTrue(guideBtn.getActionListeners().length > 0, "「使用说明」按钮必须绑定点击事件");
-        assertTrue(guideBtn.getParent() instanceof javax.swing.JPanel, "按钮应挂载在居中包装容器内");
-        java.awt.Container topHeader = guideBtn.getParent().getParent();
-        assertTrue(topHeader instanceof javax.swing.JPanel, "包装容器应挂载在顶部标题栏内");
-        java.awt.LayoutManager headerLayout = topHeader.getLayout();
-        assertTrue(headerLayout instanceof java.awt.BorderLayout, "顶部标题栏应使用 BorderLayout 布局");
-        assertEquals(java.awt.BorderLayout.EAST,
-                ((java.awt.BorderLayout) headerLayout).getConstraints(guideBtn.getParent()),
+        assertTrue(guideBtn.getParent() instanceof JPanel, "按钮应挂载在居中包装容器内");
+        Container topHeader = guideBtn.getParent().getParent();
+        assertTrue(topHeader instanceof JPanel, "包装容器应挂载在顶部标题栏内");
+        LayoutManager headerLayout = topHeader.getLayout();
+        assertTrue(headerLayout instanceof BorderLayout, "顶部标题栏应使用 BorderLayout 布局");
+        assertEquals(BorderLayout.EAST,
+                ((BorderLayout) headerLayout).getConstraints(guideBtn.getParent()),
                 "「使用说明」按钮必须位于顶部标题栏最右侧（BorderLayout.EAST），与左侧 MCP 服务标题对称");
         assertEquals(clearBtn.getHeight(), guideBtn.getHeight(),
                 "「使用说明」按钮高度必须与「清空日志」完全一致，确保鼠标悬停效果完全对齐");
         // 校验 topHeader 边框上下对称留白（1px 顶部高光 + 1px 底部分割线）且「使用说明」在净内容区严格垂直居中
-        java.awt.Insets headerInsets = ((javax.swing.JComponent) topHeader).getInsets();
+        Insets headerInsets = ((JComponent) topHeader).getInsets();
         assertEquals(1, headerInsets.top, "顶栏边框顶部应预留 1px 与卡片顶部高光对齐");
         assertEquals(1, headerInsets.bottom, "顶栏边框底部应保留 1px 分割线");
         int guideTopInHeader = guideBtn.getParent().getY() + guideBtn.getY();
@@ -712,36 +739,51 @@ class McpServerAndSecurityTest {
         assertEquals(clearBtn.getClientProperty("JButton.buttonType"),
                 guideBtn.getClientProperty("JButton.buttonType"),
                 "「使用说明」与「清空日志」应共享一致的 toolBarButton 类型");
-        assertEquals(clearBtn.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
-                guideBtn.getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+        assertEquals(clearBtn.getClientProperty(FlatClientProperties.STYLE),
+                guideBtn.getClientProperty(FlatClientProperties.STYLE),
                 "「使用说明」与「清空日志」应共享一致的圆角与内边距样式");
 
         // 校验中英文说明内容与全部核心模板/能力速查完整覆盖
         for (boolean eng : new boolean[]{false, true}) {
-            assertFalse(com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildAgentsMdRule(eng).isBlank());
-            assertFalse(com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildUniversalTemplate(eng).isBlank());
-            assertEquals(5, com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.getScenarioTemplates(eng).size(),
-                    "应包含 5 个实战场景提问模板");
-            assertEquals(7, com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.getCapabilityRows(eng).size(),
-                    "能力速查表应覆盖 7 类已注册 MCP 能力");
-            String fullMd = com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog.buildFullGuideMarkdown(eng);
-            assertTrue(fullMd.contains("bovini_ssh_exec") && fullMd.contains("bovini_sftp_operation")
-                    && fullMd.contains("bovini_terminal_send") && fullMd.contains("bovini://sessions/active")
-                    && fullMd.contains("diagnose_active_server"));
+            assertFalse(McpUsageGuideDialog.buildAgentsMdRule(eng).isBlank());
+            assertFalse(McpUsageGuideDialog.buildUniversalTemplate(eng).isBlank());
+            assertEquals(8, McpUsageGuideDialog.getScenarioTemplates(eng).size(),
+                    "应包含 8 个实战场景提问模板");
+            assertEquals(12, McpUsageGuideDialog.getCapabilityRows(eng).size(),
+                    "能力速查表应覆盖 12 类已注册 MCP 能力（24 工具 + 5 资源 + 4 模板 + 2 提示词）");
+            String fullMd = McpUsageGuideDialog.buildFullGuideMarkdown(eng);
+            assertTrue(fullMd.contains("bovini_ssh_exec")
+                    && fullMd.contains("bovini_ssh_exec_many")
+                    && fullMd.contains("bovini_output_read")
+                    && fullMd.contains("bovini_job_start")
+                    && fullMd.contains("bovini_job_poll")
+                    && fullMd.contains("bovini_job_stop")
+                    && fullMd.contains("bovini_sftp_operation")
+                    && fullMd.contains("bovini_playbook_list")
+                    && fullMd.contains("bovini_playbook_run")
+                    && fullMd.contains("bovini_tunnel_list")
+                    && fullMd.contains("bovini_tunnel_manage")
+                    && fullMd.contains("bovini_terminal_send")
+                    && fullMd.contains("bovini_terminal_send_keys")
+                    && fullMd.contains("bovini_terminal_wait")
+                    && fullMd.contains("bovini://sessions/active")
+                    && fullMd.contains("runbooks/{name}")
+                    && fullMd.contains("diagnose_active_server")
+                    && fullMd.contains("2025-06-18"),
+                    "完整 Markdown 指南必须覆盖全部 Phase 1-4 新增工具、资源模板与协议说明");
         }
 
-        if (java.awt.GraphicsEnvironment.isHeadless()) {
+        if (GraphicsEnvironment.isHeadless()) {
             // Headless CI 环境下调用弹窗不应抛出 HeadlessException
-            org.junit.jupiter.api.Assertions.assertDoesNotThrow(panel::showUsageGuideDialog);
+            assertDoesNotThrow(panel::showUsageGuideDialog);
         } else {
-            com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog dialog =
-                    new com.jgl.bovinishell.ui.dialog.McpUsageGuideDialog(null);
+            McpUsageGuideDialog dialog = new McpUsageGuideDialog(null);
             try {
                 assertEquals(3, dialog.getTabbedPane().getTabCount(), "使用说明弹窗应包含 3 个结构化选项卡");
                 for (int i = 0; i < 3; i++) {
                     assertNotNull(dialog.getTabbedPane().getTabComponentAt(i),
                             "每个选项卡均应安装圆角胶囊切换组件以直观区分选中/未选中状态");
-                    javax.swing.JComponent tabContent = (javax.swing.JComponent) dialog.getTabbedPane().getComponentAt(i);
+                    JComponent tabContent = (JComponent) dialog.getTabbedPane().getComponentAt(i);
                     assertTrue(tabContent.getInsets().top >= 1,
                             "第 " + (i + 1) + " 个选项卡内容区顶部必须保留 1px 全宽分割线");
                 }
@@ -749,10 +791,10 @@ class McpServerAndSecurityTest {
                 assertEquals(1, dialog.getTabbedPane().getSelectedIndex(), "切换至第 2 个选项卡应正常生效");
                 dialog.getTabbedPane().setSelectedIndex(0);
                 layoutRecursively(dialog);
-                java.awt.Component firstTabChip = dialog.getTabbedPane().getTabComponentAt(0);
-                javax.swing.JScrollPane firstScroll = (javax.swing.JScrollPane) dialog.getTabbedPane().getComponentAt(0);
-                javax.swing.JComponent firstContent = (javax.swing.JComponent) firstScroll.getViewport().getView();
-                java.awt.Insets contentInsets = firstContent.getInsets();
+                Component firstTabChip = dialog.getTabbedPane().getTabComponentAt(0);
+                JScrollPane firstScroll = (JScrollPane) dialog.getTabbedPane().getComponentAt(0);
+                JComponent firstContent = (JComponent) firstScroll.getViewport().getView();
+                Insets contentInsets = firstContent.getInsets();
                 assertEquals(contentInsets.left, contentInsets.right,
                         "卡片内容区左右外扩留白必须完全对称");
                 assertEquals(22, contentInsets.left,
@@ -760,19 +802,37 @@ class McpServerAndSecurityTest {
                 assertEquals(firstScroll.getWidth(), firstScroll.getViewport().getWidth(),
                         "滚动视口应铺满弹窗全宽，由贴边悬浮滚动条承载滚动而不挤压卡片");
                 assertNotNull(firstTabChip);
+                assertNotNull(dialog.getCapabilitiesTable(), "能力速查表应已初始化");
+                assertTrue(dialog.getCapabilitiesTable().getShowHorizontalLines(), "能力速查表应显示行分割线");
+                assertTrue(dialog.getCapabilitiesTable().getShowVerticalLines(), "能力速查表应显示列分割线");
+                assertFalse(dialog.getCapabilitiesTable().isOpaque(), "能力速查表应透明以承载圆角选区与圆角裁切框");
+                assertNotNull(dialog.getCapabilitiesScrollPane().getBorder(), "能力速查表外框应设置圆角描边");
+                dialog.getTabbedPane().setSelectedIndex(2);
+                layoutRecursively(dialog);
+                assertNotNull(dialog.getCapabilitiesScrollPane().getCorner(JScrollPane.UPPER_RIGHT_CORNER),
+                        "滚动条独立占道时右上角应安装 fillRect 对齐的表头衔接角块");
+                assertEquals(dialog.getCapabilitiesScrollPane().getViewport().getWidth(),
+                        dialog.getCapabilitiesScrollPane().getColumnHeader().getWidth(),
+                        "表头宽度应与数据视口严格齐平，滚动条位于右侧独立轨道避免贯穿行分割线");
+                JComponent lastHeaderComp = (JComponent) dialog.getCapabilitiesTable()
+                        .getTableHeader().getDefaultRenderer().getTableCellRendererComponent(
+                                dialog.getCapabilitiesTable(), "核心用途", false, false, -1, 2);
+                assertEquals(8, lastHeaderComp.getInsets().right,
+                        "表头最后一列不应绘制右侧多余列分割线（仅保留 8px 内边距）");
+                dialog.getTabbedPane().setSelectedIndex(0);
                 assertNotNull(dialog.getCopyAllBtn());
                 assertNotNull(dialog.getCloseBtn());
-                org.junit.jupiter.api.Assertions.assertNull(dialog.getRootPane().getDefaultButton(),
+                assertNull(dialog.getRootPane().getDefaultButton(),
                         "关闭按钮样式应与设置弹窗保持一致，不应设为蓝色默认按钮");
-                org.junit.jupiter.api.Assertions.assertNull(
+                assertNull(
                         dialog.getCloseBtn().getClientProperty("JButton.buttonType"),
                         "关闭按钮不应标记 JButton.buttonType=default，避免被渲染为蓝色按钮");
                 assertEquals("borderWidth: 1; default.borderWidth: 1; arc: 8; margin: 2,14,2,14;",
-                        dialog.getCloseBtn().getClientProperty(com.formdev.flatlaf.FlatClientProperties.STYLE),
+                        dialog.getCloseBtn().getClientProperty(FlatClientProperties.STYLE),
                         "关闭按钮应采用与 SettingsDialog 一致的圆角与边框样式");
-                java.awt.Container bottomBar = dialog.getCloseBtn().getParent().getParent();
-                assertTrue(bottomBar instanceof javax.swing.JComponent, "底部操作栏应存在");
-                assertTrue(((javax.swing.JComponent) bottomBar).getBorder() instanceof javax.swing.border.CompoundBorder,
+                Container bottomBar = dialog.getCloseBtn().getParent().getParent();
+                assertTrue(bottomBar instanceof JComponent, "底部操作栏应存在");
+                assertTrue(((JComponent) bottomBar).getBorder() instanceof CompoundBorder,
                         "底部操作栏应包含与 SettingsDialog 一致的顶部分割线复合边框");
             } finally {
                 dialog.dispose();

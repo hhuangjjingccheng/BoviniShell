@@ -8,19 +8,25 @@ import com.jgl.bovinishell.config.McpConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.McpAuditEvent;
 import com.jgl.bovinishell.core.event.SendCommandEvent;
+import com.jgl.bovinishell.mcp.core.McpCancellationToken;
+import com.jgl.bovinishell.mcp.core.McpSessionBridge;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
+import com.jgl.bovinishell.mcp.store.McpOutputStore;
 import com.jgl.bovinishell.pipeline.CommandExecutionContext;
 import com.jgl.bovinishell.pipeline.CommandPipeline;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.McpAuditRepository;
+import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.dialog.McpApprovalDialog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.swing.SwingUtilities;
 import java.awt.GraphicsEnvironment;
+import java.awt.Window;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -36,9 +42,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 /**
@@ -85,40 +93,160 @@ public class McpSecurityGateway {
     ) {
     }
 
+    /**
+     * 当前线程绑定的 MCP 请求隔离域（承载会话 ID 与协作取消令牌）。
+     */
+    public record RequestScope(String sessionId, McpCancellationToken cancellationToken) {
+    }
+
+    private static final String GLOBAL_TURN_KEY = "__global__";
+    private static final ThreadLocal<RequestScope> ACTIVE_REQUEST_SCOPE = new ThreadLocal<>();
+
+    /**
+     * 脱敏并截断后的输出封装（发生截断且配置了 {@link McpOutputStore} 时附带可续读的 {@code outputId}）。
+     */
+    public record TruncatedOutput(String text, boolean truncated, String outputId, int totalChars) {
+    }
+
     private final CommandPipeline commandPipeline;
     private final ConfigRepository configRepository;
     private final McpAuditRepository auditRepository;
     private final McpOperationFileLogger operationLogger;
+    private final McpOutputStore outputStore;
     private final Deque<McpAuditRecord> auditHistory = new ConcurrentLinkedDeque<>();
     private final ReentrantLock auditLock = new ReentrantLock();
     private final Map<String, Long> approvalLeases = new ConcurrentHashMap<>();
     private final Map<String, Deque<Long>> sessionMutationTimestamps = new ConcurrentHashMap<>();
     private final Map<String, AtomicInteger> sessionConsecutiveBlocks = new ConcurrentHashMap<>();
+    private final Map<String, Boolean> sessionTurnSealed = new ConcurrentHashMap<>();
+    private final Map<String, String> turnOwnerSessionMap = new ConcurrentHashMap<>();
+    private final List<Consumer<McpSecurityPolicy>> policyDowngradeListeners = new CopyOnWriteArrayList<>();
     private volatile ApprovalCallback customApprovalCallback;
     private volatile long turnWindowMs = AppConstants.MCP_AUDIT_TURN_WINDOW_MS;
     private volatile boolean turnSealed = false;
+    private volatile McpSecurityPolicy lastObservedPolicy;
+    private volatile boolean lastObservedEnabled = true;
+    private volatile boolean lastObservedBackgroundJobsEnabled = true;
     private static final Set<String> GENERIC_TARGETS = Set.of(
             "workspace", "local", "activeterminal", "local-git", "unknown", ""
     );
 
     /**
-     * 通过 Guice 注入命令执行责任链管道、配置仓储、审计持久化仓储与按天日志引擎构造安全网关。
+     * 通过 Guice 注入命令执行责任链管道、配置仓储、审计持久化仓储、按天日志引擎与事件总线构造安全网关。
      *
      * @param commandPipeline  命令执行责任链管道
      * @param configRepository 配置仓储
      * @param auditRepository  MCP 审计记录持久化仓储 (mcp.json)
      * @param operationLogger  MCP 按天全量日志引擎
+     * @param eventBusManager  全局事件总线（通过 DI 注入避免容器初始化期间递归调用 AppContext）
      */
     @Inject
     public McpSecurityGateway(CommandPipeline commandPipeline,
                               ConfigRepository configRepository,
                               McpAuditRepository auditRepository,
-                              McpOperationFileLogger operationLogger) {
+                              McpOperationFileLogger operationLogger,
+                              EventBusManager eventBusManager,
+                              McpOutputStore outputStore) {
         this.commandPipeline = commandPipeline;
         this.configRepository = configRepository;
         this.auditRepository = auditRepository;
         this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
+        this.outputStore = outputStore;
+        McpConfig initial = (configRepository != null && configRepository.loadConfig() != null && configRepository.loadConfig().getMcp() != null)
+                ? configRepository.loadConfig().getMcp()
+                : new McpConfig();
+        this.lastObservedPolicy = McpSecurityPolicy.fromString(initial.getSecurityPolicy());
+        this.lastObservedEnabled = initial.isEnabled();
+        this.lastObservedBackgroundJobsEnabled = initial.isBackgroundJobsToolEnabled();
         hydratePersistedHistory();
+        if (eventBusManager != null) {
+            eventBusManager.doSubscribeWeak(this, AppConfigChangedEvent.class, event -> {
+                if (event != null && event.getConfig() != null && event.getConfig().getMcp() != null) {
+                    onMcpConfigUpdated(event.getConfig().getMcp());
+                }
+            }, EventBusManager.ThreadMode.BACKGROUND);
+        }
+    }
+
+    public McpSecurityGateway(CommandPipeline commandPipeline,
+                              ConfigRepository configRepository,
+                              McpAuditRepository auditRepository,
+                              McpOperationFileLogger operationLogger,
+                              EventBusManager eventBusManager) {
+        this(commandPipeline, configRepository, auditRepository, operationLogger, eventBusManager, null);
+    }
+
+    public McpSecurityGateway(CommandPipeline commandPipeline,
+                              ConfigRepository configRepository,
+                              McpAuditRepository auditRepository,
+                              McpOperationFileLogger operationLogger) {
+        this(commandPipeline, configRepository, auditRepository, operationLogger, null);
+    }
+
+    /**
+     * 为当前工作线程绑定 MCP 请求隔离域（会话 ID + 取消令牌），返回前一个隔离域供 {@code finally} 恢复。
+     */
+    public static RequestScope pushRequestScope(String sessionId, McpCancellationToken cancellationToken) {
+        RequestScope previous = ACTIVE_REQUEST_SCOPE.get();
+        ACTIVE_REQUEST_SCOPE.set(new RequestScope(sessionId, cancellationToken));
+        return previous;
+    }
+
+    /**
+     * 恢复当前工作线程此前的 MCP 请求隔离域。
+     */
+    public static void popRequestScope(RequestScope previous) {
+        if (previous == null) {
+            ACTIVE_REQUEST_SCOPE.remove();
+        } else {
+            ACTIVE_REQUEST_SCOPE.set(previous);
+        }
+    }
+
+    /**
+     * 注册策略降级或服务关闭监听器（用于即时取消在途高权限工具调用与后台作业）。
+     */
+    public void addPolicyDowngradeListener(Consumer<McpSecurityPolicy> listener) {
+        if (listener != null && !policyDowngradeListeners.contains(listener)) {
+            policyDowngradeListeners.add(listener);
+        }
+    }
+
+    /**
+     * 响应配置热更新：一旦安全策略发生降级或 MCP 服务关闭，立即清空所有临时租约并通知在途执行器强杀超权调用。
+     */
+    public void onMcpConfigUpdated(McpConfig updated) {
+        if (updated == null) {
+            return;
+        }
+        McpSecurityPolicy newPolicy = McpSecurityPolicy.fromString(updated.getSecurityPolicy());
+        boolean newEnabled = updated.isEnabled();
+        boolean newJobsEnabled = updated.isBackgroundJobsToolEnabled();
+        McpSecurityPolicy prevPolicy = this.lastObservedPolicy;
+        boolean prevEnabled = this.lastObservedEnabled;
+        boolean prevJobsEnabled = this.lastObservedBackgroundJobsEnabled;
+        this.lastObservedPolicy = newPolicy;
+        this.lastObservedEnabled = newEnabled;
+        this.lastObservedBackgroundJobsEnabled = newJobsEnabled;
+
+        boolean disabledNow = prevEnabled && !newEnabled;
+        boolean jobsDisabledNow = prevJobsEnabled && !newJobsEnabled;
+        boolean downgraded = newPolicy.isDowngradeFrom(prevPolicy);
+        if (disabledNow || downgraded || jobsDisabledNow) {
+            if (disabledNow || downgraded) {
+                clearApprovalLeases();
+            }
+            McpSecurityPolicy effectiveTarget = (disabledNow || jobsDisabledNow) ? McpSecurityPolicy.READ_ONLY : newPolicy;
+            log.info("[MCP Security] 检测到策略收紧/停用 ({} -> {}, enabled={}, jobsEnabled={})，已触发在途调用与作业收缩",
+                    prevPolicy, newPolicy, newEnabled, newJobsEnabled);
+            for (Consumer<McpSecurityPolicy> listener : policyDowngradeListeners) {
+                try {
+                    listener.accept(effectiveTarget);
+                } catch (Throwable t) {
+                    log.debug("触发 MCP 策略降级监听器异常: {}", t.getMessage());
+                }
+            }
+        }
     }
 
     public McpSecurityGateway(CommandPipeline commandPipeline, ConfigRepository configRepository) {
@@ -214,8 +342,11 @@ public class McpSecurityGateway {
             return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
         }
 
-        // 2. 静态评估命令风险等级（只读 vs 状态变更）与高敏凭据文件读取检测
-        CommandRiskClassifier.RiskLevel riskLevel = CommandRiskClassifier.classify(processed);
+        // 2. 静态评估命令四级风险分档（LOW / MEDIUM / HIGH / CRITICAL）与高敏凭据文件读取检测
+        CommandRiskClassifier.RiskAssessment assessment = CommandRiskClassifier.classifyDetailed(processed);
+        CommandRiskClassifier.RiskLevel riskLevel = assessment.level();
+        boolean isHighRisk = assessment.tier() == CommandRiskClassifier.RiskTier.HIGH
+                || assessment.tier() == CommandRiskClassifier.RiskTier.CRITICAL;
         String sensitiveReadHit = mcpCfg.isSensitiveReadProtection()
                 ? McpSensitivePathGuard.matchSensitiveReadInCommand(processed)
                 : null;
@@ -230,11 +361,11 @@ public class McpSecurityGateway {
             return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, circuitReason);
         }
 
-        // 3. 计算最终生效策略：会话级覆盖 > 全局默认策略；生产环境与敏感凭据读取严禁 AUTO_APPROVE 静默放行
+        // 3. 计算最终生效策略：会话级覆盖 > 全局默认策略；生产环境、高风险指令 (HIGH) 与敏感凭据读取严禁 AUTO_APPROVE 静默放行
         McpSecurityPolicy policy = resolveEffectivePolicy(sessionConfig, mcpCfg);
-        if ((isProd || sensitiveReadHit != null) && policy == McpSecurityPolicy.AUTO_APPROVE) {
-            log.warn("[MCP Security] Downgrading policy from AUTO_APPROVE to GUARDED on [{}] (prod={}, sensitive={}).",
-                    sessionLabel, isProd, sensitiveReadHit != null);
+        if ((isProd || isHighRisk || sensitiveReadHit != null) && policy == McpSecurityPolicy.AUTO_APPROVE) {
+            log.warn("[MCP Security] Downgrading policy from AUTO_APPROVE to GUARDED on [{}] (prod={}, highRisk={}, sensitive={}).",
+                    sessionLabel, isProd, isHighRisk, sensitiveReadHit != null);
             policy = McpSecurityPolicy.GUARDED;
         }
 
@@ -266,9 +397,9 @@ public class McpSecurityGateway {
             return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
         }
 
-        // 4. GUARDED 模式下优先命中未过期的最小作用域会话租约（生产环境与高敏读取禁止使用租约跳过）
+        // 4. GUARDED 模式下优先命中未过期的最小作用域会话租约（生产环境、HIGH 高风险指令与高敏读取禁止使用租约跳过）
         String scopeKey = CommandRiskClassifier.extractApprovalScopeKey(processed);
-        boolean leaseEligible = !isProd && sensitiveReadHit == null;
+        boolean leaseEligible = !isProd && !isHighRisk && sensitiveReadHit == null;
         if (leaseEligible && hasValidLease(sessionKey, scopeKey)) {
             recordMutationEvent(sessionKey);
             resetConsecutiveBlocks(sessionKey);
@@ -277,6 +408,7 @@ public class McpSecurityGateway {
 
         // 5. 触发人工审批弹窗
         String promptLabel = isProd ? "【生产环境】" + sessionLabel : sessionLabel;
+        String elevatedReason = sensitiveReadHit != null ? sensitiveReadHit : (isHighRisk ? assessment.reason() : null);
         McpApprovalDialog.ApprovalRequest req = new McpApprovalDialog.ApprovalRequest(
                 promptLabel,
                 toolName,
@@ -284,7 +416,7 @@ public class McpSecurityGateway {
                 null,
                 scopeKey,
                 isProd,
-                sensitiveReadHit,
+                elevatedReason,
                 sensitiveReadHit == null,
                 leaseEligible,
                 mcpCfg.getApprovalLeaseMinutes(),
@@ -450,6 +582,27 @@ public class McpSecurityGateway {
                                                          String remotePath,
                                                          String diffPreview,
                                                          SessionConfig sessionConfig) {
+        return evaluateMutatingFileActionInternal(toolName, actionSummary, remotePath, diffPreview, sessionConfig, false);
+    }
+
+    /**
+     * 对高危文件变更操作（如 SFTP {@code delete}）施加固定 HIGH 风险下限：
+     * 即使在 {@code AUTO_APPROVE} 模式下也强制降级为人工审批且禁用临时租约。
+     */
+    public GatewayCheckResult evaluateHighRiskFileAction(String toolName,
+                                                         String actionSummary,
+                                                         String remotePath,
+                                                         String diffPreview,
+                                                         SessionConfig sessionConfig) {
+        return evaluateMutatingFileActionInternal(toolName, actionSummary, remotePath, diffPreview, sessionConfig, true);
+    }
+
+    private GatewayCheckResult evaluateMutatingFileActionInternal(String toolName,
+                                                                  String actionSummary,
+                                                                  String remotePath,
+                                                                  String diffPreview,
+                                                                  SessionConfig sessionConfig,
+                                                                  boolean forceHighRisk) {
         String sessionLabel = resolveSessionLabel(sessionConfig);
         String sessionKey = resolveSessionKey(sessionConfig, sessionLabel);
         McpConfig mcpCfg = loadMcpConfig();
@@ -463,9 +616,9 @@ public class McpSecurityGateway {
         }
 
         McpSecurityPolicy policy = resolveEffectivePolicy(sessionConfig, mcpCfg);
-        if ((isProd || sensitiveWriteHit != null) && policy == McpSecurityPolicy.AUTO_APPROVE) {
-            log.warn("[MCP Security] Downgrading file mutation policy from AUTO_APPROVE to GUARDED on [{}] (prod={}, sensitive={}).",
-                    sessionLabel, isProd, sensitiveWriteHit != null);
+        if ((isProd || forceHighRisk || sensitiveWriteHit != null) && policy == McpSecurityPolicy.AUTO_APPROVE) {
+            log.warn("[MCP Security] Downgrading file mutation policy from AUTO_APPROVE to GUARDED on [{}] (prod={}, highRisk={}, sensitive={}).",
+                    sessionLabel, isProd, forceHighRisk, sensitiveWriteHit != null);
             policy = McpSecurityPolicy.GUARDED;
         }
 
@@ -481,9 +634,9 @@ public class McpSecurityGateway {
             return new GatewayCheckResult(McpApprovalDecision.ALLOW, actionSummary, null);
         }
 
-        // DRAFT_ONLY / GUARDED 模式下，SFTP 写文件需经人工审批（支持目录级租约，但生产/高敏路径禁用租约）
+        // DRAFT_ONLY / GUARDED 模式下，SFTP 写文件需经人工审批（生产/高危/高敏路径禁用租约）
         String scopeKey = extractFileDirectoryScopeKey(remotePath);
-        boolean leaseEligible = !isProd && sensitiveWriteHit == null && policy == McpSecurityPolicy.GUARDED;
+        boolean leaseEligible = !isProd && !forceHighRisk && sensitiveWriteHit == null && policy == McpSecurityPolicy.GUARDED;
         if (leaseEligible && hasValidLease(sessionKey, scopeKey)) {
             recordMutationEvent(sessionKey);
             resetConsecutiveBlocks(sessionKey);
@@ -491,6 +644,9 @@ public class McpSecurityGateway {
         }
 
         String promptLabel = isProd ? "【生产环境】" + sessionLabel : sessionLabel;
+        String elevatedReason = sensitiveWriteHit != null
+                ? sensitiveWriteHit
+                : (forceHighRisk ? "High-risk destructive file action requires explicit manual confirmation" : null);
         McpApprovalDialog.ApprovalRequest req = new McpApprovalDialog.ApprovalRequest(
                 promptLabel,
                 toolName,
@@ -498,7 +654,7 @@ public class McpSecurityGateway {
                 diffPreview,
                 scopeKey,
                 isProd,
-                sensitiveWriteHit,
+                elevatedReason,
                 false,
                 leaseEligible,
                 mcpCfg.getApprovalLeaseMinutes(),
@@ -524,6 +680,115 @@ public class McpSecurityGateway {
         recordMutationEvent(sessionKey);
         resetConsecutiveBlocks(sessionKey);
         return new GatewayCheckResult(McpApprovalDecision.ALLOW, actionSummary, null);
+    }
+
+    /**
+     * 对多机批量命令执行（如 {@code bovini_ssh_exec_many}）执行统一聚合校验：
+     * 固定最低风险下限为 {@code MEDIUM}（多台主机批量操作不静默免审），且仅触发一次聚合弹窗列明全部目标。
+     *
+     * @param toolName      调用工具名
+     * @param rawCommand    待执行的命令
+     * @param targetConfigs 全部目标会话配置列表
+     * @return 网关校验结果
+     */
+    public GatewayCheckResult evaluateBatchCommand(String toolName, String rawCommand, List<SessionConfig> targetConfigs) {
+        if (rawCommand == null || rawCommand.isBlank()) {
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, "", "Empty command is not allowed.");
+        }
+        List<SessionConfig> targets = targetConfigs != null ? targetConfigs : List.of();
+        SessionConfig first = targets.isEmpty() ? null : targets.get(0);
+        CommandExecutionContext ctx = commandPipeline.execute(rawCommand, SendCommandEvent.Target.CURRENT_SESSION, first);
+        if (ctx.isCancelled()) {
+            recordAudit(toolName, "Batch(" + targets.size() + ")", rawCommand, "BLOCKED", 0L);
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, ctx.getProcessedCommand(),
+                    "Cancelled by pipeline: " + ctx.getCancelReason());
+        }
+        if (ctx.isDangerous()) {
+            String reason = "Blocked destructive command [" + ctx.getDangerReason() + "]: " + ctx.getProcessedCommand();
+            recordAudit(toolName, "Batch(" + targets.size() + ")", "[DANGER] " + ctx.getProcessedCommand(), "BLOCKED", 0L);
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, ctx.getProcessedCommand(), reason);
+        }
+
+        String processed = ctx.getProcessedCommand();
+        if (CommandRiskClassifier.isBlockingFollowCommand(processed)) {
+            String reason = "Blocked infinite streaming command in batch exec (" + processed + ").";
+            recordAudit(toolName, "Batch(" + targets.size() + ")", "[STREAM_GUARD] " + processed, "BLOCKED", 0L);
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
+        }
+
+        McpConfig mcpCfg = loadMcpConfig();
+        CommandRiskClassifier.RiskAssessment assessment = CommandRiskClassifier.classifyDetailed(processed);
+        boolean isHighRisk = assessment.tier() == CommandRiskClassifier.RiskTier.HIGH
+                || assessment.tier() == CommandRiskClassifier.RiskTier.CRITICAL;
+        String sensitiveReadHit = mcpCfg.isSensitiveReadProtection()
+                ? McpSensitivePathGuard.matchSensitiveReadInCommand(processed)
+                : null;
+
+        boolean anyProd = false;
+        McpSecurityPolicy strictestPolicy = McpSecurityPolicy.AUTO_APPROVE;
+        StringBuilder targetSummary = new StringBuilder();
+        for (int i = 0; i < targets.size(); i++) {
+            SessionConfig sc = targets.get(i);
+            boolean prod = isProductionEnvironment(sc);
+            if (prod) {
+                anyProd = true;
+            }
+            McpSecurityPolicy p = resolveEffectivePolicy(sc, mcpCfg);
+            if (p.privilegeRank() < strictestPolicy.privilegeRank()) {
+                strictestPolicy = p;
+            }
+            if (i > 0) {
+                targetSummary.append(", ");
+            }
+            targetSummary.append(resolveSessionLabel(sc));
+            if (prod) {
+                targetSummary.append("[PROD]");
+            }
+        }
+        if (targets.isEmpty()) {
+            strictestPolicy = resolveEffectivePolicy(null, mcpCfg);
+        }
+
+        // 多机只读探测在 READ_ONLY 模式下放行（无敏感凭据读取时），变更或敏感读取按最严策略处理
+        boolean isPureRead = assessment.level() == CommandRiskClassifier.RiskLevel.READ_ONLY && sensitiveReadHit == null;
+        if (isPureRead && targets.size() <= 1) {
+            return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
+        }
+        if (strictestPolicy == McpSecurityPolicy.READ_ONLY && !isPureRead) {
+            String reason = "Blocked by MCP READ_ONLY policy on multi-host batch (" + targetSummary + "): " + processed;
+            recordAudit(toolName, "Batch(" + targets.size() + ")", processed, "BLOCKED", 0L);
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
+        }
+        if (strictestPolicy == McpSecurityPolicy.READ_ONLY) {
+            return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
+        }
+        if (strictestPolicy == McpSecurityPolicy.AUTO_APPROVE && !anyProd && !isHighRisk && sensitiveReadHit == null) {
+            return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
+        }
+
+        // 多机批量操作固定不低于 MEDIUM，弹出一次聚合确认框列明全部主机
+        String batchLabel = (anyProd ? "【生产环境】" : "") + "Batch(" + targets.size() + " hosts): " + targetSummary;
+        String detail = "Targets (" + targets.size() + "): " + targetSummary + "\nCommand: " + processed;
+        McpApprovalDialog.ApprovalRequest req = new McpApprovalDialog.ApprovalRequest(
+                batchLabel,
+                toolName,
+                detail,
+                null,
+                null,
+                anyProd,
+                sensitiveReadHit != null ? sensitiveReadHit : assessment.reason(),
+                false,
+                false,
+                mcpCfg.getApprovalLeaseMinutes(),
+                mcpCfg.getApprovalTimeoutSeconds()
+        );
+        McpApprovalDecision decision = promptUserApproval(req);
+        if (decision != McpApprovalDecision.ALLOW) {
+            String reason = "Batch execution rejected by user (" + targetSummary + "): " + processed;
+            recordAudit(toolName, "Batch(" + targets.size() + ")", processed, "BLOCKED", 0L);
+            return new GatewayCheckResult(McpApprovalDecision.REJECT, processed, reason);
+        }
+        return new GatewayCheckResult(McpApprovalDecision.ALLOW, processed, null);
     }
 
     /**
@@ -575,14 +840,28 @@ public class McpSecurityGateway {
     }
 
     /**
-     * 显式封存当前提问轮次（如客户端发送 {@code DELETE /mcp} 结束会话时），
-     * 后续新的 MCP 工具调用将立即开启一条全新审计记录。
+     * 显式封存当前提问轮次（默认作用于当前请求会话域；无会话域时回退全局封存）。
      */
     public void sealCurrentTurn() {
+        RequestScope scope = ACTIVE_REQUEST_SCOPE.get();
+        sealCurrentTurn(scope != null ? scope.sessionId() : null);
+    }
+
+    /**
+     * 按 {@code Mcp-Session-Id} 隔离封存指定会话的提问轮次，避免客户端 A 结束会话误伤客户端 B 的聚合轮次。
+     *
+     * @param mcpSessionId 目标 Streamable HTTP 会话 ID（为空时回退全局封存）
+     */
+    public void sealCurrentTurn(String mcpSessionId) {
         auditLock.lock();
         try {
-            this.turnSealed = true;
-            sessionConsecutiveBlocks.clear();
+            if (mcpSessionId == null || mcpSessionId.isBlank()) {
+                this.turnSealed = true;
+                sessionTurnSealed.put(GLOBAL_TURN_KEY, Boolean.TRUE);
+                sessionConsecutiveBlocks.clear();
+            } else {
+                sessionTurnSealed.put(mcpSessionId.trim(), Boolean.TRUE);
+            }
         } finally {
             auditLock.unlock();
         }
@@ -630,10 +909,11 @@ public class McpSecurityGateway {
                 now, safeTool, safeTarget, cleanSummary, safeStatus, safeDuration, traceId);
 
         McpAuditRecord emittedRecord;
+        String activeOwnerKey = resolveActiveTurnOwnerKey();
         auditLock.lock();
         try {
             McpAuditRecord head = auditHistory.peekFirst();
-            if (canMergeIntoTurn(head, logDateStr, stepStartEpochMs)) {
+            if (canMergeIntoTurn(head, activeOwnerKey, logDateStr, stepStartEpochMs)) {
                 List<McpAuditStep> mergedSteps = new ArrayList<>();
                 if (head.steps() != null && !head.steps().isEmpty()) {
                     mergedSteps.addAll(head.steps());
@@ -654,8 +934,12 @@ public class McpSecurityGateway {
                 auditHistory.pollFirst();
                 auditHistory.addFirst(emittedRecord);
             } else {
-                this.turnSealed = false;
+                if (GLOBAL_TURN_KEY.equals(activeOwnerKey)) {
+                    this.turnSealed = false;
+                }
+                sessionTurnSealed.put(activeOwnerKey, Boolean.FALSE);
                 String newTurnId = operationLogger.nextTurnId();
+                turnOwnerSessionMap.put(newTurnId, activeOwnerKey);
                 emittedRecord = new McpAuditRecord(
                         now,
                         safeTool,
@@ -672,7 +956,10 @@ public class McpSecurityGateway {
                 );
                 auditHistory.addFirst(emittedRecord);
                 while (auditHistory.size() > AppConstants.MCP_AUDIT_LOG_MAX_SIZE) {
-                    auditHistory.pollLast();
+                    McpAuditRecord evicted = auditHistory.pollLast();
+                    if (evicted != null && evicted.turnId() != null) {
+                        turnOwnerSessionMap.remove(evicted.turnId());
+                    }
                 }
             }
 
@@ -691,11 +978,25 @@ public class McpSecurityGateway {
         EventBusManager.post(new McpAuditEvent(emittedRecord));
     }
 
-    private boolean canMergeIntoTurn(McpAuditRecord head, String currentLogDate, long stepStartEpochMs) {
-        if (turnSealed || head == null || turnWindowMs <= 0L) {
+    private String resolveActiveTurnOwnerKey() {
+        RequestScope scope = ACTIVE_REQUEST_SCOPE.get();
+        if (scope != null && scope.sessionId() != null && !scope.sessionId().isBlank()) {
+            return scope.sessionId().trim();
+        }
+        return GLOBAL_TURN_KEY;
+    }
+
+    private boolean canMergeIntoTurn(McpAuditRecord head, String activeOwnerKey, String currentLogDate, long stepStartEpochMs) {
+        boolean sealed = Boolean.TRUE.equals(sessionTurnSealed.get(activeOwnerKey))
+                || (GLOBAL_TURN_KEY.equals(activeOwnerKey) && turnSealed);
+        if (sealed || head == null || turnWindowMs <= 0L) {
             return false;
         }
         if (head.turnId() == null || head.turnId().isBlank()) {
+            return false;
+        }
+        String headOwner = turnOwnerSessionMap.getOrDefault(head.turnId(), GLOBAL_TURN_KEY);
+        if (!Objects.equals(headOwner, activeOwnerKey)) {
             return false;
         }
         if (!Objects.equals(head.logDate(), currentLogDate)) {
@@ -841,6 +1142,8 @@ public class McpSecurityGateway {
         try {
             auditHistory.clear();
             this.turnSealed = false;
+            sessionTurnSealed.clear();
+            turnOwnerSessionMap.clear();
             if (auditRepository != null) {
                 auditRepository.clearAll();
             }
@@ -857,8 +1160,21 @@ public class McpSecurityGateway {
      * @return 脱敏并截断后的安全字符串
      */
     public String truncateOutput(String output) {
+        return truncateOutputWithRetention(output, null, null).text();
+    }
+
+    /**
+     * 按配置的字符上限安全脱敏并截断长输出；当发生截断且 {@link McpOutputStore} 可用时，
+     * 自动保留完整脱敏文本并返回 {@code outputId}，供 AI 通过 {@code bovini_output_read} 分页或正则检索。
+     *
+     * @param output        原始输出文本
+     * @param sourceTool    来源工具名（可选）
+     * @param targetSession 目标会话展示名（可选）
+     * @return 截断与保留结果封装
+     */
+    public TruncatedOutput truncateOutputWithRetention(String output, String sourceTool, String targetSession) {
         if (output == null) {
-            return "";
+            return new TruncatedOutput("", false, null, 0);
         }
         McpConfig mcpCfg = loadMcpConfig();
         String safeOutput = mcpCfg.isSecretRedactionEnabled()
@@ -866,10 +1182,31 @@ public class McpSecurityGateway {
                 : output;
         int maxChars = mcpCfg.getMaxOutputChars();
         if (safeOutput.length() <= maxChars) {
-            return safeOutput;
+            return new TruncatedOutput(safeOutput, false, null, safeOutput.length());
         }
-        return safeOutput.substring(0, maxChars)
-                + "\n...[Output truncated by BoviniShell MCP guardrail at " + maxChars + " chars]...";
+
+        String retainedId = null;
+        if (outputStore != null && sourceTool != null && !sourceTool.isBlank()) {
+            RequestScope scope = ACTIVE_REQUEST_SCOPE.get();
+            String owner = scope != null ? scope.sessionId() : null;
+            McpOutputStore.StoredOutputMeta meta = outputStore.put(owner, sourceTool, targetSession, safeOutput);
+            retainedId = meta.outputId();
+        }
+        String suffix = retainedId != null
+                ? "\n...[Output truncated by BoviniShell MCP guardrail at " + maxChars + " of " + safeOutput.length()
+                + " chars. Full output retained as outputId=" + retainedId
+                + " (TTL 10m); call bovini_output_read to paginate, tail, or grep]..."
+                : "\n...[Output truncated by BoviniShell MCP guardrail at " + maxChars + " chars]...";
+        return new TruncatedOutput(safeOutput.substring(0, maxChars) + suffix, true, retainedId, safeOutput.length());
+    }
+
+    /**
+     * 获取当前生效的 MCP 配置快照（供工具动态开关 {@code isEnabled()} 与运行态检查复用）。
+     *
+     * @return 当前 {@link McpConfig}，不可用时回退默认安全配置
+     */
+    public McpConfig getCurrentMcpConfig() {
+        return loadMcpConfig();
     }
 
     private McpConfig loadMcpConfig() {
@@ -885,6 +1222,12 @@ public class McpSecurityGateway {
     }
 
     private McpApprovalDecision promptUserApproval(McpApprovalDialog.ApprovalRequest request) {
+        RequestScope scope = ACTIVE_REQUEST_SCOPE.get();
+        McpCancellationToken cancelToken = scope != null ? scope.cancellationToken() : null;
+        if (cancelToken != null && cancelToken.isCancelled()) {
+            return McpApprovalDecision.REJECT;
+        }
+
         ApprovalCallback cb = this.customApprovalCallback;
         if (cb != null) {
             return cb.requestApproval(request.sessionLabel(), request.toolName(), request.actionDetail());
@@ -894,8 +1237,19 @@ public class McpSecurityGateway {
             return McpApprovalDecision.REJECT;
         }
         AtomicReference<McpApprovalDecision> resultRef = new AtomicReference<>(McpApprovalDecision.REJECT);
+        Window ownerWindow = resolveApprovalOwnerWindow();
         Runnable dialogTask = () -> {
-            McpApprovalDialog dialog = new McpApprovalDialog(null, request);
+            if (cancelToken != null && cancelToken.isCancelled()) {
+                resultRef.set(McpApprovalDecision.REJECT);
+                return;
+            }
+            if (ownerWindow != null && ownerWindow.isDisplayable()) {
+                ownerWindow.toFront();
+            }
+            McpApprovalDialog dialog = new McpApprovalDialog(ownerWindow, request);
+            if (cancelToken != null) {
+                cancelToken.onCancel(() -> SwingUtilities.invokeLater(dialog::cancelExternally));
+            }
             dialog.setVisible(true);
             resultRef.set(dialog.getDecision());
         };
@@ -910,6 +1264,21 @@ public class McpSecurityGateway {
             return McpApprovalDecision.REJECT;
         }
         return resultRef.get();
+    }
+
+    private static Window resolveApprovalOwnerWindow() {
+        try {
+            McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
+            if (bridge != null) {
+                MainWindow mw = bridge.getMainWindow();
+                if (mw != null) {
+                    return mw;
+                }
+            }
+        } catch (Throwable t) {
+            log.trace("解析 MCP 审批父窗口异常: {}", t.getMessage());
+        }
+        return null;
     }
 
     private String checkMutationRateAndCircuit(String sessionKey, McpConfig mcpCfg) {

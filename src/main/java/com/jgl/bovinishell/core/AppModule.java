@@ -16,21 +16,31 @@ import com.jgl.bovinishell.serial.SerialPortDiscoveryService;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.mcp.core.McpCapabilityRegistry;
+import com.jgl.bovinishell.mcp.core.McpExecutionGate;
 import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
 import com.jgl.bovinishell.mcp.core.McpPromptProvider;
 import com.jgl.bovinishell.mcp.core.McpResourceProvider;
 import com.jgl.bovinishell.mcp.core.McpSessionBridge;
+import com.jgl.bovinishell.mcp.core.McpSessionRegistry;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.job.McpBackgroundJobManager;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.prompts.ServerDiagnosePromptProvider;
 import com.jgl.bovinishell.mcp.prompts.TerminalErrorExplainPromptProvider;
 import com.jgl.bovinishell.mcp.resources.BoviniWorkspaceResourceProvider;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
 import com.jgl.bovinishell.mcp.server.EmbeddedMcpHttpServer;
+import com.jgl.bovinishell.mcp.store.McpOutputStore;
 import com.jgl.bovinishell.mcp.tools.GitDiffTool;
 import com.jgl.bovinishell.mcp.tools.GitStatusTool;
+import com.jgl.bovinishell.mcp.tools.JobPollTool;
+import com.jgl.bovinishell.mcp.tools.JobStartTool;
+import com.jgl.bovinishell.mcp.tools.JobStopTool;
 import com.jgl.bovinishell.mcp.tools.LanPingScanTool;
 import com.jgl.bovinishell.mcp.tools.OpenRemoteEditorTool;
+import com.jgl.bovinishell.mcp.tools.OutputReadTool;
+import com.jgl.bovinishell.mcp.tools.PlaybookListTool;
+import com.jgl.bovinishell.mcp.tools.PlaybookRunTool;
 import com.jgl.bovinishell.mcp.tools.RagSaveRunbookTool;
 import com.jgl.bovinishell.mcp.tools.RagSearchTool;
 import com.jgl.bovinishell.mcp.tools.ServerMetricsTool;
@@ -38,8 +48,13 @@ import com.jgl.bovinishell.mcp.tools.SessionConnectTool;
 import com.jgl.bovinishell.mcp.tools.SessionListTool;
 import com.jgl.bovinishell.mcp.tools.SftpFileTool;
 import com.jgl.bovinishell.mcp.tools.SshBackgroundExecTool;
+import com.jgl.bovinishell.mcp.tools.SshExecManyTool;
 import com.jgl.bovinishell.mcp.tools.TerminalReadScreenTool;
 import com.jgl.bovinishell.mcp.tools.TerminalSendCommandTool;
+import com.jgl.bovinishell.mcp.tools.TerminalSendKeysTool;
+import com.jgl.bovinishell.mcp.tools.TerminalWaitTool;
+import com.jgl.bovinishell.mcp.tools.TunnelListTool;
+import com.jgl.bovinishell.mcp.tools.TunnelManageTool;
 import com.jgl.bovinishell.netscan.ArpTableResolver;
 import com.jgl.bovinishell.netscan.LanScanCoordinator;
 import com.jgl.bovinishell.netscan.PortProbeService;
@@ -141,15 +156,18 @@ public class AppModule extends AbstractModule {
         bind(PortProbeService.class).asEagerSingleton();
         bind(LanScanCoordinator.class).asEagerSingleton();
 
-        // In-App MCP 核心总线、全量按天操作日志引擎、安全网关、工具集与本地嵌入式 Server
+        // In-App MCP 核心总线、全量按天操作日志引擎、有界输出缓存、后台作业管理器、安全网关、工具集与本地嵌入式 Server
         bind(McpOperationFileLogger.class).asEagerSingleton();
         bind(McpSessionBridge.class).asEagerSingleton();
+        bind(McpOutputStore.class).asEagerSingleton();
         bind(McpSecurityGateway.class).asEagerSingleton();
+        bind(McpBackgroundJobManager.class).asEagerSingleton();
 
         Multibinder<McpToolHandler> mcpToolBinder = Multibinder.newSetBinder(binder(), McpToolHandler.class);
         mcpToolBinder.addBinding().to(SessionListTool.class);
         mcpToolBinder.addBinding().to(SessionConnectTool.class);
         mcpToolBinder.addBinding().to(SshBackgroundExecTool.class);
+        mcpToolBinder.addBinding().to(SshExecManyTool.class);
         mcpToolBinder.addBinding().to(TerminalSendCommandTool.class);
         mcpToolBinder.addBinding().to(TerminalReadScreenTool.class);
         mcpToolBinder.addBinding().to(ServerMetricsTool.class);
@@ -160,6 +178,16 @@ public class AppModule extends AbstractModule {
         mcpToolBinder.addBinding().to(RagSearchTool.class);
         mcpToolBinder.addBinding().to(RagSaveRunbookTool.class);
         mcpToolBinder.addBinding().to(LanPingScanTool.class);
+        mcpToolBinder.addBinding().to(OutputReadTool.class);
+        mcpToolBinder.addBinding().to(JobStartTool.class);
+        mcpToolBinder.addBinding().to(JobPollTool.class);
+        mcpToolBinder.addBinding().to(JobStopTool.class);
+        mcpToolBinder.addBinding().to(PlaybookListTool.class);
+        mcpToolBinder.addBinding().to(PlaybookRunTool.class);
+        mcpToolBinder.addBinding().to(TunnelListTool.class);
+        mcpToolBinder.addBinding().to(TunnelManageTool.class);
+        mcpToolBinder.addBinding().to(TerminalSendKeysTool.class);
+        mcpToolBinder.addBinding().to(TerminalWaitTool.class);
 
         bind(HybridRagQueryEngine.class).asEagerSingleton();
 
@@ -171,6 +199,8 @@ public class AppModule extends AbstractModule {
         mcpPromptBinder.addBinding().to(TerminalErrorExplainPromptProvider.class);
 
         bind(McpCapabilityRegistry.class).asEagerSingleton();
+        bind(McpSessionRegistry.class).asEagerSingleton();
+        bind(McpExecutionGate.class).asEagerSingleton();
         bind(McpJsonRpcDispatcher.class).asEagerSingleton();
         bind(EmbeddedMcpHttpServer.class).asEagerSingleton();
 

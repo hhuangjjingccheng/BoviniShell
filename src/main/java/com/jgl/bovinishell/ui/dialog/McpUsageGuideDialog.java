@@ -23,13 +23,17 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
+import javax.swing.JViewport;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.ScrollPaneLayout;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
+import javax.swing.table.TableCellRenderer;
 import javax.swing.table.TableColumnModel;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -48,6 +52,8 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.datatransfer.StringSelection;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -55,10 +61,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * BoviniShell MCP 服务使用说明与 Codex 提问模板对话框 (McpUsageGuideDialog)。
+ * BoviniShell MCP 服务使用说明与 AI 提问模板对话框 (McpUsageGuideDialog)。
  * <p>
- * 提供 AGENTS.md 全局操作规范、万能结构化任务单模板、5 大高频实战场景模板（均支持一键复制）
- * 以及 BoviniShell 已注册 MCP Tools / Resources / Prompts 能力速查表。
+ * 提供 AGENTS.md / CLAUDE.md 全局操作规范、万能结构化任务单模板、8 大高频实战场景模板（均支持一键复制）
+ * 以及 BoviniShell 已注册 24 项 MCP Tools / 5 类 Resources / 4 套 Resource Templates / 2 个 Prompts 能力速查表。
  */
 public class McpUsageGuideDialog extends JDialog {
 
@@ -89,6 +95,8 @@ public class McpUsageGuideDialog extends JDialog {
 
     private JTabbedPane tabbedPane;
     private final List<GuideTabChip> tabChips = new ArrayList<>();
+    private JTable capabilitiesTable;
+    private JScrollPane capabilitiesScrollPane;
     private JButton copyAllBtn;
     private JButton closeBtn;
 
@@ -307,16 +315,16 @@ public class McpUsageGuideDialog extends JDialog {
     private JComponent buildQuickStartTab(boolean english) {
         ScrollableContentPanel content = createVerticalContentPanel();
 
-        // 顶部提示卡片（3 个关键实践）
+        // 顶部提示卡片（4 个核心提效原则）
         content.add(buildTipBanner(buildOptimizationTips(english)));
         content.add(Box.createVerticalStrut(12));
 
-        // 卡片 1: AGENTS.md 全局操作规范
+        // 卡片 1: AGENTS.md / CLAUDE.md 全局操作规范
         content.add(buildTemplateCard(new PromptTemplateItem(
-                english ? "1. Codex AGENTS.md Global Rules (Configure Once)"
-                        : "一、全局下沉规范到 Codex 的 AGENTS.md（一次配置，永久省字）",
-                english ? "Place in ~/.codex/AGENTS.md or your workspace AGENTS.md so Codex always uses native BoviniShell MCP tools safely."
-                        : "添加到项目目录或全局 ~/.codex/AGENTS.md，之后提问无需每次重复写约束条件。",
+                english ? "1. Codex / Claude Code AGENTS.md Global Rules (Configure Once)"
+                        : "一、全局下沉规范到 AGENTS.md / CLAUDE.md（一次配置，永久省字）",
+                english ? "Place in ~/.codex/AGENTS.md, CLAUDE.md, or your workspace root so AI clients always use native BoviniShell MCP tools safely."
+                        : "添加到项目根目录或全局 ~/.codex/AGENTS.md / CLAUDE.md，之后提问无需每次重复写约束条件。",
                 buildAgentsMdRule(english)
         )));
         content.add(Box.createVerticalStrut(12));
@@ -371,29 +379,233 @@ public class McpUsageGuideDialog extends JDialog {
             model.addRow(new Object[]{row.category(), row.name(), row.purpose()});
         }
 
-        JTable table = new JTable(model);
+        JTable table = new JTable(model) {
+            @Override
+            public Color getGridColor() {
+                return ThemeUtils.getTableHeaderSeparatorColor();
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    int[] selRows = getSelectedRows();
+                    int w = getWidth() - 4;
+                    if (w > 0 && selRows != null) {
+                        g2.setColor(ThemeUtils.getSelectionBackground());
+                        for (int r : selRows) {
+                            if (r >= 0 && r < getRowCount()) {
+                                Rectangle sr = getCellRect(r, 0, true);
+                                g2.fillRoundRect(2, sr.y + 1, w, Math.max(1, sr.height - 3), 6, 6);
+                            }
+                        }
+                    }
+                } finally {
+                    g2.dispose();
+                }
+                super.paintComponent(g);
+            }
+        };
         table.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
-        table.setRowHeight(28);
+        table.setRowHeight(36);
+        table.setOpaque(false);
+        table.setShowGrid(true);
         table.setShowHorizontalLines(true);
-        table.setShowVerticalLines(false);
+        table.setShowVerticalLines(true);
+        table.setIntercellSpacing(new Dimension(1, 1));
+        table.setGridColor(ThemeUtils.getTableHeaderSeparatorColor());
+        table.setSelectionBackground(ThemeUtils.getSelectionBackground());
+        table.setSelectionForeground(ThemeUtils.getSelectionForeground());
+        table.putClientProperty(FlatClientProperties.STYLE, "showTrailingVerticalLine: false;");
         table.setFocusable(false);
         table.setRowSelectionAllowed(true);
-        table.getTableHeader().setFont(FontUtils.getUIFont(Font.BOLD, 12f));
-        table.getTableHeader().setReorderingAllowed(false);
+
+        JTableHeader tableHeader = table.getTableHeader();
+        int headerHeight = Math.max(28, tableHeader.getPreferredSize().height);
+        tableHeader.setOpaque(false);
+        tableHeader.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+        tableHeader.setReorderingAllowed(false);
+        tableHeader.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable t, Object value, boolean isSelected,
+                                                           boolean hasFocus, int row, int col) {
+                JLabel label = (JLabel) super.getTableCellRendererComponent(t, value, isSelected, hasFocus, row, col);
+                boolean hasWallpaper = AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper();
+                label.setHorizontalAlignment(SwingConstants.CENTER);
+                label.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                Color fg = UIManager.getColor("TableHeader.foreground");
+                label.setForeground(fg != null ? fg : UIManager.getColor("Label.foreground"));
+                Color bg = UIManager.getColor("TableHeader.background");
+                if (!hasWallpaper && bg != null) {
+                    label.setOpaque(true);
+                    label.setBackground(bg);
+                } else {
+                    label.setOpaque(false);
+                }
+                boolean isLast = col >= t.getColumnCount() - 1;
+                Color sepColor = ThemeUtils.getTableHeaderSeparatorColor();
+                label.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 1, isLast ? 0 : 1, sepColor),
+                        new EmptyBorder(4, 8, 4, 8)
+                ));
+                label.setPreferredSize(new Dimension(label.getPreferredSize().width, headerHeight));
+                return label;
+            }
+        });
 
         TableColumnModel colModel = table.getColumnModel();
-        colModel.getColumn(0).setPreferredWidth(90);
-        colModel.getColumn(0).setMaxWidth(130);
-        colModel.getColumn(1).setPreferredWidth(250);
-        colModel.getColumn(2).setPreferredWidth(380);
+        colModel.getColumn(0).setPreferredWidth(96);
+        colModel.getColumn(0).setMaxWidth(124);
+        colModel.getColumn(1).setPreferredWidth(252);
+        colModel.getColumn(2).setPreferredWidth(388);
 
-        JScrollPane tableScroll = new JScrollPane(table);
-        tableScroll.setBorder(BorderFactory.createLineBorder(ThemeUtils.getGlassBorderColor(), 1, true));
+        WrappingCellRenderer wrapRenderer = new WrappingCellRenderer();
+        colModel.getColumn(0).setCellRenderer(wrapRenderer);
+        colModel.getColumn(1).setCellRenderer(wrapRenderer);
+        colModel.getColumn(2).setCellRenderer(wrapRenderer);
+        adjustTableRowHeights(table);
+        table.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                adjustTableRowHeights(table);
+            }
+        });
+        this.capabilitiesTable = table;
+
+        JScrollPane tableScroll = new JScrollPane(table) {
+            @Override
+            public void setColumnHeaderView(Component view) {
+                super.setColumnHeaderView(view);
+                if (getColumnHeader() != null) {
+                    getColumnHeader().setOpaque(false);
+                }
+            }
+
+            @Override
+            protected void paintComponent(Graphics g) {
+                if (AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                        int arc = ThemeUtils.getCardArc();
+                        g2.setColor(ThemeUtils.isDark() ? new Color(18, 20, 24, 140) : new Color(255, 255, 255, 140));
+                        g2.fillRoundRect(0, 0, getWidth(), getHeight(), arc, arc);
+                    } finally {
+                        g2.dispose();
+                    }
+                }
+                super.paintComponent(g);
+            }
+
+            @Override
+            protected void paintChildren(Graphics g) {
+                int w = getWidth();
+                int h = getHeight();
+                if (w > 2 && h > 2) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    try {
+                        int innerArc = Math.max(0, ThemeUtils.getCardArc() - 2);
+                        g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, innerArc, innerArc));
+                        super.paintChildren(g2);
+                    } finally {
+                        g2.dispose();
+                    }
+                } else {
+                    super.paintChildren(g);
+                }
+            }
+        };
+        tableScroll.setOpaque(false);
+        tableScroll.getViewport().setOpaque(false);
+        tableScroll.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
+        tableScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        tableScroll.setColumnHeaderView(tableHeader);
+        if (tableScroll.getColumnHeader() != null) {
+            tableScroll.getColumnHeader().setOpaque(false);
+        }
         ScrollBarUtils.applyIdeaScrollBar(tableScroll);
+        tableScroll.setBorder(ThemeUtils.createDynamicRoundedBorder(
+                1,
+                ThemeUtils.getCardArc(),
+                () -> AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()
+                        ? ThemeUtils.getGlassBorderColor()
+                        : ThemeUtils.getInputBorderColor()
+        ));
+        JPanel tableHeaderCorner = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                try {
+                    if (!AreaWallpaperRenderer.forArea(AreaType.DIALOG).hasWallpaper()) {
+                        Color headerBg = UIManager.getColor("TableHeader.background");
+                        if (headerBg != null) {
+                            g2.setColor(headerBg);
+                            g2.fillRect(0, 0, getWidth(), getHeight());
+                        }
+                    }
+                    g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
+                    // 使用 fillRect 与 MatteBorder 像素严格对齐，杜绝 Retina 2x 屏上 1px 折线错位
+                    g2.fillRect(0, getHeight() - 1, getWidth(), 1);
+                } finally {
+                    g2.dispose();
+                }
+            }
+        };
+        tableHeaderCorner.setOpaque(false);
+        tableScroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, tableHeaderCorner);
+        this.capabilitiesScrollPane = tableScroll;
         wrapper.add(tableScroll, BorderLayout.CENTER);
 
         wrapper.add(buildTipBanner(buildTokenAndAuditTip(english)), BorderLayout.SOUTH);
         return wrapper;
+    }
+
+    private static void adjustTableRowHeights(JTable table) {
+        int[] defaultWidths = {96, 252, 388};
+        boolean laidOut = table.getWidth() > 0;
+        for (int row = 0; row < table.getRowCount(); row++) {
+            int maxHeight = 32;
+            for (int col = 0; col < table.getColumnCount(); col++) {
+                Component comp = table.prepareRenderer(table.getCellRenderer(row, col), row, col);
+                int liveWidth = laidOut ? table.getColumnModel().getColumn(col).getWidth() : 0;
+                int w = liveWidth > 20 ? liveWidth : (col < defaultWidths.length ? defaultWidths[col] : 220);
+                comp.setSize(w, Integer.MAX_VALUE);
+                maxHeight = Math.max(maxHeight, comp.getPreferredSize().height + 6);
+            }
+            int targetHeight = Math.clamp(maxHeight, 32, 128);
+            if (table.getRowHeight(row) != targetHeight) {
+                table.setRowHeight(row, targetHeight);
+            }
+        }
+    }
+
+    private static final class WrappingCellRenderer extends JTextArea implements TableCellRenderer {
+        WrappingCellRenderer() {
+            setLineWrap(true);
+            setWrapStyleWord(true);
+            setOpaque(false);
+            setBorder(new EmptyBorder(7, 10, 7, 10));
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                                                       boolean hasFocus, int row, int column) {
+            String text = value != null ? value.toString() : "";
+            setText(text);
+            setToolTipText(text);
+            setBorder(new EmptyBorder(7, 10, 7, 10));
+            setFont(column == 1
+                    ? FontUtils.getTerminalFont(Font.PLAIN, 11.5f)
+                    : FontUtils.getUIFont(column == 0 ? Font.BOLD : Font.PLAIN, 12f));
+            setForeground(isSelected ? ThemeUtils.getSelectionForeground() : UIManager.getColor("Label.foreground"));
+            int colW = table.getColumnModel().getColumn(column).getWidth();
+            if (colW > 0) {
+                setSize(colW, Integer.MAX_VALUE);
+            }
+            return this;
+        }
     }
 
     private JPanel buildTemplateCard(PromptTemplateItem item) {
@@ -589,6 +801,14 @@ public class McpUsageGuideDialog extends JDialog {
         return tabbedPane;
     }
 
+    public JTable getCapabilitiesTable() {
+        return capabilitiesTable;
+    }
+
+    public JScrollPane getCapabilitiesScrollPane() {
+        return capabilitiesScrollPane;
+    }
+
     public JButton getCopyAllBtn() {
         return copyAllBtn;
     }
@@ -602,62 +822,70 @@ public class McpUsageGuideDialog extends JDialog {
     public static String buildOptimizationTips(boolean english) {
         if (english) {
             return """
-                    Key Prompting Tips for Codex + BoviniShell MCP:
-                    1. Bind the MCP tool channel explicitly — forbid Codex from falling back to raw local ssh/curl probing.
-                    2. Anchor the target session (name or IP) and execution mode (read-only / guarded write / draft-only).
-                    3. State boundaries & verification criteria in one prompt so BoviniShell aggregates the full turn into 1 clean audit card (double-click to jump to full logs).""";
+                    Key Prompting Tips for Codex / Claude Code / Cursor + BoviniShell MCP (Protocol 2025-06-18):
+                    1. Use native MCP tools over pure Bearer auth — forbid raw local ssh/curl probing (URL ?token= is permanently deprecated).
+                    2. Anchor the exact target session (or tabId when multiple tabs share a name/IP) and choose the right mode: read-only, SFTP patch, background job, or draft-only.
+                    3. Never re-run commands just because output truncated — use `bovini_output_read` (paginate / tailLines / grep), and run long builds or `tail -f` via `bovini_job_start/poll/stop`.
+                    4. State constraints & acceptance criteria in one turn: BoviniShell isolates sessions via `Mcp-Session-Id`, aggregates each turn into 1 audit card, and redacts secrets end-to-end.""";
         }
         return """
-                使用 Codex 操控 BoviniShell MCP 的 3 个核心提效原则：
-                1. 明确限定走原生 MCP 工具通道：禁止 Codex 退化为手写 curl 或自行本机 ssh 探测，杜绝 Token 失效反复试探耗时。
-                2. 显式锚定目标会话与执行模式：指明目标会话名/IP，以及是「后台只读」「SFTP 精准修改」还是「草稿模式」。
-                3. 单轮说清约束与验收标准：让 Codex 在单次回复内闭环执行，右侧 MCP 审计面板自动聚合为 1 条完整任务记录，双击即可定位全量日志。""";
+                使用 Codex / Claude Code / Cursor 操控 BoviniShell MCP（协议 2025-06-18）的 4 个核心提效原则：
+                1. 走原生 MCP 工具通道与纯 Bearer 鉴权：禁止退化为手写 curl 或自行本机 ssh 探测（URL `?token=` 已彻底废弃）。
+                2. 显式锚定目标会话与执行模式：同名/同 IP 多标签时请指定精确 `tabId`；明确「纯只读」「SFTP patch 精准改配置」「后台长作业」还是「草稿模式」。
+                3. 善用截断输出分页与异步后台作业：输出超限时直接用 `bovini_output_read` 分页 / `tailLines` / `grep` 定位，构建与 `tail -f` 统一走 `bovini_job_start/poll/stop`。
+                4. 单轮说清约束与验收标准：系统按 `Mcp-Session-Id` 独立聚合每轮审计卡片并全链路脱敏私钥/AK/密码，双击卡片直达当天全量日志。""";
     }
 
     public static String buildAgentsMdRule(boolean english) {
         if (english) {
             return """
-                    ## BoviniShell MCP Operating Rules
-                    - For all remote server operations, always use the configured `bovinishell` MCP tools. Never run local `ssh`/`scp` or manual `curl` against `127.0.0.1:1997`.
-                    - Session discovery: if the target session is not open, call `bovini_list_sessions` / `bovini_open_session` first; otherwise target the session name or IP directly.
-                    - Tool selection:
-                      - Read status/logs or run non-interactive commands: prefer `bovini_ssh_exec` (or `bovini_get_metrics` for system metrics);
-                      - Read/write remote config files: prefer `bovini_sftp_operation` (`read`/`write`) over error-prone `sed`/`echo`;
-                      - Visual review in GUI: call `bovini_open_remote_editor` to open the remote file in BoviniShell;
-                      - Interactive or risky commands requiring manual confirmation: use `bovini_terminal_send` with `pressEnter=false` (draft only).
-                    - Change discipline: Read-only diagnosis -> Backup (`.bak`) -> Minimal edit -> Syntax check/reload -> End-to-end verification. Never disrupt existing services/ports; always report a plan before destructive or production changes.
-                    - Single-turn audit clarity: complete inspection and verification cohesively in one turn.""";
+                    ## BoviniShell MCP Operating Rules (24 Tools · 4-Tier Risk Gate)
+                    - Always use the configured `bovinishell` MCP tools for remote operations. Never run local `ssh`/`scp` or manual `curl` against `127.0.0.1:1997`, and never put tokens in URL query strings (`Authorization: Bearer` header only).
+                    - Session discovery & disambiguation: call `bovini_list_sessions` / `bovini_open_session` if needed; when multiple open tabs share the same name or IP, pass the exact `tabId`.
+                    - Tool selection matrix:
+                      - Short non-interactive checks: `bovini_ssh_exec` (returns structured `exitCode`/`stdout`/`stderr`) & `bovini_get_metrics`;
+                      - Truncated outputs: whenever `outputId` is returned, inspect remaining content via `bovini_output_read` (`offset`/`limit`, `tailLines`, or server-side `grep`) instead of re-running commands;
+                      - Long-running builds or streaming logs (`tail -f`, `docker logs -f`, `kubectl logs -f`): use `bovini_job_start` -> `bovini_job_poll` -> `bovini_job_stop`;
+                      - Multi-host batch & Playbooks: use `bovini_ssh_exec_many` (single aggregated approval, up to 20 hosts) or `bovini_playbook_list` / `bovini_playbook_run` (preview with `dryRun=true` first);
+                      - Remote files: prefer `bovini_sftp_operation` — use `patch` for surgical config edits (unique-match guard + auto `.bovini.bak` backup), plus `list`/`stat`/`read`/`write`/`mkdir`/`rename`/`delete`; call `bovini_open_remote_editor` for GUI visual review;
+                      - Interactive PTY control: `bovini_terminal_read`, `bovini_terminal_send` (`pressEnter=false` for risky drafts), `bovini_terminal_send_keys` (`CTRL_C`/`TAB`/`ESC`/arrows), and `bovini_terminal_wait` (regex wait);
+                      - Tunnels, LAN, Local RAG & Git: `bovini_tunnel_list`/`bovini_tunnel_manage`, `bovini_lan_ping_scan`, `bovini_rag_search`/`bovini_rag_save_runbook`, `bovini_git_status`/`bovini_git_diff`.
+                    - Safety & change discipline: Read-only triage -> Backup -> Minimal `patch` -> Syntax check/reload -> End-to-end verification. Respect 4-tier security guardrails (`READ_ONLY`/`DRAFT_ONLY`/`GUARDED`/`AUTO_APPROVE`); production sessions and `HIGH`-risk actions (`sudo`, `rm`, SFTP `delete`, `REMOTE` tunnels) always require explicit manual approval.""";
         }
         return """
-                ## BoviniShell MCP 操作规范
-                - 凡涉及远程服务器操作，优先使用已配置的 `bovinishell` MCP 工具，禁止私自在本机执行 `ssh`/`scp` 或手写 `curl` 探测 `127.0.0.1:1997`。
-                - 会话定位：若会话未打开，先调用 `bovini_list_sessions` / `bovini_open_session`；已打开则直接按会话名或 IP 定向操作。
-                - 工具选型原则：
-                  - 查状态/查日志/执行非交互命令：优先 `bovini_ssh_exec`（或 `bovini_get_metrics` 查系统负载）；
-                  - 读写远端配置文件：优先 `bovini_sftp_operation`（`read`/`write`），避免用 `sed`/`echo` 误破坏格式；
-                  - 需人工可视化复核文件：调用 `bovini_open_remote_editor` 在 BoviniShell 中打开；
-                  - 需用户手动确认再执行的交互/高危命令：使用 `bovini_terminal_send` 并设置 `pressEnter=false`（仅填入草稿）。
-                - 变更铁律：遵循「只读排查 → 修改前备份（`.bak`）→ 精准修改 → 语法校验/重载 → 端到端验证」；严禁影响既有正常服务与端口；任何高危删除或生产环境变更前先汇报方案。
-                - 审计聚合：尽量在单次回复内完成完整排查与验证闭环，减少碎片化往返。""";
+                ## BoviniShell MCP 操作规范（24 项内置工具 · 四级安全网关）
+                - 凡涉及远程服务器操作，统一使用已配置的 `bovinishell` MCP 工具，严禁私自在本机执行 `ssh`/`scp` 或手写 `curl` 探测 `127.0.0.1:1997`（仅支持 `Authorization: Bearer` 鉴权头，URL `?token=` 已废弃）。
+                - 会话定位与防歧义：若会话未打开，先调用 `bovini_list_sessions` / `bovini_open_session`；多标签同名/同 IP 时使用精确 `tabId`。
+                - 工具选型矩阵：
+                  - 短耗时非交互排查：优先 `bovini_ssh_exec`（返回结构化 `exitCode`/`stdout`/`stderr`）或 `bovini_get_metrics`；
+                  - 长输出被截断时：若返回 `outputId`，直接调用 `bovini_output_read`（支持 `offset`/`limit` 分页、`tailLines` 看尾部、`grep` 服务端正则过滤），切勿反复重跑命令；
+                  - 构建编译或流式追踪（`tail -f` / `docker logs -f` / `kubectl logs -f`）：统一走 `bovini_job_start` → `bovini_job_poll` → `bovini_job_stop`；
+                  - 多机批量与自动化剧本：多机巡检/执行走 `bovini_ssh_exec_many`（单次聚合审批，上限 20 台）；标准 SOP 走 `bovini_playbook_list` / `bovini_playbook_run`（建议先 `dryRun=true` 预览）；
+                  - 远端文件与配置编辑：优先 `bovini_sftp_operation` —— 改配置首选 `patch`（唯一匹配防误改 + Diff 审批 + 自动 `.bovini.bak` 备份），辅以 `list`/`stat`/`read`/`write`/`mkdir`/`rename`/`delete`；需人工复核时调用 `bovini_open_remote_editor`；
+                  - 交互终端协同：`bovini_terminal_read`、`bovini_terminal_send`（高危加 `pressEnter=false` 仅填草稿）、`bovini_terminal_send_keys`（发送 `CTRL_C`/`TAB`/`ESC`/方向键）与 `bovini_terminal_wait`（正则等待提示符或完成标志）；
+                  - 隧道、局域网、私有知识库与代码：`bovini_tunnel_list`/`bovini_tunnel_manage`、`bovini_lan_ping_scan`、`bovini_rag_search`/`bovini_rag_save_runbook`、`bovini_git_status`/`bovini_git_diff`。
+                - 安全与变更铁律：遵循「只读排查 → 写前自动备份 → 精准 `patch` → 语法校验/重载 → 端到端验证」；生产会话与 `HIGH` 级高危操作（`sudo`、`rm`、SFTP `delete`、`REMOTE` 隧道）强制人工确认，尽量单轮闭环完成。""";
     }
 
     public static String buildUniversalTemplate(boolean english) {
         if (english) {
             return """
                     Use the bovinishell MCP server to complete the following task:
-                    - Target session: <Session Name or IP, e.g., Demo / 47.116.42.175>
+                    - Target session(s): <Session Name, IP, tabId, or '*' for multi-host batch>
                     - Goal: <One sentence describing the desired outcome>
-                    - Execution mode: <Read-only inspection / Allow edit & reload / Draft-only without executing>
+                    - Execution mode: <Read-only / Allow SFTP patch & reload / Background job / Draft-only>
                     - Constraints: <Existing services, ports, or files that must not be affected>
-                    - Acceptance criteria: <Commands, HTTP status codes, or log checks to verify completion>""";
+                    - Tooling hints: <Use bovini_output_read if truncated; prefer SFTP patch over full overwrite>
+                    - Acceptance criteria: <Exit codes, HTTP status codes, or log checks to verify completion>""";
         }
         return """
                 使用 bovinishell MCP 操作以下任务：
-                - 目标会话：<会话名称 或 IP，如：个人Demo / 47.116.42.175>
+                - 目标会话：<会话名称 / IP / 精确 tabId，或多机逗号列表>
                 - 任务目标：<一句话说明要达成的结果>
-                - 执行方式：<仅只读排查 / 允许修改并重载 / 仅生成草稿不执行>
+                - 执行方式：<纯只读排查 / 允许 SFTP patch 与平滑重载 / 异步后台作业 / 仅填草稿不执行>
                 - 约束边界：<不可影响哪些已有服务、端口、文件>
-                - 验收标准：<完成后需要验证的命令、HTTP 状态码或日志结果>""";
+                - 工具偏好：<长输出截断时用 bovini_output_read 分页或 grep；改配置优先 SFTP patch>
+                - 验收标准：<完成后需要验证的退出码、HTTP 状态码或日志关键字>""";
     }
 
     public static List<PromptTemplateItem> getScenarioTemplates(boolean english) {
@@ -667,44 +895,45 @@ public class McpUsageGuideDialog extends JDialog {
                             "1. Connectivity Check & Quick Health Inspection",
                             "Fast read-only verification of Docker containers and host resource utilization.",
                             """
-                                    Use bovinishell MCP targeting session `Demo` (47.116.42.175):
+                                    Use bovinishell MCP targeting session `Demo` (203.0.113.10):
                                     1. Run `docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"` via `bovini_ssh_exec` to verify container status;
                                     2. Call `bovini_get_metrics` to collect CPU, memory, and disk usage;
                                     3. Read-only only — do not modify files or restart containers. Summarize results in a concise table."""
                     ),
                     new PromptTemplateItem(
-                            "2. Production Incident Diagnosis (Strictly Read-Only)",
-                            "Zero-risk root-cause triage before proposing any change.",
+                            "2. Production Incident Diagnosis (Read-Only + Output Grep)",
+                            "Zero-risk root-cause triage combining private RAG runbooks and truncated-output grep.",
                             """
-                                    Use bovinishell MCP to diagnose an issue on session `Demo` (47.116.42.175):
+                                    Use bovinishell MCP to diagnose an issue on session `Demo` (203.0.113.10):
                                     - Symptom: <e.g., https://www.example.com/api returns HTTP 502>
                                     - Rules:
-                                      1. Strictly read-only (`bovini_ssh_exec` + `bovini_sftp_operation` read); do NOT edit files or restart services;
-                                      2. Check Nginx error logs, last 100 lines of upstream container logs, and listening ports;
-                                      3. Report root cause + minimal fix plan + blast radius, and wait for my approval before making changes."""
+                                      1. Search local history first via `bovini_rag_search`;
+                                      2. Strictly read-only (`bovini_ssh_exec` + `bovini_sftp_operation` stat/read); do NOT edit files or restart services;
+                                      3. If logs are truncated and return `outputId`, use `bovini_output_read` (`grep="ERROR|502|timeout"` or `tailLines=80`) instead of re-running commands;
+                                      4. Report root cause + minimal fix plan + blast radius, and wait for my approval."""
                     ),
                     new PromptTemplateItem(
-                            "3. Config Change & Safe Reload (Backup + Validate + Verify)",
-                            "Closed-loop remote configuration change with backup and GUI review.",
+                            "3. Surgical Config Edit & Safe Reload (SFTP Patch + Backup + Verify)",
+                            "Prefer SFTP `patch` over full-file overwrite for crisp Unified Diff approval and automatic `.bovini.bak` backup.",
                             """
-                                    Use bovinishell MCP on session `Demo` (47.116.42.175) to apply a config change:
-                                    - Goal: Update Nginx so `https://www.example.com/app` proxies to `47.116.42.175:3000`.
+                                    Use bovinishell MCP on session `Demo` (203.0.113.10) to apply a config change:
+                                    - Goal: Update Nginx so `https://www.example.com/app` proxies to `203.0.113.10:3000`.
                                     - Procedure:
-                                      1. Inspect relevant `.conf` files via `bovini_sftp_operation(read)` to locate the active HTTPS server block;
-                                      2. Back up the original config file (timestamped `.bak`) before editing;
-                                      3. Write the minimal change via `bovini_sftp_operation(write)`, keeping all existing routes and direct port access intact;
-                                      4. Run `nginx -t` and reload smoothly only after validation passes;
-                                      5. Verify HTTP 200 on the target route, static assets, and core API;
-                                      6. Call `bovini_open_remote_editor` on the modified file so I can visually inspect it in BoviniShell."""
+                                      1. Inspect relevant `.conf` files via `bovini_sftp_operation(read)` to locate the exact HTTPS server block;
+                                      2. Apply only the minimal diff using `bovini_sftp_operation(action="patch", oldText=..., newText=...)` (auto-backs up to `.bovini.bak.<ts>` before writing);
+                                      3. Run `nginx -t` via `bovini_ssh_exec` and reload smoothly only after `exitCode=0`;
+                                      4. Verify HTTP 200 on the target route while keeping all existing routes intact;
+                                      5. Call `bovini_open_remote_editor` on the modified file so I can visually inspect it in BoviniShell."""
                     ),
                     new PromptTemplateItem(
-                            "4. Production / High-Risk Draft Mode (pressEnter=false)",
-                            "Sessions tagged prod/production/prd/online/生产/线上/核心 enforce manual approval; pair with draft mode for maximum safety.",
+                            "4. Production Draft Mode & Interactive PTY Control",
+                            "Pair `pressEnter=false` drafts with structured `bovini_terminal_send_keys` and `bovini_terminal_wait`.",
                             """
                                     Use bovinishell MCP on production session `<prod-session>`:
                                     1. Read current terminal context via `bovini_terminal_read` and verify target directories/processes read-only;
                                     2. Do NOT execute cleanup or restart commands directly;
-                                    3. Insert the final command into the terminal input line using `bovini_terminal_send` with `pressEnter=false`, and explain each part so I can press Enter after review."""
+                                    3. Insert the reviewed command via `bovini_terminal_send` with `pressEnter=false`, and explain each part so I can press Enter;
+                                    4. After I confirm execution, use `bovini_terminal_wait(pattern="DONE|\\$")` to wait for completion (or send `CTRL_C` via `bovini_terminal_send_keys` only if I ask to abort)."""
                     ),
                     new PromptTemplateItem(
                             "5. Local Git Changes + Remote Server Verification",
@@ -714,6 +943,33 @@ public class McpUsageGuideDialog extends JDialog {
                                     1. Inspect local workspace changes via `bovini_git_status` and `bovini_git_diff`;
                                     2. Check the deployed version and container logs on session `Demo` via `bovini_ssh_exec`;
                                     3. Compare local edits against remote runtime behavior and suggest next steps."""
+                    ),
+                    new PromptTemplateItem(
+                            "6. Long-Running Builds & Live Streaming Logs (Background Jobs)",
+                            "Avoid synchronous timeouts on builds, backups, or `tail -f` / `docker logs -f` using managed background jobs.",
+                            """
+                                    Use bovinishell MCP background jobs on session `Demo`:
+                                    1. Call `bovini_job_start` with `docker logs -f --tail 50 api-server` (or a long `mvn package` build);
+                                    2. Call `bovini_job_poll(jobId=..., waitSeconds=5)` iteratively to inspect incremental redacted output;
+                                    3. Once the target error or completion marker appears, call `bovini_job_stop(jobId=...)` immediately to release the remote SSH channel."""
+                    ),
+                    new PromptTemplateItem(
+                            "7. Multi-Host Batch Inspection & Playbook Automation",
+                            "Fan out across up to 20 hosts with one aggregated approval, or run standardized Playbooks with dry-run preview.",
+                            """
+                                    Use bovinishell MCP for cluster operations:
+                                    1. Run `df -h / && uptime` across `web-01,web-02,web-03` (or `*`) via `bovini_ssh_exec_many` and summarize anomalies in a table;
+                                    2. Discover available SOPs via `bovini_playbook_list`;
+                                    3. Preview a playbook first with `bovini_playbook_run(playbook="<name>", dryRun=true, variables={...})`, then execute after my confirmation."""
+                    ),
+                    new PromptTemplateItem(
+                            "8. Temporary SSH Tunnel Debugging & Runbook Knowledge Capture",
+                            "Open an ephemeral loopback `-L` tunnel for internal diagnostics, then persist the resolution into Local RAG.",
+                            """
+                                    Use bovinishell MCP to debug an internal service and capture the SOP:
+                                    1. Check existing tunnels via `bovini_tunnel_list`; if needed, request a loopback tunnel via `bovini_tunnel_manage(action="start", type="LOCAL", bindHost="127.0.0.1", bindPort=0, targetHost="127.0.0.1", targetPort=6379)`;
+                                    2. Close the temporary tunnel via `bovini_tunnel_manage(action="stop", ruleId=...)` once verification finishes;
+                                    3. Save the verified root cause and fix steps via `bovini_rag_save_runbook` so future troubleshooting hits it automatically."""
                     )
             );
         }
@@ -722,44 +978,45 @@ public class McpUsageGuideDialog extends JDialog {
                         "1. 连通性验证 / 快速巡检",
                         "替代零散试探提问，一次性完成容器与主机指标只读巡检。",
                         """
-                                使用 bovinishell MCP 定向操作会话 `个人Demo`（47.116.42.175）：
+                                使用 bovinishell MCP 定向操作会话 `个人Demo`（203.0.113.10）：
                                 1. 通过 `bovini_ssh_exec` 执行 `docker ps --format "table {{.Names}}\\t{{.Status}}\\t{{.Ports}}"`，确认容器运行状态；
                                 2. 通过 `bovini_get_metrics` 获取当前 CPU、内存与磁盘使用率；
                                 3. 仅做只读检查，不执行任何写入或重启操作，最后以精简表格汇总输出。"""
                 ),
                 new PromptTemplateItem(
-                        "2. 线上故障排查（纯只读，零变更风险）",
-                        "锁定只读工具，先定位根因并输出修复方案，人工确认后再执行变更。",
+                        "2. 线上故障排查（纯只读 + 知识库检索 + 长日志 Grep）",
+                        "先检索私有 Runbook，全程只读排查，日志超限截断时直接用 bovini_output_read 精准过滤。",
                         """
-                                使用 bovinishell MCP 排查会话 `个人Demo`（47.116.42.175）的线上异常：
+                                使用 bovinishell MCP 排查会话 `个人Demo`（203.0.113.10）的线上异常：
                                 - 现象：<如：访问 https://www.example.com/api 返回 502>
                                 - 要求：
-                                  1. 全程仅只读排查（`bovini_ssh_exec` + `bovini_sftp_operation` read），严禁修改任何文件或重启容器；
-                                  2. 依次检查：Nginx 错误日志、上游容器 `eum-back` 最近 100 行日志、端口监听状态；
-                                  3. 输出结论：根因定位 + 最小修复方案 + 潜在影响面，等我确认后再执行修改。"""
+                                  1. 先调用 `bovini_rag_search` 检索本地私有知识库中是否有历史同类故障 SOP；
+                                  2. 全程仅只读排查（`bovini_ssh_exec` + `bovini_sftp_operation` stat/read），严禁修改任何文件或重启容器；
+                                  3. 若日志超限被截断并返回 `outputId`，请调用 `bovini_output_read`（`grep="ERROR|502|timeout"` 或 `tailLines=80`）定位关键报错，切勿重跑命令；
+                                  4. 输出根因定位 + 最小修复方案 + 潜在影响面，等我确认后再执行修改。"""
                 ),
                 new PromptTemplateItem(
-                        "3. 配置修改与发布变更（备份 + 校验 + 回归闭环）",
-                        "使用 SFTP 精准读写并联动远程编辑器复核，确保零破坏平滑生效。",
+                        "3. 配置精准修改与平滑发布（SFTP Patch + 自动备份 + 回归）",
+                        "改配置首选 SFTP `patch` 局部替换（防误改 + 精简 Diff 审批 + 自动 `.bovini.bak` 备份），并联动远程编辑器复核。",
                         """
-                                使用 bovinishell MCP 在会话 `个人Demo`（47.116.42.175）完成以下配置变更：
-                                - 目标：调整 Nginx 配置，使 `https://www.jgongling.top/kidney-stones` 转发到 `47.116.42.175:3000`。
+                                使用 bovinishell MCP 在会话 `个人Demo`（203.0.113.10）完成以下配置变更：
+                                - 目标：调整 Nginx 配置，使 `https://www.example.com/app` 转发到 `203.0.113.10:3000`。
                                 - 执行规范：
-                                  1. 先用 `bovini_sftp_operation(read)` 读取相关 `.conf`，确认实际 HTTPS server 块位置；
-                                  2. 修改前先备份原配置文件（带时间戳 `.bak`）；
-                                  3. 用 `bovini_sftp_operation(write)` 精准写入，保持原有其他路由与 `47.116.42.175:3000` 直连不受影响；
-                                  4. 执行 `nginx -t` 校验通过后再平滑 `reload`；
-                                  5. 验证目标路径返回 `200`，且静态资源与核心接口正常；
-                                  6. 若有修改，顺便调用 `bovini_open_remote_editor` 在 BoviniShell 中打开变更后的配置文件方便我复核。"""
+                                  1. 先用 `bovini_sftp_operation(action="read")` 读取目标 `.conf`，定位实际 HTTPS server 块；
+                                  2. 优先使用 `bovini_sftp_operation(action="patch", oldText=..., newText=...)` 做精准局部替换（自动保留 `.bovini.bak.<ts>` 备份并展示 Diff 审批）；
+                                  3. 通过 `bovini_ssh_exec` 执行 `nginx -t`，确认 `exitCode=0` 后再平滑 `reload`；
+                                  4. 验证目标路径返回 `200`，且原有其他路由与端口不受影响；
+                                  5. 调用 `bovini_open_remote_editor` 在 BoviniShell 中打开变更后的配置文件方便我复核。"""
                 ),
                 new PromptTemplateItem(
-                        "4. 生产 / 高危环境「人工兜底」草稿模式",
-                        "会话名含 prod/production/prd/online/生产/线上/核心 时自动强制审批；配合 pressEnter=false 仅填草稿更安全。",
+                        "4. 生产 / 高危环境「人工兜底」草稿与交互终端控制",
+                        "生产会话与 HIGH 级指令自动强制审批；配合 `pressEnter=false` 草稿、`send_keys` 控制键与 `terminal_wait` 正则等待。",
                         """
                                 使用 bovinishell MCP 操作生产会话 `<生产会话名>`：
                                 1. 先通过 `bovini_terminal_read` 读取当前终端屏幕上下文，并只读确认待清理的目录/进程；
                                 2. 禁止直接执行清理或重启命令；
-                                3. 请将最终确认无误的执行命令通过 `bovini_terminal_send`（`pressEnter=false`）写入当前终端草稿栏，并向我说明每段命令的作用，由我人工审核后按回车执行。"""
+                                3. 请将最终确认无误的命令通过 `bovini_terminal_send`（`pressEnter=false`）写入当前终端草稿栏并逐段解释，由我人工审核后按回车；
+                                4. 我执行后可使用 `bovini_terminal_wait(pattern="DONE|\\$")` 等待结束（仅在我明确要求中断时用 `bovini_terminal_send_keys` 发送 `CTRL_C`）。"""
                 ),
                 new PromptTemplateItem(
                         "5. 本地代码变更 + 远端联动排查",
@@ -769,6 +1026,33 @@ public class McpUsageGuideDialog extends JDialog {
                                 1. 先调用 `bovini_git_status` / `bovini_git_diff` 查看当前本地工作区改动；
                                 2. 再通过 `bovini_ssh_exec` 在会话 `个人Demo` 上核对远端部署版本与容器日志；
                                 3. 对比本地变更与远端运行差异，给出部署或修复建议。"""
+                ),
+                new PromptTemplateItem(
+                        "6. 长耗时构建与实时流式日志追踪（异步后台作业）",
+                        "解决编译构建、备份或 `tail -f` / `docker logs -f` 无法在同步超时内完成的痛点，支持增量轮询与即刻强停。",
+                        """
+                                使用 bovinishell MCP 后台作业能力排查会话 `个人Demo`：
+                                1. 调用 `bovini_job_start` 启动 `docker logs -f --tail 50 api-server`（或长耗时 `mvn package` 构建任务）；
+                                2. 周期调用 `bovini_job_poll(jobId=..., waitSeconds=5)` 增量拉取脱敏后的实时输出；
+                                3. 捕获到目标异常栈或构建完成后，立即调用 `bovini_job_stop(jobId=...)` 关闭远端 SSH 通道释放资源。"""
+                ),
+                new PromptTemplateItem(
+                        "7. 多机集群批量巡检与自动化 Playbook 剧本编排",
+                        "一次聚合弹窗同时并发巡检最多 20 台主机，或先 dryRun 预览再执行团队沉淀的标准化运维剧本。",
+                        """
+                                使用 bovinishell MCP 执行集群巡检与标准剧本：
+                                1. 调用 `bovini_ssh_exec_many` 在 `web-01,web-02,web-03`（或 `*` 全部已连主机）并发执行 `df -h / && uptime`，以表格汇总磁盘与负载异常节点；
+                                2. 调用 `bovini_playbook_list` 查看本地已保存的运维剧本；
+                                3. 对目标剧本先执行 `bovini_playbook_run(playbook="<剧本名>", dryRun=true, variables={...})` 预览插值命令，经我确认后再正式运行。"""
+                ),
+                new PromptTemplateItem(
+                        "8. 临时内网隧道排障与私有 Runbook 经验沉淀",
+                        "受控建立仅绑定 127.0.0.1 的临时转发隧道排查内网服务，并在排障闭环后自动沉淀到本地 RAG 知识库。",
+                        """
+                                使用 bovinishell MCP 排查内网中间件并沉淀排障经验：
+                                1. 先用 `bovini_tunnel_list` 查看已有隧道；如需映射内网端口，调用 `bovini_tunnel_manage(action="start", type="LOCAL", bindHost="127.0.0.1", bindPort=0, targetHost="127.0.0.1", targetPort=6379)`；
+                                2. 验证完成后立即调用 `bovini_tunnel_manage(action="stop", ruleId=...)` 关闭临时隧道；
+                                3. 最后调用 `bovini_rag_save_runbook` 将根因、现象与修复命令沉淀为私有 Runbook，供后续 AI 自动检索复用。"""
                 )
         );
     }
@@ -776,45 +1060,65 @@ public class McpUsageGuideDialog extends JDialog {
     public static List<CapabilityRow> getCapabilityRows(boolean english) {
         if (english) {
             return List.of(
-                    new CapabilityRow("Session", "bovini_list_sessions / bovini_open_session",
-                            "List open tabs & saved sessions / open and connect a saved SSH or Local session"),
-                    new CapabilityRow("SSH Exec", "bovini_ssh_exec",
-                            "Execute a non-interactive shell command on an active SSH session and return stdout/stderr"),
-                    new CapabilityRow("Terminal", "bovini_terminal_read / bovini_terminal_send",
-                            "Read visible screen & scrollback / send commands to PTY (pressEnter=false inserts draft only)"),
+                    new CapabilityRow("Sessions", "bovini_list_sessions / bovini_open_session",
+                            "List open tabs & saved profiles / open and connect a saved SSH or Local session (blocked in READ_ONLY)"),
+                    new CapabilityRow("SSH & Batch", "bovini_ssh_exec / bovini_ssh_exec_many",
+                            "Cancellable background exec with structured exitCode/stdout/stderr; concurrent multi-host batch (up to 20 hosts, single aggregated approval)"),
+                    new CapabilityRow("Output Paging", "bovini_output_read",
+                            "Paginate, inspect tailLines, or regex-grep full redacted outputs retained in McpOutputStore (4 MiB/entry, 10m TTL, session-isolated)"),
+                    new CapabilityRow("Background Jobs", "bovini_job_start / bovini_job_poll / bovini_job_stop",
+                            "Run long builds or streaming logs (tail -f / docker logs -f), short long-poll incremental output, and stop cleanly (auto-stopped on policy downgrade)"),
+                    new CapabilityRow("Interactive PTY", "bovini_terminal_read / send / send_keys / wait",
+                            "Read screen buffer; send commands (pressEnter=false draft); send control keys (CTRL_C/TAB/ESC/arrows); regex-wait for prompt/output"),
                     new CapabilityRow("SFTP & Editor", "bovini_sftp_operation / bovini_open_remote_editor",
-                            "SFTP list/read/write/mkdir operations; open a remote file directly in BoviniShell GUI editor"),
+                            "Full SFTP lifecycle: list, stat, read, write, patch (unique match + Diff + .bovini.bak), mkdir, rename, delete (HIGH risk); GUI remote editor"),
+                    new CapabilityRow("Playbooks", "bovini_playbook_list / bovini_playbook_run",
+                            "Discover saved SRE Playbooks and run them with dryRun preview, ${VAR} interpolation, regex assertions, and full security guardrails"),
+                    new CapabilityRow("Tunnels & LAN", "bovini_tunnel_list / bovini_tunnel_manage / bovini_lan_ping_scan",
+                            "Inspect/manage temporary SSH port-forwarding tunnels (REMOTE/0.0.0.0 requires HIGH approval); read-only LAN IPv4 ICMP/ARP/port scanner"),
                     new CapabilityRow("Metrics & Git", "bovini_get_metrics / bovini_git_status / bovini_git_diff",
-                            "Collect real-time host CPU/Memory/Disk metrics; inspect local Git status and diffs"),
-                    new CapabilityRow("Resources", "bovini://sessions/active, terminal/current/screen, library/scripts, library/commands",
-                            "Read-only access to active sessions, current terminal screen, script library, and command library"),
+                            "Collect real-time OS/CPU/Memory/Swap/Disk metrics; inspect local Git status and injection-hardened unified diffs"),
+                    new CapabilityRow("Local RAG", "bovini_rag_search / bovini_rag_save_runbook",
+                            "Hybrid BM25 + off-heap vector search over private SRE runbooks; save new Markdown runbooks with Diff approval & instant re-index"),
+                    new CapabilityRow("Resources & Templates", "bovini://sessions/active, terminal/current, scripts, commands, rag/runbooks + templates: sessions/{tabId}/screen|metrics, runbooks/{name}, audit/recent",
+                            "Redacted read-only access to active sessions, current/targeted terminal screens, metrics, scripts, commands, runbooks, and recent audit turns"),
                     new CapabilityRow("Prompts", "diagnose_active_server / explain_terminal_error",
-                            "Built-in prompt templates for active server health diagnosis and terminal error explanation")
+                            "Built-in structured prompt templates for active server health diagnosis and terminal error root-cause analysis")
             );
         }
         return List.of(
                 new CapabilityRow("会话管理", "bovini_list_sessions / bovini_open_session",
-                        "列出打开的标签页与保存的会话 / 自动打开并连接指定 SSH 或本地会话"),
-                new CapabilityRow("命令执行", "bovini_ssh_exec",
-                        "通过后台 exec 通道执行非交互命令并返回完整 stdout / stderr"),
-                new CapabilityRow("交互终端", "bovini_terminal_read / bovini_terminal_send",
-                        "读取可见终端屏幕与回滚缓冲区 / 向终端发指令（pressEnter=false 仅填草稿）"),
-                new CapabilityRow("文件与编辑", "bovini_sftp_operation / bovini_open_remote_editor",
-                        "执行 SFTP list/read/write/mkdir；直接在 BoviniShell GUI 中打开远程编辑器"),
+                        "列出活动标签与已保存会话 / 在 GUI 中打开并连接指定 SSH 或本地会话（READ_ONLY 下拦截建连）"),
+                new CapabilityRow("命令与多机", "bovini_ssh_exec / bovini_ssh_exec_many",
+                        "可取消后台 exec（返回真实 exitCode 与分离 stdout/stderr）；最多 20 台并发批量执行（单次聚合审批）"),
+                new CapabilityRow("长输出分页", "bovini_output_read",
+                        "对被截断保留在 McpOutputStore 的脱敏全文执行字符分页、tailLines 看尾部或服务端 regex grep（按会话严格隔离）"),
+                new CapabilityRow("后台长作业", "bovini_job_start / bovini_job_poll / bovini_job_stop",
+                        "异步运行构建编译或 tail -f / docker logs -f 流式追踪，支持 0~15s 短长轮询与即刻强停（策略降级自动终止）"),
+                new CapabilityRow("交互终端", "bovini_terminal_read / send / send_keys / wait",
+                        "读取终端屏幕与回滚；发送命令（pressEnter=false 仅填草稿）；发送 CTRL_C/TAB/ESC/方向键；正则等待输出/提示符"),
+                new CapabilityRow("SFTP 与编辑", "bovini_sftp_operation / bovini_open_remote_editor",
+                        "全生命周期 SFTP：list / stat / read / write / patch（局部替换+自动备份）/ mkdir / rename / delete（HIGH 级审批）；打开 GUI 编辑器"),
+                new CapabilityRow("自动化剧本", "bovini_playbook_list / bovini_playbook_run",
+                        "列举并运行已保存的 SRE Playbook，支持 dryRun 预览、${VAR} 变量插值、正则断言与全链路安全门禁"),
+                new CapabilityRow("隧道与扫描", "bovini_tunnel_list / bovini_tunnel_manage / bovini_lan_ping_scan",
+                        "查看或受控启停临时 SSH 端口转发隧道（REMOTE/0.0.0.0 强制 HIGH 级审批）；只读局域网快速 Ping/ARP/端口扫描"),
                 new CapabilityRow("监控与 Git", "bovini_get_metrics / bovini_git_status / bovini_git_diff",
-                        "实时采集 CPU/内存/磁盘指标；查看本地 Git 工作区状态与 Diff 差异"),
-                new CapabilityRow("只读资源", "bovini://sessions/active · terminal/current/screen · library/scripts · library/commands",
-                        "直接读取活跃会话、当前终端屏幕、脚本库与常用命令库"),
+                        "实时采集主机 OS/CPU/内存/Swap/磁盘指标；查询本地 Git 状态与防参数注入的 Unified Diff 差异"),
+                new CapabilityRow("本地 RAG", "bovini_rag_search / bovini_rag_save_runbook",
+                        "本地混合 BM25 + 堆外量化向量检索私有运维 Runbook；沉淀新 SOP 文档并即时刷新知识库索引"),
+                new CapabilityRow("资源与模板", "bovini://sessions/active、terminal/current、scripts、commands、rag/runbooks + 4 套模板：sessions/{tabId}/screen|metrics、runbooks/{name}、audit/recent",
+                        "全链路强制脱敏读取活跃会话、指定终端屏幕/指标、脚本库、快捷命令、Runbook 原文及近期审计摘要"),
                 new CapabilityRow("内置提示词", "diagnose_active_server / explain_terminal_error",
-                        "一键触发活跃服务器巡检与终端报错诊断")
+                        "一键触发活跃服务器健康巡检与终端报错根因分析结构化提示词")
         );
     }
 
     public static String buildTokenAndAuditTip(boolean english) {
         if (english) {
-            return "Tip: Keep the Bearer Token in Codex's MCP config (~/.codex/config.toml) synchronized with Settings -> MCP Server. Once aligned, Codex invokes native MCP directly without retry delays, and each question aggregates cleanly into 1 audit card (double-click to jump to full daily logs).";
+            return "Security & Protocol Tip: BoviniShell MCP supports Streamable HTTP (2025-06-18 / 2025-03-26 / 2024-11-05) over loopback 127.0.0.1 with strict Host/Origin protection and pure Authorization: Bearer auth (URL ?token= is permanently disabled). Keep your client Bearer token synced with Settings -> MCP Server; sessions isolate outputs, jobs, and audit turns automatically.";
         }
-        return "提示：请确保 Codex 的 MCP 配置（如 ~/.codex/config.toml）中的 Bearer Token 与「设置 -> MCP 服务」中最新 Token 一致；配好后 Codex 会直接走原生 MCP 协议，且单次提问会在右侧聚合为 1 条审计卡片，双击即可直达当天完整执行日志。";
+        return "安全与协议提示：BoviniShell MCP 仅监听本地回环 127.0.0.1，支持 Streamable HTTP（2025-06-18 / 2025-03-26 / 2024-11-05）、严格 Host/Origin 防护与纯 Authorization: Bearer 鉴权（URL `?token=` 已彻底废弃）。请确保外部客户端配置中的 Bearer Token 与「设置 -> MCP 服务」一致，系统会自动按 Mcp-Session-Id 隔离长输出、后台作业与审计轮次。";
     }
 
     /**
@@ -822,20 +1126,20 @@ public class McpUsageGuideDialog extends JDialog {
      */
     public static String buildFullGuideMarkdown(boolean english) {
         StringBuilder sb = new StringBuilder();
-        sb.append(english ? "# BoviniShell MCP Usage Guide & Codex Prompt Templates\n\n"
-                : "# BoviniShell MCP 使用说明与 Codex 提问模板\n\n");
+        sb.append(english ? "# BoviniShell MCP Usage Guide & Prompt Templates (24 Tools)\n\n"
+                : "# BoviniShell MCP 使用说明与提问模板（24 项内置工具）\n\n");
         sb.append(buildOptimizationTips(english)).append("\n\n");
 
-        sb.append(english ? "## 1. Codex AGENTS.md Global Rules\n\n```markdown\n"
-                : "## 一、Codex 全局规范（写入 AGENTS.md）\n\n```markdown\n");
+        sb.append(english ? "## 1. Codex / AI Client AGENTS.md Global Rules\n\n```markdown\n"
+                : "## 一、全局规范（写入 AGENTS.md）\n\n```markdown\n");
         sb.append(buildAgentsMdRule(english)).append("\n```\n\n");
 
         sb.append(english ? "## 2. Universal Structured Prompt Template\n\n```markdown\n"
                 : "## 二、万能标准提问模板\n\n```markdown\n");
         sb.append(buildUniversalTemplate(english)).append("\n```\n\n");
 
-        sb.append(english ? "## 3. Practical Scenario Templates\n\n"
-                : "## 三、5 大高频实战场景模板\n\n");
+        sb.append(english ? "## 3. 8 Practical Scenario Templates\n\n"
+                : "## 三、8 大高频实战场景模板\n\n");
         for (PromptTemplateItem item : getScenarioTemplates(english)) {
             sb.append("### ").append(item.title()).append("\n");
             if (item.description() != null && !item.description().isBlank()) {
@@ -844,8 +1148,8 @@ public class McpUsageGuideDialog extends JDialog {
             sb.append("```markdown\n").append(item.template()).append("\n```\n\n");
         }
 
-        sb.append(english ? "## 4. Registered MCP Capabilities\n\n| Category | Name | Core Purpose |\n| :--- | :--- | :--- |\n"
-                : "## 四、已注册 MCP 能力速查\n\n| 类别 | 名称 | 核心用途 |\n| :--- | :--- | :--- |\n");
+        sb.append(english ? "## 4. Registered MCP Capabilities (24 Tools · 5 Resources · 4 Templates · 2 Prompts)\n\n| Category | Name | Core Purpose |\n| :--- | :--- | :--- |\n"
+                : "## 四、已注册 MCP 能力速查（24 工具 · 5 资源 · 4 模板 · 2 提示词）\n\n| 类别 | 名称 | 核心用途 |\n| :--- | :--- | :--- |\n");
         for (CapabilityRow row : getCapabilityRows(english)) {
             sb.append("| ").append(row.category())
                     .append(" | `").append(row.name()).append("` | ")

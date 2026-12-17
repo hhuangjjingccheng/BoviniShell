@@ -7,6 +7,7 @@ import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.mcp.core.McpExecutionContext;
 import com.jgl.bovinishell.mcp.core.McpToolHandler;
+import com.jgl.bovinishell.mcp.core.McpToolKind;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema;
 import com.jgl.bovinishell.mcp.protocol.McpToolSchema.McpToolCallResult;
@@ -35,6 +36,11 @@ public class RagSearchTool implements McpToolHandler {
     public RagSearchTool(HybridRagQueryEngine ragEngine, McpSecurityGateway securityGateway) {
         this.ragEngine = ragEngine;
         this.securityGateway = securityGateway;
+    }
+
+    @Override
+    public McpToolKind getToolKind() {
+        return McpToolKind.READ;
     }
 
     @Override

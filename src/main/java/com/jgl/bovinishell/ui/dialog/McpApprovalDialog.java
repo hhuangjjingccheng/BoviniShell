@@ -310,6 +310,13 @@ public class McpApprovalDialog extends JDialog {
         dispose();
     }
 
+    /**
+     * 由外部取消信号（如 {@code notifications/cancelled}、客户端断开或服务端关停）触发安全关闭弹窗并拒绝放行。
+     */
+    public void cancelExternally() {
+        finishWith(McpApprovalDecision.REJECT);
+    }
+
     public McpApprovalDecision getDecision() {
         return decision;
     }

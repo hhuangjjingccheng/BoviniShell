@@ -32,6 +32,30 @@ public record McpResourceSchema(
     }
 
     /**
+     * MCP 参数化资源模板定义（供 {@code resources/templates/list} 暴露 RFC 6570 URI 模板）。
+     *
+     * @param uriTemplate 参数化 URI 模板（如 {@code bovini://sessions/{tabId}/screen}）
+     * @param name        模板名称
+     * @param description 模板用途说明
+     * @param mimeType    返回 MIME 类型
+     */
+    public record McpResourceTemplateSchema(
+            String uriTemplate,
+            String name,
+            String description,
+            String mimeType
+    ) {
+        public JsonObject toJson() {
+            JsonObject obj = new JsonObject();
+            obj.addProperty("uriTemplate", uriTemplate);
+            obj.addProperty("name", name);
+            obj.addProperty("description", description);
+            obj.addProperty("mimeType", mimeType != null ? mimeType : "text/plain");
+            return obj;
+        }
+    }
+
+    /**
      * 资源读取返回内容封装。
      *
      * @param uri      资源 URI

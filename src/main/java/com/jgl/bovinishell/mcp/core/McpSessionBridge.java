@@ -126,6 +126,78 @@ public class McpSessionBridge {
     }
 
     /**
+     * 严格终端标签解析结果（当多个同名或同 IP 标签同时打开时显式返回歧义候选列表，防止 AI 误操作错误服务器）。
+     *
+     * @param tab          唯一命中的目标标签页（未命中或存在歧义时为 null）
+     * @param ambiguous    是否因多个候选标签页产生歧义
+     * @param candidates   命中的候选标签列表
+     * @param errorMessage 失败或歧义提示文本
+     */
+    public record TabResolutionResult(
+            TerminalTab tab,
+            boolean ambiguous,
+            List<TerminalTab> candidates,
+            String errorMessage
+    ) {
+        public boolean resolved() {
+            return tab != null && !ambiguous;
+        }
+    }
+
+    /**
+     * 严格解析目标终端标签页：按 {@code tabId} 精确命中永远无歧义；按名称或 IP 命中多于 1 个活动标签时返回歧义提示。
+     *
+     * @param identifier 标签页 ID、会话名称或主机 IP（可为空，空时返回当前焦点标签）
+     * @return 解析结果
+     */
+    public TabResolutionResult resolveTabStrict(String identifier) {
+        if (identifier == null || identifier.isBlank()) {
+            TerminalTab active = getActiveTerminalTab();
+            if (active == null) {
+                return new TabResolutionResult(null, false, List.of(), "No active terminal session found.");
+            }
+            return new TabResolutionResult(active, false, List.of(active), null);
+        }
+        String key = identifier.trim();
+        List<TerminalTab> all = getAllOpenTerminalTabs();
+        for (TerminalTab tab : all) {
+            if (key.equalsIgnoreCase(tab.getId())) {
+                return new TabResolutionResult(tab, false, List.of(tab), null);
+            }
+        }
+        List<TerminalTab> matched = new ArrayList<>();
+        for (TerminalTab tab : all) {
+            boolean hit = key.equalsIgnoreCase(tab.getTitle());
+            SessionConfig cfg = tab.getConfig();
+            if (!hit && cfg != null) {
+                hit = (cfg.getName() != null && key.equalsIgnoreCase(cfg.getName().trim()))
+                        || (cfg.getHost() != null && key.equalsIgnoreCase(cfg.getHost().trim()));
+            }
+            if (hit) {
+                matched.add(tab);
+            }
+        }
+        if (matched.isEmpty()) {
+            return new TabResolutionResult(null, false, List.of(),
+                    "No open terminal session found matching: " + key);
+        }
+        if (matched.size() == 1) {
+            return new TabResolutionResult(matched.get(0), false, matched, null);
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("Ambiguous tab identifier '").append(key).append("' matched ").append(matched.size())
+                .append(" open tabs. Please specify an exact tabId: ");
+        for (int i = 0; i < matched.size(); i++) {
+            TerminalTab t = matched.get(i);
+            if (i > 0) {
+                sb.append(", ");
+            }
+            sb.append(t.getId()).append(" (").append(t.getTitle()).append(")");
+        }
+        return new TabResolutionResult(null, true, Collections.unmodifiableList(matched), sb.toString());
+    }
+
+    /**
      * 根据 tabId、会话名称或主机地址智能解析目标终端标签页；若参数为空则返回当前焦点标签页。
      *
      * @param identifier 标签页 ID、会话名称或主机 IP（可为空）
@@ -191,6 +263,33 @@ public class McpSessionBridge {
             }
         } catch (Exception e) {
             log.warn("向终端写入草稿命令失败: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    /**
+     * 向指定终端标签页的底层 PTY 通道发送原始字节序列（用于结构化控制按键如 Ctrl+C、Tab、Esc、方向键）。
+     *
+     * @param tab   目标终端标签页
+     * @param bytes 原始控制字节数组
+     * @return 若成功写入返回 true
+     */
+    public boolean sendRawBytesToTab(TerminalTab tab, byte[] bytes) {
+        if (tab == null || bytes == null || bytes.length == 0) {
+            return false;
+        }
+        SwingTerminalPanel panel = tab.getTerminalPanel();
+        if (panel == null) {
+            return false;
+        }
+        try {
+            JediTermWidget widget = panel.getTerminalWidget();
+            if (widget != null && widget.getTtyConnector() != null) {
+                widget.getTtyConnector().write(bytes);
+                return true;
+            }
+        } catch (Exception e) {
+            log.warn("向终端写入原始按键序列失败: {}", e.getMessage());
         }
         return false;
     }

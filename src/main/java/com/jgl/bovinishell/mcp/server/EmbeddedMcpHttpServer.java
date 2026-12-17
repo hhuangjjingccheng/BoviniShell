@@ -1,6 +1,8 @@
 package com.jgl.bovinishell.mcp.server;
 
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
 import com.jgl.bovinishell.config.AppConfig;
@@ -15,9 +17,13 @@ import com.jgl.bovinishell.core.event.McpServerStateEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.mcp.core.McpJsonRpcDispatcher;
+import com.jgl.bovinishell.mcp.core.McpProgressSink;
+import com.jgl.bovinishell.mcp.core.McpSessionRegistry;
+import com.jgl.bovinishell.mcp.job.McpBackgroundJobManager;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.mcp.protocol.JsonRpcMessage;
 import com.jgl.bovinishell.mcp.security.McpSecurityGateway;
+import com.jgl.bovinishell.mcp.store.McpOutputStore;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
@@ -34,6 +40,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
@@ -68,6 +75,9 @@ public class EmbeddedMcpHttpServer {
     private final ConfigRepository configRepository;
     private final McpOperationFileLogger operationLogger;
     private final McpSecurityGateway securityGateway;
+    private final McpSessionRegistry sessionRegistry;
+    private final McpOutputStore outputStore;
+    private final McpBackgroundJobManager jobManager;
     private final Map<String, SseStreamHolder> activeSseStreams = new ConcurrentHashMap<>();
     private final ReentrantLock lifecycleLock = new ReentrantLock();
 
@@ -79,6 +89,7 @@ public class EmbeddedMcpHttpServer {
 
     private ScheduledExecutorService heartbeatExecutor;
     private static final int SSE_HEARTBEAT_INTERVAL_SECONDS = 15;
+    private static final int MAX_SSE_STREAMS = 64;
     private static final byte[] SSE_PING_FRAME = ": ping\n\n".getBytes(StandardCharsets.UTF_8);
 
     /**
@@ -88,17 +99,25 @@ public class EmbeddedMcpHttpServer {
      * @param eventBusManager  全局事件总线管理器
      * @param configRepository 配置仓储
      * @param operationLogger  MCP 按天全量文件日志记录器
+     * @param securityGateway  MCP 安全网关
+     * @param sessionRegistry  Streamable HTTP 有界会话注册表
      */
     @Inject
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
                                  EventBusManager eventBusManager,
                                  ConfigRepository configRepository,
                                  McpOperationFileLogger operationLogger,
-                                 McpSecurityGateway securityGateway) {
+                                 McpSecurityGateway securityGateway,
+                                 McpSessionRegistry sessionRegistry,
+                                 McpOutputStore outputStore,
+                                 McpBackgroundJobManager jobManager) {
         this.dispatcher = dispatcher;
         this.configRepository = configRepository;
         this.operationLogger = operationLogger != null ? operationLogger : McpOperationFileLogger.getDefaultInstance();
         this.securityGateway = securityGateway;
+        this.sessionRegistry = sessionRegistry != null ? sessionRegistry : new McpSessionRegistry();
+        this.outputStore = outputStore;
+        this.jobManager = jobManager;
         if (eventBusManager != null) {
             eventBusManager.doSubscribe(AppConfigChangedEvent.class, event -> {
                 if (event != null && event.getConfig() != null && event.getConfig().getMcp() != null) {
@@ -106,6 +125,23 @@ public class EmbeddedMcpHttpServer {
                 }
             }, EventBusManager.ThreadMode.MAIN);
         }
+    }
+
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
+                                 EventBusManager eventBusManager,
+                                 ConfigRepository configRepository,
+                                 McpOperationFileLogger operationLogger,
+                                 McpSecurityGateway securityGateway,
+                                 McpSessionRegistry sessionRegistry) {
+        this(dispatcher, eventBusManager, configRepository, operationLogger, securityGateway, sessionRegistry, null, null);
+    }
+
+    public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
+                                 EventBusManager eventBusManager,
+                                 ConfigRepository configRepository,
+                                 McpOperationFileLogger operationLogger,
+                                 McpSecurityGateway securityGateway) {
+        this(dispatcher, eventBusManager, configRepository, operationLogger, securityGateway, new McpSessionRegistry());
     }
 
     public EmbeddedMcpHttpServer(McpJsonRpcDispatcher dispatcher,
@@ -233,6 +269,19 @@ public class EmbeddedMcpHttpServer {
 
     private void stopInternal() {
         stopKeepAliveHeartbeat();
+        if (dispatcher != null && dispatcher.getExecutionGate() != null) {
+            int cancelled = dispatcher.getExecutionGate().cancelAllInFlight("MCP server shutting down");
+            if (cancelled > 0) {
+                log.info("停机前已取消 {} 个在途 MCP 工具调用", cancelled);
+            }
+        }
+        if (jobManager != null) {
+            jobManager.stopAllJobs("MCP server shutting down");
+        }
+        if (outputStore != null) {
+            outputStore.clear();
+        }
+        sessionRegistry.clear();
         for (SseStreamHolder holder : activeSseStreams.values()) {
             holder.writeLock.lock();
             try {
@@ -246,7 +295,7 @@ public class EmbeddedMcpHttpServer {
         activeSseStreams.clear();
         if (httpServer != null) {
             try {
-                httpServer.stop(0);
+                httpServer.stop(1);
             } catch (Exception e) {
                 log.warn("停止嵌入式 MCP Server 异常: {}", e.getMessage());
             } finally {
@@ -349,6 +398,13 @@ public class EmbeddedMcpHttpServer {
     }
 
     /**
+     * 获取当前绑定的 Streamable HTTP 会话注册表（用于状态监控与测试断言）。
+     */
+    public McpSessionRegistry getSessionRegistry() {
+        return sessionRegistry;
+    }
+
+    /**
      * 判断当前 MCP Server 是否正在运行。
      *
      * @return 若处于运行态返回 true，否则返回 false
@@ -367,7 +423,35 @@ public class EmbeddedMcpHttpServer {
     }
 
     /**
+     * 支持一键复制生成的外部 AI 客户端配置格式。
+     */
+    public enum McpClientConfigFormat {
+        CURSOR_JSON,
+        CODEX_TOML,
+        CLAUDE_CODE_CLI
+    }
+
+    /**
+     * 按目标 AI 客户端格式生成标准纯 {@code Authorization: Bearer} 接入配置。
+     *
+     * @param format 客户端配置格式
+     * @param port   本地监听端口
+     * @param token  Bearer 鉴权令牌
+     * @return 可直接复制粘贴的配置文本或命令行
+     */
+    public static String buildClientConfig(McpClientConfigFormat format, int port, String token) {
+        McpClientConfigFormat effective = format != null ? format : McpClientConfigFormat.CURSOR_JSON;
+        return switch (effective) {
+            case CURSOR_JSON -> buildClientConfigJson(port, token);
+            case CODEX_TOML -> buildCodexTomlConfig(port, token);
+            case CLAUDE_CODE_CLI -> buildClaudeCodeCliCommand(port, token);
+        };
+    }
+
+    /**
      * 生成供 Claude Desktop、Cursor、Windsurf、Antigravity 等外部 AI 客户端一键粘贴的标准接入配置 JSON。
+     * <p>
+     * 仅通过 {@code Authorization: Bearer} 请求头传递凭据，严禁在 URL 查询参数中拼接明文令牌。
      *
      * @param port  本地监听端口
      * @param token Bearer 鉴权令牌
@@ -375,7 +459,7 @@ public class EmbeddedMcpHttpServer {
      */
     public static String buildClientConfigJson(int port, String token) {
         String safeToken = (token != null && !token.isBlank()) ? token.trim() : "";
-        String url = "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp?token=" + safeToken;
+        String url = "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp";
         return "{\n"
                 + "  \"mcpServers\": {\n"
                 + "    \"bovinishell\": {\n"
@@ -389,37 +473,95 @@ public class EmbeddedMcpHttpServer {
                 + "}";
     }
 
+    /**
+     * 生成 Codex CLI ({@code ~/.codex/config.toml}) 标准 Streamable HTTP + Bearer 鉴权配置片段。
+     */
+    public static String buildCodexTomlConfig(int port, String token) {
+        String safeToken = (token != null && !token.isBlank()) ? token.trim() : "";
+        String url = "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp";
+        return "[mcp_servers.bovinishell]\n"
+                + "url = \"" + url + "\"\n"
+                + "http_headers = { Authorization = \"Bearer " + safeToken + "\" }\n";
+    }
+
+    /**
+     * 生成 Claude Code CLI 一键注册命令（使用纯 {@code Authorization: Bearer} 标头）。
+     */
+    public static String buildClaudeCodeCliCommand(int port, String token) {
+        String safeToken = (token != null && !token.isBlank()) ? token.trim() : "";
+        String url = "http://" + AppConstants.DEFAULT_MCP_HOST + ":" + port + "/mcp";
+        return "claude mcp add --transport http bovinishell " + url
+                + " --header \"Authorization: Bearer " + safeToken + "\"";
+    }
+
     private void handleStreamableHttp(HttpExchange exchange) throws IOException {
+        String loopbackFailure = verifyLoopbackHeaders(exchange);
+        if (loopbackFailure != null) {
+            sendForbidden(exchange, loopbackFailure);
+            return;
+        }
         applyCorsHeaders(exchange);
         String method = exchange.getRequestMethod();
         if ("OPTIONS".equalsIgnoreCase(method)) {
-            String origin = exchange.getRequestHeaders().getFirst("Origin");
-            if (origin != null && !isAllowedOrigin(origin)) {
-                exchange.sendResponseHeaders(403, -1);
-            } else {
-                exchange.sendResponseHeaders(204, -1);
-            }
+            exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
         }
-        String authFailure = verifyAuthReason(exchange);
+        String authFailure = verifyBearerAuthReason(exchange);
         if (authFailure != null) {
             sendUnauthorized(exchange, authFailure);
             return;
         }
+
+        // 校验 MCP-Protocol-Version 请求头（若客户端显式声明，则必须在支持版本集内）
+        String protoHeader = exchange.getRequestHeaders().getFirst("MCP-Protocol-Version");
+        if (protoHeader != null && !protoHeader.isBlank()
+                && !AppConstants.MCP_SUPPORTED_PROTOCOL_VERSIONS.contains(protoHeader.trim())) {
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST,
+                            "Unsupported MCP-Protocol-Version: " + protoHeader.trim()));
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
+                    resolveSanitizedTarget(exchange), "BAD_REQUEST", "MCP-Protocol-Version=" + protoHeader.trim(), errJson);
+            sendJson(exchange, 400, errJson);
+            return;
+        }
+
+        String headerSessionId = exchange.getRequestHeaders().getFirst("Mcp-Session-Id");
+        String cleanSessionId = (headerSessionId != null && !headerSessionId.isBlank()) ? headerSessionId.trim() : null;
+
         if ("DELETE".equalsIgnoreCase(method)) {
+            if (cleanSessionId != null && !sessionRegistry.remove(cleanSessionId)) {
+                String errJson = JsonRpcMessage.gson().toJson(
+                        JsonRpcMessage.createError(null, JsonRpcMessage.ERR_SECURITY_REJECTED,
+                                "Unknown or expired MCP session: " + cleanSessionId));
+                operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), "DELETE",
+                        resolveSanitizedTarget(exchange), "SESSION_NOT_FOUND", "sessionId=" + cleanSessionId, errJson);
+                sendJson(exchange, 404, errJson);
+                return;
+            }
+            if (cleanSessionId != null && dispatcher != null && dispatcher.getExecutionGate() != null) {
+                dispatcher.getExecutionGate().cancelSessionCalls(cleanSessionId, "MCP session closed by client");
+            }
+            if (cleanSessionId != null && jobManager != null) {
+                jobManager.stopSessionJobs(cleanSessionId, "MCP session closed by client");
+            }
+            if (cleanSessionId != null && outputStore != null) {
+                outputStore.removeByOwner(cleanSessionId);
+            }
             try {
                 McpSecurityGateway gateway = securityGateway != null
                         ? securityGateway
                         : AppContext.getService(McpSecurityGateway.class);
                 if (gateway != null) {
-                    gateway.sealCurrentTurn();
+                    gateway.sealCurrentTurn(cleanSessionId);
                 }
             } catch (Throwable t) {
                 log.trace("关闭 MCP 会话封存审计轮次异常: {}", t.getMessage());
             }
             operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), "DELETE",
-                    resolveSanitizedTarget(exchange), "OK", "close-session", "HTTP 204 No Content");
+                    resolveSanitizedTarget(exchange), "OK",
+                    cleanSessionId != null ? "close-session:" + cleanSessionId : "close-session",
+                    "HTTP 204 No Content");
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
@@ -430,6 +572,29 @@ public class EmbeddedMcpHttpServer {
             operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
                     resolveSanitizedTarget(exchange), "METHOD_NOT_ALLOWED", "method=" + method, errJson);
             sendJson(exchange, 405, errJson);
+            return;
+        }
+
+        String contentType = exchange.getRequestHeaders().getFirst("Content-Type");
+        if (contentType != null && !contentType.isBlank()
+                && !contentType.toLowerCase(Locale.ROOT).contains("application/json")) {
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INVALID_REQUEST,
+                            "Unsupported Content-Type: expected application/json"));
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
+                    resolveSanitizedTarget(exchange), "UNSUPPORTED_MEDIA_TYPE", "contentType=" + contentType, errJson);
+            sendJson(exchange, 415, errJson);
+            return;
+        }
+
+        // 若携带 Mcp-Session-Id，则必须在有界会话表中命中；未知会话按 MCP 规范返回 404 + JSON-RPC -32001
+        if (cleanSessionId != null && sessionRegistry.touch(cleanSessionId) == null) {
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_SECURITY_REJECTED,
+                            "Unknown or expired MCP session: " + cleanSessionId));
+            operationLogger.logTransportEvent("HTTP_REQUEST", resolveRemoteClient(exchange), method,
+                    resolveSanitizedTarget(exchange), "SESSION_NOT_FOUND", "sessionId=" + cleanSessionId, errJson);
+            sendJson(exchange, 404, errJson);
             return;
         }
 
@@ -444,13 +609,88 @@ public class EmbeddedMcpHttpServer {
             return;
         }
         String clientId = resolveRpcClientLabel(exchange);
-        String responseJson = dispatcher.handleRawJson(requestBody, clientId);
-        if (responseJson == null) {
+        String acceptHeader = exchange.getRequestHeaders().getFirst("Accept");
+        JsonElement progressToken = (acceptHeader != null && acceptHeader.toLowerCase(Locale.ROOT).contains("text/event-stream"))
+                ? extractProgressTokenIfToolsCall(requestBody)
+                : null;
+        if (progressToken != null) {
+            handleStreamedToolCallWithProgress(exchange, requestBody, clientId, cleanSessionId, progressToken);
+            return;
+        }
+        McpJsonRpcDispatcher.DispatchOutcome outcome = dispatcher.handleRawJsonWithMeta(requestBody, clientId, cleanSessionId);
+        if (outcome.initializedHandshake() && cleanSessionId == null) {
+            McpSessionRegistry.McpSession created = sessionRegistry.createSession(outcome.negotiatedProtocolVersion());
+            exchange.getResponseHeaders().set("Mcp-Session-Id", created.getSessionId());
+        }
+        if (outcome.responseJson() == null) {
             exchange.sendResponseHeaders(202, -1);
             exchange.close();
             return;
         }
-        sendJson(exchange, 200, responseJson);
+        sendJson(exchange, 200, outcome.responseJson());
+    }
+
+    private void handleStreamedToolCallWithProgress(HttpExchange exchange,
+                                                    String requestBody,
+                                                    String clientId,
+                                                    String cleanSessionId,
+                                                    JsonElement progressToken) throws IOException {
+        exchange.getResponseHeaders().set("Content-Type", "text/event-stream; charset=utf-8");
+        exchange.getResponseHeaders().set("Cache-Control", "no-cache");
+        exchange.sendResponseHeaders(200, 0);
+
+        ReentrantLock streamLock = new ReentrantLock();
+        try (OutputStream os = exchange.getResponseBody()) {
+            McpJsonRpcDispatcher.DispatchOutcome outcome;
+            try (McpProgressSink.CoalescingSseProgressSink sink =
+                         new McpProgressSink.CoalescingSseProgressSink(os, progressToken, streamLock)) {
+                outcome = dispatcher.handleRawJsonWithMeta(requestBody, clientId, cleanSessionId, sink);
+            }
+            if (outcome.responseJson() != null) {
+                String finalFrame = "event: message\ndata: " + outcome.responseJson() + "\n\n";
+                streamLock.lock();
+                try {
+                    os.write(finalFrame.getBytes(StandardCharsets.UTF_8));
+                    os.flush();
+                } finally {
+                    streamLock.unlock();
+                }
+            }
+        }
+    }
+
+    private static JsonElement extractProgressTokenIfToolsCall(String requestBody) {
+        if (requestBody == null || !requestBody.contains("progressToken")) {
+            return null;
+        }
+        try {
+            JsonElement parsed = JsonParser.parseString(requestBody);
+            if (!parsed.isJsonObject()) {
+                return null;
+            }
+            JsonObject req = parsed.getAsJsonObject();
+            String method = req.has("method") && !req.get("method").isJsonNull()
+                    ? req.get("method").getAsString()
+                    : null;
+            if (!"tools/call".equals(method)) {
+                return null;
+            }
+            if (!req.has("params") || !req.get("params").isJsonObject()) {
+                return null;
+            }
+            JsonObject params = req.getAsJsonObject("params");
+            if (!params.has("_meta") || !params.get("_meta").isJsonObject()) {
+                return null;
+            }
+            JsonObject meta = params.getAsJsonObject("_meta");
+            if (meta.has("progressToken") && !meta.get("progressToken").isJsonNull()) {
+                return meta.get("progressToken");
+            }
+        } catch (Exception e) {
+            log.trace("解析 MCP progressToken 跳过: {}", e.getMessage());
+            return null;
+        }
+        return null;
     }
 
     private static final int MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024;
@@ -473,16 +713,26 @@ public class EmbeddedMcpHttpServer {
     }
 
     private void handleSseConnect(HttpExchange exchange) throws IOException {
+        String loopbackFailure = verifyLoopbackHeaders(exchange);
+        if (loopbackFailure != null) {
+            sendForbidden(exchange, loopbackFailure);
+            return;
+        }
         applyCorsHeaders(exchange);
-        String authFailure = verifyAuthReason(exchange);
+        String authFailure = verifyBearerAuthReason(exchange);
         if (authFailure != null) {
             sendUnauthorized(exchange, authFailure);
             return;
         }
+        if (activeSseStreams.size() >= MAX_SSE_STREAMS) {
+            String errJson = JsonRpcMessage.gson().toJson(
+                    JsonRpcMessage.createError(null, JsonRpcMessage.ERR_INTERNAL_ERROR,
+                            "Maximum active SSE connections reached (" + MAX_SSE_STREAMS + ")"));
+            sendJson(exchange, 503, errJson);
+            return;
+        }
         String sessionId = UUID.randomUUID().toString();
-        String queryToken = extractQueryParam(exchange.getRequestURI(), "token");
-        String endpointUri = "/message?sessionId=" + sessionId
-                + (queryToken != null && !queryToken.isEmpty() ? "&token=" + queryToken : "");
+        String endpointUri = "/message?sessionId=" + sessionId;
 
         exchange.getResponseHeaders().set("Content-Type", "text/event-stream; charset=utf-8");
         exchange.getResponseHeaders().set("Cache-Control", "no-cache");
@@ -514,13 +764,18 @@ public class EmbeddedMcpHttpServer {
     }
 
     private void handleSseMessage(HttpExchange exchange) throws IOException {
+        String loopbackFailure = verifyLoopbackHeaders(exchange);
+        if (loopbackFailure != null) {
+            sendForbidden(exchange, loopbackFailure);
+            return;
+        }
         applyCorsHeaders(exchange);
         if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
             return;
         }
-        String authFailure = verifyAuthReason(exchange);
+        String authFailure = verifyBearerAuthReason(exchange);
         if (authFailure != null) {
             sendUnauthorized(exchange, authFailure);
             return;
@@ -563,6 +818,11 @@ public class EmbeddedMcpHttpServer {
     }
 
     private void handleHealth(HttpExchange exchange) throws IOException {
+        String loopbackFailure = verifyLoopbackHeaders(exchange);
+        if (loopbackFailure != null) {
+            sendForbidden(exchange, loopbackFailure);
+            return;
+        }
         JsonObject health = new JsonObject();
         health.addProperty("status", running ? "UP" : "DOWN");
         health.addProperty("server", "BoviniShell-MCP-Server");
@@ -570,24 +830,34 @@ public class EmbeddedMcpHttpServer {
         sendJson(exchange, 200, JsonRpcMessage.gson().toJson(health));
     }
 
-    private String verifyAuthReason(HttpExchange exchange) {
-        // 1. 防御外部网页未授权跨站调用 (CORS / Origin 校验)
+    /**
+     * 先于鉴权执行本地回环安全边界校验（DNS Rebinding 与跨站 Origin 防护，Fail-Closed）。
+     *
+     * @param exchange HTTP 请求上下文
+     * @return 校验通过返回 null，否则返回拒绝原因标识
+     */
+    private String verifyLoopbackHeaders(HttpExchange exchange) {
+        // 1. 防御 DNS Rebinding：Host 标头必须存在且指向本地回环地址（支持 IPv6 [::1]:port）
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        if (host == null || host.isBlank()) {
+            log.warn("拒绝缺失 Host 标头的 MCP 请求");
+            return "missing_host";
+        }
+        if (!isLoopbackHostHeader(host)) {
+            log.warn("拒绝非法 Host (疑似 DNS Rebinding 攻击): {}", host);
+            return "invalid_host";
+        }
+
+        // 2. 防御跨站/沙箱页面访问：若携带 Origin 标头则必须严格为本地回环 Origin（严禁放行 Origin: null）
         String origin = exchange.getRequestHeaders().getFirst("Origin");
         if (origin != null && !isAllowedOrigin(origin)) {
             log.warn("拒绝非受信 Origin 跨域请求: {}", origin);
             return "disallowed_origin";
         }
+        return null;
+    }
 
-        // 2. 防御 DNS Rebinding 攻击 (Host 标头校验)
-        String host = exchange.getRequestHeaders().getFirst("Host");
-        if (host != null) {
-            String cleanHost = host.split(":")[0].trim().toLowerCase(Locale.ROOT);
-            if (!"localhost".equals(cleanHost) && !"127.0.0.1".equals(cleanHost) && !"[::1]".equals(cleanHost)) {
-                log.warn("拒绝非法 Host (疑似 DNS Rebinding 攻击): {}", host);
-                return "invalid_host";
-            }
-        }
-
+    private String verifyBearerAuthReason(HttpExchange exchange) {
         String expectedToken = null;
         try {
             AppConfig cfg = null;
@@ -609,52 +879,157 @@ public class EmbeddedMcpHttpServer {
             return "server_token_unconfigured";
         }
 
-        byte[] expectedBytes = expectedToken.getBytes(StandardCharsets.UTF_8);
-        boolean providedAnyCredential = false;
+        boolean providedBearer = false;
 
-        // 3. 检查 Authorization: Bearer <token> 请求头 (恒定时间防时序攻击)
+        // 仅允许通过 Authorization: Bearer <token> 传递凭据（SHA-256 等长常量时间比对防时序攻击）
         String authHeader = exchange.getRequestHeaders().getFirst("Authorization");
         if (authHeader != null && !authHeader.isBlank()) {
-            providedAnyCredential = true;
+            providedBearer = true;
             String trimmed = authHeader.trim();
             if (trimmed.regionMatches(true, 0, "Bearer ", 0, 7)) {
                 String bearer = trimmed.substring(7).trim();
-                byte[] bearerBytes = bearer.getBytes(StandardCharsets.UTF_8);
-                if (MessageDigest.isEqual(expectedBytes, bearerBytes)) {
+                if (!bearer.isEmpty() && constantTimeTokenEquals(expectedToken, bearer)) {
                     return null;
                 }
             }
         }
 
-        // 4. 兼容 URL Query 参数 ?token=<token>
-        String queryToken = extractQueryParam(exchange.getRequestURI(), "token");
-        if (queryToken != null) {
-            providedAnyCredential = true;
-            byte[] queryBytes = queryToken.getBytes(StandardCharsets.UTF_8);
-            if (MessageDigest.isEqual(expectedBytes, queryBytes)) {
-                return null;
-            }
+        if (providedBearer) {
+            return "invalid_token";
+        }
+
+        // URL Query ?token= 已彻底废弃，显式拒绝并记录明确原因（日志层仍会脱敏 URL 参数）
+        if (extractQueryParam(exchange.getRequestURI(), "token") != null) {
+            return "query_token_unsupported";
         }
 
         String reqPath = exchange.getRequestURI() != null && exchange.getRequestURI().getPath() != null
                 ? exchange.getRequestURI().getPath()
                 : "";
-        if (!providedAnyCredential && reqPath.contains("/.well-known/")) {
+        if (reqPath.contains("/.well-known/")) {
             return "oauth_discovery_probe";
         }
-        return providedAnyCredential ? "invalid_token" : "missing_token";
+        return "missing_token";
     }
 
-    private boolean isAllowedOrigin(String origin) {
-        if (origin == null || origin.isBlank()) {
+    /**
+     * 先对双方令牌计算 SHA-256 固定长度摘要再做常量时间比对，同时隐藏令牌内容与长度侧信道。
+     *
+     * @param expected 预期令牌
+     * @param provided 客户端提供的令牌
+     * @return 匹配返回 true，否则返回 false
+     */
+    public static boolean constantTimeTokenEquals(String expected, String provided) {
+        if (expected == null || provided == null || expected.isEmpty() || provided.isEmpty()) {
             return false;
         }
-        String lower = origin.toLowerCase(Locale.ROOT);
-        return lower.startsWith("http://localhost:")
-                || lower.startsWith("http://127.0.0.1:")
-                || lower.startsWith("https://localhost:")
-                || lower.startsWith("https://127.0.0.1:")
-                || "null".equals(origin);
+        try {
+            MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
+            byte[] expectedHash = sha256.digest(expected.getBytes(StandardCharsets.UTF_8));
+            byte[] providedHash = sha256.digest(provided.getBytes(StandardCharsets.UTF_8));
+            return MessageDigest.isEqual(expectedHash, providedHash);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm unavailable in JVM", e);
+        }
+    }
+
+    /**
+     * 校验 HTTP {@code Host} 请求头是否为合法本地回环地址（支持可选端口与 IPv6 {@code [::1]:port}）。
+     *
+     * @param hostHeader Host 请求头原文
+     * @return 若为合法回环主机返回 true
+     */
+    public static boolean isLoopbackHostHeader(String hostHeader) {
+        if (hostHeader == null || hostHeader.isBlank()) {
+            return false;
+        }
+        String trimmed = hostHeader.trim().toLowerCase(Locale.ROOT);
+        String hostPart;
+        if (trimmed.startsWith("[")) {
+            int closing = trimmed.indexOf(']');
+            if (closing <= 1) {
+                return false;
+            }
+            hostPart = trimmed.substring(1, closing);
+            String remainder = trimmed.substring(closing + 1);
+            if (!remainder.isEmpty()) {
+                if (!remainder.startsWith(":") || !isValidPortString(remainder.substring(1))) {
+                    return false;
+                }
+            }
+        } else {
+            int colon = trimmed.indexOf(':');
+            if (colon >= 0) {
+                if (trimmed.indexOf(':', colon + 1) >= 0) {
+                    return false;
+                }
+                hostPart = trimmed.substring(0, colon);
+                if (!isValidPortString(trimmed.substring(colon + 1))) {
+                    return false;
+                }
+            } else {
+                hostPart = trimmed;
+            }
+        }
+        return isLoopbackHostName(hostPart);
+    }
+
+    private static boolean isValidPortString(String portText) {
+        if (portText == null || portText.isEmpty() || portText.length() > 5) {
+            return false;
+        }
+        for (int i = 0; i < portText.length(); i++) {
+            if (!Character.isDigit(portText.charAt(i))) {
+                return false;
+            }
+        }
+        int port = Integer.parseInt(portText);
+        return port >= 1 && port <= 65535;
+    }
+
+    private static boolean isLoopbackHostName(String hostName) {
+        return "localhost".equals(hostName)
+                || "127.0.0.1".equals(hostName)
+                || "::1".equals(hostName);
+    }
+
+    /**
+     * 严格校验浏览器 {@code Origin} 请求头仅允许本地回环来源（严禁放行 {@code Origin: null}）。
+     *
+     * @param origin Origin 请求头原文
+     * @return 若为合法本地回环 Origin 返回 true
+     */
+    public static boolean isAllowedOrigin(String origin) {
+        if (origin == null || origin.isBlank() || "null".equalsIgnoreCase(origin.trim())) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(origin.trim());
+            String scheme = uri.getScheme();
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                return false;
+            }
+            if (uri.getRawUserInfo() != null) {
+                return false;
+            }
+            if (uri.getRawPath() != null && !uri.getRawPath().isEmpty()) {
+                return false;
+            }
+            if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                return false;
+            }
+            String rawHost = uri.getHost();
+            if (rawHost == null || rawHost.isBlank()) {
+                return false;
+            }
+            String normalizedHost = rawHost.toLowerCase(Locale.ROOT);
+            if (normalizedHost.startsWith("[") && normalizedHost.endsWith("]")) {
+                normalizedHost = normalizedHost.substring(1, normalizedHost.length() - 1);
+            }
+            return isLoopbackHostName(normalizedHost);
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private String extractQueryParam(URI uri, String key) {
@@ -679,9 +1054,22 @@ public class EmbeddedMcpHttpServer {
         String origin = exchange.getRequestHeaders().getFirst("Origin");
         if (origin != null && isAllowedOrigin(origin)) {
             exchange.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
-            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type, Authorization, Accept, Mcp-Session-Id, MCP-Protocol-Version");
         }
+    }
+
+    private void sendForbidden(HttpExchange exchange, String reason) throws IOException {
+        String errJson = JsonRpcMessage.gson().toJson(
+                JsonRpcMessage.createError(null, JsonRpcMessage.ERR_SECURITY_REJECTED, "Forbidden: disallowed Host or Origin (" + reason + ")"));
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        String host = exchange.getRequestHeaders().getFirst("Host");
+        String inputMeta = "reason=" + (reason != null ? reason : "forbidden")
+                + (host != null ? ", host=" + host : "")
+                + (origin != null ? ", origin=" + origin : "");
+        operationLogger.logTransportEvent("HTTP_AUTH", resolveRemoteClient(exchange), exchange.getRequestMethod(),
+                resolveSanitizedTarget(exchange), "FORBIDDEN", inputMeta, errJson);
+        sendJson(exchange, 403, errJson);
     }
 
     private void sendUnauthorized(HttpExchange exchange, String reason) throws IOException {

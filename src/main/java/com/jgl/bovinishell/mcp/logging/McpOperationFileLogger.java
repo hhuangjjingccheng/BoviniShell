@@ -13,6 +13,7 @@ import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.LogDirPropertyDefiner;
 import com.jgl.bovinishell.mcp.security.McpAuditRecord;
 import com.jgl.bovinishell.mcp.security.McpAuditStep;
+import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -692,6 +693,7 @@ public class McpOperationFileLogger {
                     safeClient, safeMethod, safeTarget, safeRpcId, sessionHost, auditDecision, stepNum,
                     useCorrelation ? corr : null, fullInput, fullOutput, error);
         }
+        formatted = McpSecretRedactor.redact(formatted);
 
         writeLock.lock();
         try {

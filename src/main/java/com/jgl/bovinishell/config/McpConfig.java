@@ -1,7 +1,7 @@
 package com.jgl.bovinishell.config;
 
 import java.security.SecureRandom;
-import java.util.HexFormat;
+import java.util.Base64;
 
 /**
  * MCP (Model Context Protocol) 服务的持久化配置实体类。
@@ -25,6 +25,9 @@ public class McpConfig {
     private boolean autoBackupBeforeWrite = true;
     private boolean sensitiveReadProtection = true;
     private boolean lanScanToolEnabled = true;
+    private boolean backgroundJobsToolEnabled = true;
+    private boolean batchAndPlaybookToolEnabled = true;
+    private boolean tunnelManageToolEnabled = true;
     private int approvalTimeoutSeconds = 60;
     private int approvalLeaseMinutes = 15;
     private int maxMutationsPerMinute = 15;
@@ -38,14 +41,14 @@ public class McpConfig {
     }
 
     /**
-     * 生成 32 位高强度随机十六进制鉴权令牌。
+     * 生成 256-bit（32 字节）高强度 URL 安全随机鉴权令牌。
      *
-     * @return 随机令牌字符串
+     * @return 随机令牌字符串（带 {@code bs_mcp_} 前缀）
      */
     public static String generateRandomToken() {
-        byte[] bytes = new byte[16];
+        byte[] bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);
-        return "bs_mcp_" + HexFormat.of().formatHex(bytes);
+        return "bs_mcp_" + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /**
@@ -288,6 +291,39 @@ public class McpConfig {
 
     public void setLanScanToolEnabled(boolean lanScanToolEnabled) {
         this.lanScanToolEnabled = lanScanToolEnabled;
+    }
+
+    /**
+     * 是否允许外部 MCP 客户端发现并调用异步后台长作业工具（{@code bovini_job_start/poll/stop}，默认开启）。
+     */
+    public boolean isBackgroundJobsToolEnabled() {
+        return backgroundJobsToolEnabled;
+    }
+
+    public void setBackgroundJobsToolEnabled(boolean backgroundJobsToolEnabled) {
+        this.backgroundJobsToolEnabled = backgroundJobsToolEnabled;
+    }
+
+    /**
+     * 是否允许外部 MCP 客户端发现并调用多机批量执行与自动化剧本工具（{@code bovini_ssh_exec_many}、{@code bovini_playbook_list/run}，默认开启）。
+     */
+    public boolean isBatchAndPlaybookToolEnabled() {
+        return batchAndPlaybookToolEnabled;
+    }
+
+    public void setBatchAndPlaybookToolEnabled(boolean batchAndPlaybookToolEnabled) {
+        this.batchAndPlaybookToolEnabled = batchAndPlaybookToolEnabled;
+    }
+
+    /**
+     * 是否允许外部 MCP 客户端发现并调用 SSH 临时端口转发隧道工具（{@code bovini_tunnel_list/manage}，默认开启）。
+     */
+    public boolean isTunnelManageToolEnabled() {
+        return tunnelManageToolEnabled;
+    }
+
+    public void setTunnelManageToolEnabled(boolean tunnelManageToolEnabled) {
+        this.tunnelManageToolEnabled = tunnelManageToolEnabled;
     }
 
     /**

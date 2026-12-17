@@ -4,6 +4,7 @@ import java.io.File;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.util.List;
 
 /**
  * 全局应用常量类
@@ -251,9 +252,17 @@ public class AppConstants {
      */
     public static final String DEFAULT_MCP_SECURITY_POLICY = "GUARDED";
     /**
-     * MCP 标准协议版本号
+     * MCP 最新标准协议版本号（默认协商版本）
      */
-    public static final String MCP_PROTOCOL_VERSION = "2024-11-05";
+    public static final String MCP_PROTOCOL_VERSION = "2025-06-18";
+    /**
+     * MCP 服务端兼容的全部协议版本列表（按新到旧降序排列）
+     */
+    public static final List<String> MCP_SUPPORTED_PROTOCOL_VERSIONS = List.of(
+            "2025-06-18",
+            "2025-03-26",
+            "2024-11-05"
+    );
     /**
      * MCP 内存与持久化审计日志最大保留条数
      */

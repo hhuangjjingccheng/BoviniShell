@@ -2,6 +2,7 @@ package com.jgl.bovinishell.mcp.core;
 
 import com.jgl.bovinishell.mcp.protocol.McpResourceSchema;
 import com.jgl.bovinishell.mcp.protocol.McpResourceSchema.McpResourceContent;
+import com.jgl.bovinishell.mcp.protocol.McpResourceSchema.McpResourceTemplateSchema;
 
 import java.util.List;
 
@@ -18,6 +19,15 @@ public interface McpResourceProvider {
      * @return 资源定义列表
      */
     List<McpResourceSchema> listResources();
+
+    /**
+     * 列出当前提供者支持的 MCP 参数化资源模板（供 {@code resources/templates/list} 返回）。
+     *
+     * @return 参数化资源模板列表（默认为空）
+     */
+    default List<McpResourceTemplateSchema> listResourceTemplates() {
+        return List.of();
+    }
 
     /**
      * 判断当前提供者是否支持读取指定 URI 的资源。
