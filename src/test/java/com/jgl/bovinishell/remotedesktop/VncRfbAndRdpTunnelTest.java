@@ -10,20 +10,28 @@ import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.ManagedRdp
 import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.remotedesktop.vnc.VncKeysymMapper;
 import com.jgl.bovinishell.remotedesktop.vnc.VncPixelFormat;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.TerminalAreaController;
 import com.jgl.bovinishell.ui.remotedesktop.RemoteDesktopPanel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JPanel;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.Transferable;
+import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.File;
+import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
@@ -555,8 +563,8 @@ class VncRfbAndRdpTunnelTest {
     }
 
     @Test
-    @DisplayName("7. 验证 FreeRDP 3 (sdl-freerdp) 采用 /args-from:stdin 零命令行明文密码、+dynamic-resolution 与退出监听")
-    void testFreeRdp3StdinSpecAndExitCallback() {
+    @DisplayName("7. 验证 FreeRDP 3 (sdl-freerdp) 采用 /args-from:stdin 零命令行明文密码、+dynamic-resolution、共享盘映射与退出监听")
+    void testFreeRdp3StdinSpecAndExitCallback(@TempDir Path tempDir) {
         SessionConfig rdpCfg = new SessionConfig();
         rdpCfg.setName("Win11 Office");
         rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
@@ -568,6 +576,9 @@ class VncRfbAndRdpTunnelTest {
         rdpCfg.setRdpResolution("1920x1080");
         rdpCfg.setRemoteDesktopScaleFit(true);
         rdpCfg.setRemoteDesktopClipboardSync(true);
+        Path customShareDir = tempDir.resolve("BoviniShare");
+        rdpCfg.setRdpSharedDriveEnabled(true);
+        rdpCfg.setRdpSharedDrivePath(customShareDir.toString());
 
         ResolvedEndpoint ep = new ResolvedEndpoint(
                 "192.168.31.193", 3389, "192.168.31.193", 3389, false, null, null, null
@@ -585,9 +596,19 @@ class VncRfbAndRdpTunnelTest {
                 "sdl-freerdp 不得同时传递与 /smart-sizing 互斥的 +dynamic-resolution");
         assertFalse(spec.stdinLines().contains("/dynamic-resolution"));
         assertTrue(spec.stdinLines().contains("+clipboard"));
+        assertTrue(spec.stdinLines().contains("/drive:BoviniShare," + customShareDir.toAbsolutePath()),
+                "启用 RDP 共享盘时必须透传 /drive:BoviniShare,<path>");
+        assertTrue(Files.isDirectory(customShareDir), "启用共享盘构建启动参数时应自动确保本地共享目录存在");
         assertTrue(spec.stdinLines().contains("/size:1920x1080"));
         assertTrue(spec.stdinLines().contains("/cert:tofu"));
         assertTrue(spec.stdinLines().contains("/t:Win11 Office"));
+
+        // 禁用共享盘后不得携带 /drive 参数
+        rdpCfg.setRdpSharedDriveEnabled(false);
+        LaunchSpec noDriveSpec = NativeRdpSessionLauncher.buildFreeRdpLaunchSpec("/opt/homebrew/bin/sdl-freerdp", rdpCfg, ep);
+        assertTrue(noDriveSpec.stdinLines().stream().noneMatch(s -> s.startsWith("/drive:")),
+                "关闭共享盘后不应再附加 /drive 参数");
+        rdpCfg.setRdpSharedDriveEnabled(true);
 
         // 验证 15 寸 MacBook Air 逻辑可用区 (1440x840) 下默认窗口化铺满可用工作区（扣除 28pt 标题栏且不越界）
         int[] fitted = NativeRdpSessionLauncher.computeFittedLocalWindowSize(1920, 1080, new Rectangle(0, 25, 1440, 840));
@@ -622,6 +643,212 @@ class VncRfbAndRdpTunnelTest {
                 "[ERROR][com.freerdp.core] - ERRCONNECT_ACCOUNT_LOCKED_OUT"
         );
         assertTrue(lockedMsg.contains("ERRCONNECT_ACCOUNT_LOCKED_OUT"));
+    }
+
+    @Test
+    @DisplayName("9. 验证伴生 SFTP 配置解析（自动复用目标主机与绑定 SSH 会话）及 SessionConfig 字段复制完整性")
+    void testCompanionSftpConfigResolutionAndSessionCopy() {
+        SessionConfig savedSsh = new SessionConfig();
+        savedSsh.setId("ssh-win11-01");
+        savedSsh.setName("Win11 OpenSSH");
+        savedSsh.setProtocol(SessionConfig.PROTOCOL_SSH);
+        savedSsh.setHost("192.168.20.98");
+        savedSsh.setPort(2222);
+        savedSsh.setUsername("MacUser");
+        savedSsh.setPrivateKeyPath("/tmp/id_ed25519");
+
+        CompanionSftpConnector connector = new CompanionSftpConnector(
+                id -> "ssh-win11-01".equals(id) ? savedSsh : null,
+                SshService::new
+        );
+
+        // A. 自动推导模式：继承目标主机、端口、用户名、密码与跳板机
+        SessionConfig rdpAuto = new SessionConfig();
+        rdpAuto.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpAuto.setName("RDP Desktop");
+        rdpAuto.setHost("192.168.20.98");
+        rdpAuto.setPort(3389);
+        rdpAuto.setUsername("MacUser");
+        rdpAuto.setPassword("secret");
+        rdpAuto.setJumpSessionId("bastion-1");
+        rdpAuto.setCompanionSshPort(2202);
+        rdpAuto.setRdpSharedDriveEnabled(false);
+        rdpAuto.setRdpSharedDrivePath("/tmp/custom-share");
+
+        SessionConfig autoDerived = connector.resolveCompanionSshConfig(rdpAuto);
+        assertNotNull(autoDerived);
+        assertTrue(autoDerived.isSsh());
+        assertEquals("192.168.20.98", autoDerived.getHost());
+        assertEquals(2202, autoDerived.getPort());
+        assertEquals("MacUser", autoDerived.getUsername());
+        assertEquals("secret", autoDerived.getPassword());
+        assertEquals("bastion-1", autoDerived.getJumpSessionId());
+
+        // B. 显式绑定已有 SSH 会话模式（支持密钥认证 / 不同端口 / 不同账号）
+        SessionConfig vncLinked = new SessionConfig();
+        vncLinked.setProtocol(SessionConfig.PROTOCOL_VNC);
+        vncLinked.setHost("10.0.0.5");
+        vncLinked.setPort(5900);
+        vncLinked.setCompanionSshSessionId("ssh-win11-01");
+
+        SessionConfig linkedResolved = connector.resolveCompanionSshConfig(vncLinked);
+        assertNotNull(linkedResolved);
+        assertEquals("192.168.20.98", linkedResolved.getHost());
+        assertEquals(2222, linkedResolved.getPort());
+        assertEquals("/tmp/id_ed25519", linkedResolved.getPrivateKeyPath());
+
+        // C. SessionConfig copy() 与 copyFrom() 完整保留伴生 SFTP 与 RDP 共享盘字段
+        SessionConfig cloned = rdpAuto.copy();
+        assertEquals(2202, cloned.getCompanionSshPort());
+        assertFalse(cloned.isRdpSharedDriveEnabled());
+        assertEquals("/tmp/custom-share", cloned.getRdpSharedDrivePath());
+
+        SessionConfig target = new SessionConfig();
+        target.applyFrom(vncLinked);
+        assertEquals("ssh-win11-01", target.getCompanionSshSessionId());
+    }
+
+    @Test
+    @DisplayName("10. 验证 SftpBrowserWidget 兼容 Linux POSIX 与 Windows OpenSSH SFTP 路径规范化与父目录解析")
+    void testSftpBrowserWindowsAndPosixPathNormalization() {
+        assertEquals("/C:/Users/MacUser", SftpBrowserWidget.normalizeRemotePath("C:\\Users\\MacUser\\"));
+        assertEquals("/C:/Users/MacUser", SftpBrowserWidget.normalizeRemotePath("/C:/Users/MacUser/"));
+        assertEquals("/C:/", SftpBrowserWidget.normalizeRemotePath("/C:"));
+        assertEquals("/C:/", SftpBrowserWidget.normalizeRemotePath("C:\\"));
+        assertEquals("/home/ops/logs", SftpBrowserWidget.normalizeRemotePath("/home/ops//logs/"));
+        assertEquals("/", SftpBrowserWidget.normalizeRemotePath("/"));
+
+        assertEquals("/C:/Users", SftpBrowserWidget.resolveParentPath("/C:/Users/MacUser"));
+        assertEquals("/C:/", SftpBrowserWidget.resolveParentPath("/C:/Users"));
+        assertEquals("/C:/", SftpBrowserWidget.resolveParentPath("/C:/"));
+        assertEquals("/home", SftpBrowserWidget.resolveParentPath("/home/ops"));
+        assertEquals("/", SftpBrowserWidget.resolveParentPath("/home"));
+        assertEquals("/", SftpBrowserWidget.resolveParentPath("/"));
+
+        assertEquals("/C:/Users/MacUser/report.zip",
+                SftpBrowserWidget.resolveRemotePath("/C:/Users/MacUser", "report.zip"));
+        assertEquals("/C:/file.txt",
+                SftpBrowserWidget.resolveRemotePath("/C:/", "file.txt"));
+        assertEquals("/tmp/a.txt",
+                SftpBrowserWidget.resolveRemotePath("/tmp/", "a.txt"));
+    }
+
+    @Test
+    @DisplayName("11. 验证 RDP 共享盘递归复制文件/嵌套文件夹/压缩包、防自复制环路与 .rdp 文件 drivestoredirect 开关")
+    void testRdpSharedDriveRecursiveCopyAndRdpFileDirective(@TempDir Path tempDir) throws Exception {
+        Path sourceRoot = tempDir.resolve("src");
+        Path nestedDir = sourceRoot.resolve("deploy-bundle").resolve("conf");
+        Files.createDirectories(nestedDir);
+        Path singleFile = sourceRoot.resolve("notes.txt");
+        Path archiveFile = sourceRoot.resolve("release.zip");
+        Path nestedFile = nestedDir.resolve("app.yml");
+        Files.writeString(singleFile, "hello rdp", StandardCharsets.UTF_8);
+        Files.write(archiveFile, new byte[]{0x50, 0x4B, 0x03, 0x04});
+        Files.writeString(nestedFile, "port: 8080", StandardCharsets.UTF_8);
+
+        Path sharedDir = tempDir.resolve("BoviniShare");
+        int copied = NativeRdpSessionLauncher.copyItemsToSharedDrive(
+                List.of(singleFile.toFile(), archiveFile.toFile(), sourceRoot.resolve("deploy-bundle").toFile()),
+                sharedDir
+        );
+        assertEquals(3, copied);
+        assertEquals("hello rdp", Files.readString(sharedDir.resolve("notes.txt"), StandardCharsets.UTF_8));
+        assertTrue(Files.exists(sharedDir.resolve("release.zip")));
+        assertEquals("port: 8080", Files.readString(
+                sharedDir.resolve("deploy-bundle").resolve("conf").resolve("app.yml"), StandardCharsets.UTF_8));
+
+        // 防止把包含 sharedDir 的父目录拖入 sharedDir 造成无限递归死循环
+        assertThrows(IOException.class, () ->
+                NativeRdpSessionLauncher.copyItemsToSharedDrive(List.of(tempDir.toFile()), sharedDir));
+
+        // 验证 .rdp 文件中 drivestoredirect:s:* 随 rdpSharedDriveEnabled 联动
+        SessionConfig rdpCfg = new SessionConfig();
+        rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpCfg.setHost("192.168.20.98");
+        rdpCfg.setPort(3389);
+        rdpCfg.setRdpSharedDriveEnabled(true);
+        assertTrue(NativeRdpSessionLauncher.buildRdpFileContent(rdpCfg, "192.168.20.98", 3389).contains("drivestoredirect:s:*"));
+        rdpCfg.setRdpSharedDriveEnabled(false);
+        assertFalse(NativeRdpSessionLauncher.buildRdpFileContent(rdpCfg, "192.168.20.98", 3389).contains("drivestoredirect:s:*"));
+    }
+
+    @Test
+    @DisplayName("12. 验证 RemoteDesktopPanel 拖拽解析 (FileList & file:// URI) 及无 SSH 时 RDP 共享盘零配置回退传输")
+    void testRemoteDesktopDragDropExtractionAndRdpSharedDriveFallback(@TempDir Path tempDir) throws Exception {
+        Path docFile = tempDir.resolve("archive.tar.gz");
+        Files.writeString(docFile, "tar-bytes", StandardCharsets.UTF_8);
+
+        // A. javaFileListFlavor 解析
+        Transferable fileListTransferable = new Transferable() {
+            @Override
+            public DataFlavor[] getTransferDataFlavors() {
+                return new DataFlavor[]{DataFlavor.javaFileListFlavor};
+            }
+
+            @Override
+            public boolean isDataFlavorSupported(DataFlavor flavor) {
+                return DataFlavor.javaFileListFlavor.equals(flavor);
+            }
+
+            @Override
+            public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+                if (DataFlavor.javaFileListFlavor.equals(flavor)) {
+                    return List.of(docFile.toFile());
+                }
+                throw new UnsupportedFlavorException(flavor);
+            }
+        };
+        List<File> extractedA = RemoteDesktopPanel.extractDroppedFiles(fileListTransferable);
+        assertEquals(1, extractedA.size());
+        assertEquals(docFile.toFile(), extractedA.get(0));
+
+        // B. Linux/跨桌面 file:// URI 列表解析
+        Transferable uriListTransferable = new Transferable() {
+            @Override
+            public DataFlavor[] getTransferDataFlavors() {
+                return new DataFlavor[]{DataFlavor.stringFlavor};
+            }
+
+            @Override
+            public boolean isDataFlavorSupported(DataFlavor flavor) {
+                return DataFlavor.stringFlavor.equals(flavor);
+            }
+
+            @Override
+            public Object getTransferData(DataFlavor flavor) throws UnsupportedFlavorException {
+                if (DataFlavor.stringFlavor.equals(flavor)) {
+                    return docFile.toUri() + "\r\n# comment line\r\n";
+                }
+                throw new UnsupportedFlavorException(flavor);
+            }
+        };
+        List<File> extractedB = RemoteDesktopPanel.extractDroppedFiles(uriListTransferable);
+        assertEquals(1, extractedB.size());
+        assertEquals(docFile.toFile(), extractedB.get(0));
+
+        // C. RDP 未连通伴生 SSH 时，拖入文件自动零配置回退至 RDP 本地共享目录
+        Path shareDir = tempDir.resolve("rdp-share");
+        SessionConfig rdpCfg = new SessionConfig();
+        rdpCfg.setProtocol(SessionConfig.PROTOCOL_RDP);
+        rdpCfg.setName("Win11 RDP");
+        rdpCfg.setHost("192.168.20.98");
+        rdpCfg.setPort(3389);
+        rdpCfg.setRdpSharedDriveEnabled(true);
+        rdpCfg.setRdpSharedDrivePath(shareDir.toString());
+
+        RemoteDesktopPanel panel = new RemoteDesktopPanel(rdpCfg);
+        try {
+            assertTrue(panel.handleDroppedFiles(List.of(docFile.toFile())));
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            Path copiedTarget = shareDir.resolve("archive.tar.gz");
+            while (!Files.exists(copiedTarget) && System.nanoTime() < deadline) {
+                Thread.sleep(25);
+            }
+            assertTrue(Files.exists(copiedTarget), "无 SSH 伴生通道时，拖入 RDP 的文件应自动复制到共享盘目录");
+            assertEquals("tar-bytes", Files.readString(copiedTarget, StandardCharsets.UTF_8));
+        } finally {
+            panel.close();
+        }
     }
 
     private static void readExpectedClientHandshakeMessages(DataInputStream dis) throws Exception {

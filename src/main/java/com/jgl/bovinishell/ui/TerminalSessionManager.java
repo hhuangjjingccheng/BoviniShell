@@ -199,6 +199,25 @@ public class TerminalSessionManager {
         RemoteDesktopPanel desktopPanel = new RemoteDesktopPanel(config);
         desktopPanel.setConnectionStateListener(placeholderTab::setConnected);
         desktopPanel.setOnReconnectRequested(() -> reconnectTab(placeholderTab));
+        desktopPanel.setRemoteUploadDirSupplier(() -> mainWindow != null && mainWindow.getSftpPanelWrapper() != null
+                ? mainWindow.getSftpPanelWrapper().getCurrentRemotePath()
+                : null);
+        desktopPanel.setOnRemoteUploadCompleted(ssh -> {
+            if (mainWindow != null && mainWindow.getSftpPanelWrapper() != null) {
+                mainWindow.getSftpPanelWrapper().refreshIfBoundTo(ssh);
+            }
+        });
+        desktopPanel.setCompanionSftpReadyListener(ssh -> SwingUtilities.invokeLater(() -> {
+            List<TerminalTab> tabs = model.getFolderTabsMap().get(folderName);
+            if (tabs == null || !tabs.contains(placeholderTab)) {
+                return;
+            }
+            placeholderTab.setSshService(ssh);
+            if (folderName.equals(model.getCurrentFolder()) && getCurrentTab() == placeholderTab) {
+                EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
+                EventBusManager.post(new SessionSwitchedEvent(ssh, ssh != null ? config.getHost() : null));
+            }
+        }));
 
         desktopPanel.connectAsync().thenRun(() -> SwingUtilities.invokeLater(() -> {
             try {
@@ -209,7 +228,8 @@ public class TerminalSessionManager {
                 }
                 placeholderTab.setTitle(tabTitle);
                 placeholderTab.setCustomContent(desktopPanel);
-                placeholderTab.setSshService(desktopPanel.getTunnelSshService());
+                SshService effectiveSsh = desktopPanel.getEffectiveSshService();
+                placeholderTab.setSshService(effectiveSsh);
                 placeholderTab.setConnected(desktopPanel.isConnected());
 
                 if (folderName.equals(model.getCurrentFolder())) {
@@ -233,8 +253,7 @@ public class TerminalSessionManager {
                         notifyTabsCountChanged();
                     }
                     EventBusManager.post(new TerminalTabSwitchedEvent(placeholderTab.getId()));
-                    SshService tunnelSsh = desktopPanel.getTunnelSshService();
-                    EventBusManager.post(new SessionSwitchedEvent(tunnelSsh, tunnelSsh != null ? config.getHost() : null));
+                    EventBusManager.post(new SessionSwitchedEvent(effectiveSsh, effectiveSsh != null ? config.getHost() : null));
                 }
             } catch (Throwable e) {
                 desktopPanel.close();
@@ -1175,10 +1194,10 @@ public class TerminalSessionManager {
             tab.setConnected(false);
             desktopPanel.reconnectAsync().thenRun(() -> SwingUtilities.invokeLater(() -> {
                 tab.setConnected(desktopPanel.isConnected());
-                tab.setSshService(desktopPanel.getTunnelSshService());
+                SshService effectiveSsh = desktopPanel.getEffectiveSshService();
+                tab.setSshService(effectiveSsh);
                 EventBusManager.post(new TerminalTabSwitchedEvent(tab.getId()));
-                SshService tunnelSsh = desktopPanel.getTunnelSshService();
-                EventBusManager.post(new SessionSwitchedEvent(tunnelSsh, tunnelSsh != null ? config.getHost() : null));
+                EventBusManager.post(new SessionSwitchedEvent(effectiveSsh, effectiveSsh != null ? config.getHost() : null));
             })).exceptionally(ex -> {
                 SwingUtilities.invokeLater(() -> notifyReconnectFailure(tab, config, ex));
                 return null;

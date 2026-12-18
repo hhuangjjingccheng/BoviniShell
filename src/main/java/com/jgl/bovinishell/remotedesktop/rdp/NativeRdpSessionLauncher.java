@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -21,8 +22,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.stream.Stream;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -155,6 +158,9 @@ public class NativeRdpSessionLauncher {
         };
         sb.append("session bpp:i:").append(bpp).append("\r\n");
         sb.append("redirectclipboard:i:").append(config.isRemoteDesktopClipboardSync() ? 1 : 0).append("\r\n");
+        if (config.isRdpSharedDriveEnabled()) {
+            sb.append("drivestoredirect:s:*\r\n");
+        }
         sb.append("smart sizing:i:").append(config.isRemoteDesktopScaleFit() ? 1 : 0).append("\r\n");
 
         String res = config.getRdpResolution() != null ? config.getRdpResolution().trim() : "Fit";
@@ -262,6 +268,10 @@ public class NativeRdpSessionLauncher {
         if (config.isRemoteDesktopClipboardSync()) {
             flags.add("+clipboard");
         }
+        Path sharedDriveDir = resolveRdpSharedDriveDir(config, true);
+        if (sharedDriveDir != null) {
+            flags.add("/drive:BoviniShare," + sanitizeRdpValue(sharedDriveDir.toAbsolutePath().toString()));
+        }
         if (fullscreen) {
             flags.add("/f");
         } else {
@@ -285,6 +295,96 @@ public class NativeRdpSessionLauncher {
             stdin.add(sanitizeRdpValue(config.getPassword()));
         }
         return new LaunchSpec(cmd, stdin);
+    }
+
+    /**
+     * 解析 RDP 本地共享盘根目录（RDPDR {@code \\tsclient\BoviniShare}）。
+     *
+     * @param config          RDP 会话配置
+     * @param createIfMissing 当目录不存在时是否自动创建
+     * @return 本地共享目录路径；若未启用共享盘返回 null
+     */
+    public static Path resolveRdpSharedDriveDir(SessionConfig config, boolean createIfMissing) {
+        if (config == null || !config.isRdpSharedDriveEnabled()) {
+            return null;
+        }
+        String custom = config.getRdpSharedDrivePath();
+        Path dir;
+        if (!custom.isEmpty()) {
+            dir = Path.of(custom);
+        } else {
+            String userHome = System.getProperty("user.home", ".");
+            Path desktop = Path.of(userHome, "Desktop");
+            Path base = Files.isDirectory(desktop) ? desktop : Path.of(userHome);
+            dir = base.resolve("BoviniShellShare");
+        }
+        if (createIfMissing) {
+            try {
+                Files.createDirectories(dir);
+            } catch (IOException ex) {
+                log.warn("Failed to create RDP shared drive directory {}: {}", dir, ex.getMessage());
+                return null;
+            }
+        }
+        return dir;
+    }
+
+    /**
+     * 将拖拽入窗口的本地文件、嵌套文件夹与压缩包递归复制到 RDP 共享目录（自动防止将目录复制到自身子目录导致死循环）。
+     *
+     * @param items     待传输的文件/文件夹列表
+     * @param sharedDir 目标本地共享目录
+     * @return 成功复制的顶级条目数量
+     */
+    public static int copyItemsToSharedDrive(List<File> items, Path sharedDir) throws IOException {
+        if (items == null || items.isEmpty() || sharedDir == null) {
+            return 0;
+        }
+        Files.createDirectories(sharedDir);
+        Path normalizedDestRoot = sharedDir.toAbsolutePath().normalize();
+        int copiedTopItems = 0;
+        for (File item : items) {
+            if (item == null || !item.exists()) {
+                continue;
+            }
+            Path src = item.toPath().toAbsolutePath().normalize();
+            Path dst = normalizedDestRoot.resolve(src.getFileName()).normalize();
+            if (!dst.startsWith(normalizedDestRoot)) {
+                throw new IOException("Illegal target path outside shared drive: " + item.getName());
+            }
+            if (src.equals(dst)) {
+                copiedTopItems++;
+                continue;
+            }
+            if (Files.isDirectory(src)) {
+                if (dst.startsWith(src)) {
+                    throw new IOException("Cannot copy directory into itself: " + src);
+                }
+                copyDirectoryRecursively(src, dst);
+            } else {
+                Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+            }
+            copiedTopItems++;
+        }
+        return copiedTopItems;
+    }
+
+    private static void copyDirectoryRecursively(Path sourceDir, Path targetDir) throws IOException {
+        try (Stream<Path> walk = Files.walk(sourceDir)) {
+            List<Path> entries = walk.toList();
+            for (Path src : entries) {
+                Path rel = sourceDir.relativize(src);
+                Path dst = targetDir.resolve(rel);
+                if (Files.isDirectory(src)) {
+                    Files.createDirectories(dst);
+                } else {
+                    if (dst.getParent() != null) {
+                        Files.createDirectories(dst.getParent());
+                    }
+                    Files.copy(src, dst, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
     }
 
     private static Rectangle detectUsableScreenBounds() {

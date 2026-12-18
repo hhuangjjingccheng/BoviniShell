@@ -297,12 +297,33 @@ public class SftpPanelWrapper extends RoundedCardPanel implements ThemeRefreshab
             updateSftpView(null);
             return;
         }
+        TerminalTab activeTab = terminalAreaController.getActiveTab();
+        if (activeTab != null) {
+            updateSftpView(activeTab.getId());
+            return;
+        }
         SwingTerminalPanel currentPanel = terminalAreaController.getSessionManager().getCurrentTerminalPanel();
         if (currentPanel != null) {
             TerminalTab tab = terminalAreaController.getModel().getTabByPanel(currentPanel);
             updateSftpView(tab != null ? tab.getId() : null);
         } else {
             updateSftpView(null);
+        }
+    }
+
+    /**
+     * 获取当前远程 SFTP 视图已打开的目录路径（供远程桌面拖拽上传优先落盘至当前浏览目录）。
+     */
+    public String getCurrentRemotePath() {
+        return currentRemoteWidget != null ? currentRemoteWidget.getCurrentPath() : null;
+    }
+
+    /**
+     * 若当前远程 SFTP 面板正绑定到指定 {@link SshService}，则刷新远程文件列表。
+     */
+    public void refreshIfBoundTo(SshService sshService) {
+        if (sshService != null && currentRemoteWidget != null && currentRemoteWidget.getSshService() == sshService) {
+            SwingUtilities.invokeLater(currentRemoteWidget::refresh);
         }
     }
 

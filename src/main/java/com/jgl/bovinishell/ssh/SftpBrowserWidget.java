@@ -640,7 +640,9 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         }
 
         final long generation = loadGeneration.incrementAndGet();
-        sftpService.canonicalPath(path)
+        String requestedPath = normalizeRemotePath(path);
+        sftpService.canonicalPath(requestedPath)
+                .thenApply(SftpBrowserWidget::normalizeRemotePath)
                 .thenCompose(resolvedPath -> sftpService.listDir(resolvedPath)
                         .thenAccept(files -> {
                             if (generation != loadGeneration.get()) {
@@ -656,7 +658,7 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
                                 if (".".equals(name)) {
                                     continue;
                                 }
-                                if ("..".equals(name) && "/".equals(resolvedPath)) {
+                                if ("..".equals(name) && ("/".equals(resolvedPath) || resolvedPath.matches("^/[A-Za-z]:/$"))) {
                                     continue;
                                 }
                                 sortedFiles.add(item);
@@ -769,11 +771,54 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
         return null;
     }
 
-    public String resolveRemotePath(String parent, String name) {
+    /**
+     * 规范化远程路径，同时兼容 POSIX ({@code /home/user}) 与 Windows OpenSSH SFTP 路径 ({@code /C:/Users/MacUser}、{@code C:\Users})。
+     */
+    public static String normalizeRemotePath(String path) {
+        if (path == null || path.isBlank()) {
+            return ".";
+        }
+        String normalized = path.trim().replace('\\', '/');
+        if (normalized.length() >= 2 && Character.isLetter(normalized.charAt(0)) && normalized.charAt(1) == ':') {
+            normalized = "/" + normalized;
+        }
+        while (normalized.contains("//")) {
+            normalized = normalized.replace("//", "/");
+        }
+        if (normalized.matches("^/[A-Za-z]:$")) {
+            return normalized + "/";
+        }
+        if (normalized.length() > 1 && normalized.endsWith("/") && !normalized.matches("^/[A-Za-z]:/$")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    /**
+     * 计算远程路径的上级目录（正确处理 POSIX 根目录 {@code /} 与 Windows OpenSSH 盘符根目录 {@code /C:/}）。
+     */
+    public static String resolveParentPath(String path) {
+        String norm = normalizeRemotePath(path);
+        if (".".equals(norm) || "/".equals(norm)) {
+            return norm;
+        }
+        if (norm.matches("^/[A-Za-z]:/$")) {
+            return norm;
+        }
+        int lastSlash = norm.lastIndexOf('/');
+        if (lastSlash <= 0) {
+            return "/";
+        }
+        String parent = norm.substring(0, lastSlash);
+        return parent.matches("^/[A-Za-z]:$") ? parent + "/" : parent;
+    }
+
+    public static String resolveRemotePath(String parent, String name) {
         if (parent == null || parent.isEmpty() || ".".equals(parent)) {
             return name;
         }
-        return parent.endsWith("/") ? parent + name : parent + "/" + name;
+        String normParent = normalizeRemotePath(parent);
+        return normParent.endsWith("/") ? normParent + name : normParent + "/" + name;
     }
 
     private void navigateTo(String name) {
@@ -782,9 +827,8 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
     }
 
     private void goBack() {
-        if (!currentPath.equals(".") && !currentPath.equals("/")) {
-            int lastSlash = currentPath.lastIndexOf('/');
-            String parentPath = lastSlash > 0 ? currentPath.substring(0, lastSlash) : "/";
+        String parentPath = resolveParentPath(currentPath);
+        if (!parentPath.equals(normalizeRemotePath(currentPath))) {
             loadDirectory(parentPath);
         }
     }

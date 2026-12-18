@@ -8,12 +8,16 @@ import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.MountSftpEvent;
+import com.jgl.bovinishell.remotedesktop.CompanionSftpConnector;
+import com.jgl.bovinishell.remotedesktop.CompanionSftpConnector.CompanionSftpResult;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.ManagedRdpSession;
 import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.remotedesktop.vnc.VncKeysymMapper;
 import com.jgl.bovinishell.repository.SessionRepository;
+import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -33,18 +37,22 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
+import javax.swing.TransferHandler;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Desktop;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -57,6 +65,7 @@ import java.awt.RenderingHints;
 import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.Transferable;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.InputEvent;
@@ -66,11 +75,15 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
+import java.io.File;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -78,6 +91,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * 统一远程图形桌面工作台组件 (RemoteDesktopPanel)。
@@ -97,6 +111,9 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
     private volatile RfbVncClient vncClient;
     private volatile ManagedRdpSession rdpSession;
+    private volatile SshService companionSshService;
+    private volatile SessionConfig companionSshConfig;
+    private volatile String companionSftpFailureReason;
     private volatile boolean rdpInErrorState;
     private volatile boolean scaleFit;
     private volatile boolean viewOnly;
@@ -104,6 +121,10 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
     private Consumer<Boolean> connectionStateListener;
     private Runnable onReconnectRequested;
+    private Consumer<SshService> companionSftpReadyListener;
+    private Supplier<String> remoteUploadDirSupplier;
+    private Consumer<SshService> onRemoteUploadCompleted;
+    private CompanionSftpConnector companionSftpConnector = new CompanionSftpConnector();
 
     // 顶部控制条组件
     private JPanel toolbarPanel;
@@ -129,7 +150,9 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     private JLabel rdpTitleLabel;
     private JLabel rdpEndpointLabel;
     private JTextArea rdpDescArea;
+    private JTextArea rdpDropHintArea;
     private JButton rdpRelaunchButton;
+    private JButton rdpOpenSharedDriveButton;
 
     public RemoteDesktopPanel(SessionConfig config) {
         super(new BorderLayout());
@@ -228,13 +251,25 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpDescArea.setAlignmentX(LEFT_ALIGNMENT);
         rdpDescArea.setText(formatRdpDescription(initialEndpoint, initialTunnelStatus));
 
+        rdpDropHintArea = new WrappingDescArea(480);
+        rdpDropHintArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+        rdpDropHintArea.setAlignmentX(LEFT_ALIGNMENT);
+        rdpDropHintArea.setText(I18nUtils.getString(I18nKeys.DESKTOP_RDP_DROP_HINT));
+
         rdpRelaunchButton = new JButton(
                 I18nUtils.getString(I18nKeys.DESKTOP_RDP_BTN_RELAUNCH),
                 AppIcons.PLAY.get(AppIcons.SIZE_SMALL)
         );
         rdpRelaunchButton.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
         rdpRelaunchButton.setFocusable(false);
-        rdpRelaunchButton.setAlignmentX(LEFT_ALIGNMENT);
+
+        rdpOpenSharedDriveButton = new JButton(
+                I18nUtils.getString(I18nKeys.DESKTOP_RDP_SHARED_BTN),
+                AppIcons.FOLDER.get(AppIcons.SIZE_SMALL)
+        );
+        rdpOpenSharedDriveButton.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        rdpOpenSharedDriveButton.setFocusable(false);
+        rdpOpenSharedDriveButton.setVisible(config.isRdpSharedDriveEnabled());
     }
 
     private void initLayout() {
@@ -257,8 +292,17 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpStatusCard.add(rdpEndpointLabel);
         rdpStatusCard.add(Box.createVerticalStrut(10));
         rdpStatusCard.add(rdpDescArea);
-        rdpStatusCard.add(Box.createVerticalStrut(18));
-        rdpStatusCard.add(rdpRelaunchButton);
+        rdpStatusCard.add(Box.createVerticalStrut(8));
+        rdpStatusCard.add(rdpDropHintArea);
+        rdpStatusCard.add(Box.createVerticalStrut(16));
+        JPanel rdpActionRow = new JPanel();
+        rdpActionRow.setLayout(new BoxLayout(rdpActionRow, BoxLayout.X_AXIS));
+        rdpActionRow.setOpaque(false);
+        rdpActionRow.setAlignmentX(LEFT_ALIGNMENT);
+        rdpActionRow.add(rdpRelaunchButton);
+        rdpActionRow.add(Box.createHorizontalStrut(8));
+        rdpActionRow.add(rdpOpenSharedDriveButton);
+        rdpStatusCard.add(rdpActionRow);
         rdpContainerPanel.add(rdpStatusCard);
 
         centerCardPanel.add(vncScrollPane, CARD_VNC);
@@ -267,6 +311,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
         add(toolbarPanel, BorderLayout.NORTH);
         add(centerCardPanel, BorderLayout.CENTER);
+        installFileDropTransferHandlers();
     }
 
     private void initEvents() {
@@ -302,12 +347,9 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
         screenshotButton.addActionListener(e -> captureVncScreenshot());
 
-        sftpButton.addActionListener(e -> {
-            SshService ssh = getTunnelSshService();
-            if (ssh != null && ssh.isConnected()) {
-                EventBusManager.post(new MountSftpEvent(ssh));
-            }
-        });
+        sftpButton.addActionListener(e -> handleMountSftpClicked());
+
+        rdpOpenSharedDriveButton.addActionListener(e -> openSharedDriveFolder());
 
         reconnectButton.addActionListener(e -> {
             if (onReconnectRequested != null) {
@@ -354,6 +396,24 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
     public void setOnReconnectRequested(Runnable onReconnectRequested) {
         this.onReconnectRequested = onReconnectRequested;
+    }
+
+    public void setCompanionSftpReadyListener(Consumer<SshService> companionSftpReadyListener) {
+        this.companionSftpReadyListener = companionSftpReadyListener;
+    }
+
+    public void setRemoteUploadDirSupplier(Supplier<String> remoteUploadDirSupplier) {
+        this.remoteUploadDirSupplier = remoteUploadDirSupplier;
+    }
+
+    public void setOnRemoteUploadCompleted(Consumer<SshService> onRemoteUploadCompleted) {
+        this.onRemoteUploadCompleted = onRemoteUploadCompleted;
+    }
+
+    public void setCompanionSftpConnector(CompanionSftpConnector connector) {
+        if (connector != null) {
+            this.companionSftpConnector = connector;
+        }
     }
 
     /**
@@ -474,6 +534,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             vncCanvasPanel.repaint();
             vncCanvasPanel.requestFocusInWindow();
         });
+        connectCompanionSftpAsync();
     }
 
     private void connectRdpInternal() {
@@ -508,6 +569,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             rdpTitleLabel.setForeground(ThemeUtils.isDark() ? new Color(0xEC, 0xEF, 0xF4) : new Color(0x1E, 0x1F, 0x22));
             rdpEndpointLabel.setText(endpointSummary);
             rdpDescArea.setText(formatRdpDescription(endpointSummary, tunnelStatus));
+            rdpOpenSharedDriveButton.setVisible(config.isRdpSharedDriveEnabled());
             rdpStatusCard.revalidate();
             rdpStatusCard.repaint();
         });
@@ -515,6 +577,300 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 I18nUtils.getString(I18nKeys.DESKTOP_STATUS_CONNECTED, config.getDisplayName(), resLabel),
                 true
         );
+        connectCompanionSftpAsync();
+    }
+
+    /**
+     * 在后台虚拟线程异步建立指向目标 RDP/VNC 主机的伴生 SFTP 通道（绝不阻塞桌面建连，也不阻塞 Swing EDT）。
+     */
+    private void connectCompanionSftpAsync() {
+        AppExecutors.virtualIo().execute(() -> {
+            if (closed.get()) {
+                return;
+            }
+            SessionConfig snapshot = this.config;
+            CompanionSftpResult result = companionSftpConnector.connect(snapshot);
+            if (closed.get()) {
+                if (result.sshService() != null) {
+                    result.sshService().disconnect();
+                }
+                return;
+            }
+            this.companionSshConfig = result.effectiveSshConfig();
+            if (result.connected() && result.sshService() != null) {
+                SshService old = this.companionSshService;
+                this.companionSshService = result.sshService();
+                this.companionSftpFailureReason = null;
+                if (old != null && old != result.sshService()) {
+                    old.disconnect();
+                }
+                SwingUtilities.invokeLater(() -> sftpButton.setEnabled(true));
+                Consumer<SshService> listener = this.companionSftpReadyListener;
+                if (listener != null) {
+                    listener.accept(result.sshService());
+                }
+            } else {
+                this.companionSftpFailureReason = result.failureReason();
+                SwingUtilities.invokeLater(() -> sftpButton.setEnabled(isConnected()));
+            }
+        });
+    }
+
+    private void handleMountSftpClicked() {
+        SshService ssh = getEffectiveSshService();
+        if (ssh != null && ssh.isConnected()) {
+            Consumer<SshService> listener = this.companionSftpReadyListener;
+            if (listener != null) {
+                listener.accept(ssh);
+            }
+            EventBusManager.post(new MountSftpEvent(ssh));
+            return;
+        }
+        // 未就绪时先后台重探一次；若仍不可达则给出清晰引导（Windows OpenSSH 开启命令 / VNC 伴生 SSH 绑定提示）
+        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.DESKTOP_SFTP_COMPANION_CONNECTING), ToastType.INFO);
+        AppExecutors.virtualIo().execute(() -> {
+            CompanionSftpResult result = companionSftpConnector.connect(this.config);
+            if (closed.get()) {
+                if (result.sshService() != null) {
+                    result.sshService().disconnect();
+                }
+                return;
+            }
+            this.companionSshConfig = result.effectiveSshConfig();
+            if (result.connected() && result.sshService() != null) {
+                SshService old = this.companionSshService;
+                this.companionSshService = result.sshService();
+                this.companionSftpFailureReason = null;
+                if (old != null && old != result.sshService()) {
+                    old.disconnect();
+                }
+                Consumer<SshService> listener = this.companionSftpReadyListener;
+                if (listener != null) {
+                    listener.accept(result.sshService());
+                }
+                EventBusManager.post(new MountSftpEvent(result.sshService()));
+                String host = result.effectiveSshConfig() != null ? result.effectiveSshConfig().getHost() : config.getHost();
+                int port = result.effectiveSshConfig() != null ? result.effectiveSshConfig().getPort() : config.getCompanionSshPort();
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                        this,
+                        I18nUtils.getString(I18nKeys.DESKTOP_SFTP_COMPANION_READY, host, port),
+                        ToastType.SUCCESS
+                ));
+            } else {
+                this.companionSftpFailureReason = result.failureReason();
+                String host = result.effectiveSshConfig() != null ? result.effectiveSshConfig().getHost() : config.getHost();
+                int port = result.effectiveSshConfig() != null ? result.effectiveSshConfig().getPort() : config.getCompanionSshPort();
+                String reason = result.failureReason() != null ? result.failureReason() : "Connection refused";
+                SwingUtilities.invokeLater(() -> {
+                    String msg = I18nUtils.getString(I18nKeys.DESKTOP_SFTP_WINDOWS_HINT_BODY, host, port, reason);
+                    JOptionPane.showMessageDialog(
+                            SwingUtilities.getWindowAncestor(this),
+                            msg,
+                            I18nUtils.getString(I18nKeys.DESKTOP_SFTP_WINDOWS_HINT_TITLE),
+                            JOptionPane.INFORMATION_MESSAGE
+                    );
+                });
+            }
+        });
+    }
+
+    private void openSharedDriveFolder() {
+        AppExecutors.virtualIo().execute(() -> {
+            Path dir = NativeRdpSessionLauncher.resolveRdpSharedDriveDir(this.config, true);
+            if (dir == null) {
+                return;
+            }
+            try {
+                if (Desktop.isDesktopSupported()) {
+                    Desktop.getDesktop().open(dir.toFile());
+                }
+            } catch (Exception ex) {
+                log.warn("Failed to open RDP shared drive folder {}: {}", dir, ex.getMessage());
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, dir.toString(), ToastType.INFO));
+            }
+        });
+    }
+
+    /**
+     * 为 RDP 托管卡片与 VNC 图形画布统一安装文件/文件夹/压缩包拖拽上传处理器。
+     */
+    private void installFileDropTransferHandlers() {
+        TransferHandler dropHandler = new RemoteDesktopDropHandler();
+        setTransferHandler(dropHandler);
+        centerCardPanel.setTransferHandler(dropHandler);
+        vncCanvasPanel.setTransferHandler(dropHandler);
+        vncScrollPane.setTransferHandler(dropHandler);
+        vncScrollPane.getViewport().setTransferHandler(dropHandler);
+        rdpContainerPanel.setTransferHandler(dropHandler);
+        rdpStatusCard.setTransferHandler(dropHandler);
+        rdpDescArea.setTransferHandler(dropHandler);
+        rdpDropHintArea.setTransferHandler(dropHandler);
+    }
+
+    /**
+     * 处理拖拽入远程桌面面板的本地文件、文件夹与压缩包（优先经由伴生 SFTP 异步上传；RDP 无 SSH 时自动降级同步至共享盘）。
+     */
+    public boolean handleDroppedFiles(List<File> files) {
+        if (files == null || files.isEmpty() || closed.get()) {
+            return false;
+        }
+        List<File> nonNullFiles = files.stream().filter(Objects::nonNull).toList();
+        if (nonNullFiles.isEmpty()) {
+            return false;
+        }
+        Supplier<String> dirSupplier = this.remoteUploadDirSupplier;
+        String preferredRemoteDir = dirSupplier != null ? dirSupplier.get() : null;
+        AppExecutors.virtualIo().execute(() -> {
+            List<File> validFiles = nonNullFiles.stream().filter(File::exists).toList();
+            if (validFiles.isEmpty()) {
+                return;
+            }
+            SshService ssh = getEffectiveSshService();
+            if (ssh != null && ssh.isConnected()) {
+                uploadDroppedViaSftp(ssh, validFiles, preferredRemoteDir);
+                return;
+            }
+            if (config.isRdp() && config.isRdpSharedDriveEnabled()) {
+                copyDroppedToRdpSharedDrive(validFiles);
+                return;
+            }
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_SFTP_DROP_NO_CHANNEL),
+                    ToastType.WARNING
+            ));
+        });
+        return true;
+    }
+
+    private void uploadDroppedViaSftp(SshService ssh, List<File> files, String preferredRemoteDir) {
+        SftpServiceImpl sftpService = new SftpServiceImpl(ssh);
+        try {
+            String targetDir = preferredRemoteDir;
+            if (targetDir == null || targetDir.isBlank()) {
+                targetDir = SftpBrowserWidget.normalizeRemotePath(sftpService.canonicalPath(".").join());
+            } else {
+                targetDir = SftpBrowserWidget.normalizeRemotePath(targetDir);
+            }
+            String finalTargetDir = targetDir;
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_SFTP_DROP_UPLOADING, files.size(), finalTargetDir),
+                    ToastType.INFO
+            ));
+            sftpService.uploadFiles(files, finalTargetDir).join();
+            Consumer<SshService> completedCb = this.onRemoteUploadCompleted;
+            if (completedCb != null) {
+                completedCb.accept(ssh);
+            }
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_SFTP_DROP_DONE, files.size(), finalTargetDir),
+                    ToastType.SUCCESS
+            ));
+        } catch (Exception ex) {
+            Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
+            String msg = cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName();
+            log.warn("Remote desktop SFTP drag-and-drop upload failed: {}", msg);
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_SFTP_DROP_FAILED, msg),
+                    ToastType.ERROR
+            ));
+        }
+    }
+
+    private void copyDroppedToRdpSharedDrive(List<File> files) {
+        Path sharedDir = NativeRdpSessionLauncher.resolveRdpSharedDriveDir(this.config, true);
+        if (sharedDir == null) {
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_SFTP_DROP_NO_CHANNEL),
+                    ToastType.WARNING
+            ));
+            return;
+        }
+        try {
+            int copied = NativeRdpSessionLauncher.copyItemsToSharedDrive(files, sharedDir);
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_RDP_SHARED_COPIED, copied, sharedDir.toString()),
+                    ToastType.SUCCESS
+            ));
+        } catch (Exception ex) {
+            String msg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+            log.warn("Copying dropped items to RDP shared drive failed: {}", msg);
+            SwingUtilities.invokeLater(() -> ToastUtils.showToast(
+                    this,
+                    I18nUtils.getString(I18nKeys.DESKTOP_RDP_SHARED_COPY_FAILED, msg),
+                    ToastType.ERROR
+            ));
+        }
+    }
+
+    private final class RemoteDesktopDropHandler extends TransferHandler {
+        @Override
+        public boolean canImport(TransferSupport support) {
+            if (!support.isDrop()) {
+                return false;
+            }
+            return support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)
+                    || support.isDataFlavorSupported(DataFlavor.stringFlavor);
+        }
+
+        @Override
+        public boolean importData(TransferSupport support) {
+            if (!canImport(support)) {
+                return false;
+            }
+            List<File> dropped = extractDroppedFiles(support.getTransferable());
+            return handleDroppedFiles(dropped);
+        }
+    }
+
+    public static List<File> extractDroppedFiles(Transferable transferable) {
+        if (transferable == null) {
+            return List.of();
+        }
+        try {
+            if (transferable.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+                Object data = transferable.getTransferData(DataFlavor.javaFileListFlavor);
+                if (data instanceof List<?> rawList) {
+                    return rawList.stream()
+                            .filter(File.class::isInstance)
+                            .map(File.class::cast)
+                            .toList();
+                }
+            }
+            if (transferable.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+                Object strObj = transferable.getTransferData(DataFlavor.stringFlavor);
+                if (strObj instanceof String text) {
+                    List<File> parsed = new ArrayList<>();
+                    for (String line : text.split("\\r?\\n")) {
+                        String trimmed = line.trim();
+                        if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                            continue;
+                        }
+                        if (trimmed.startsWith("file:")) {
+                            try {
+                                parsed.add(new File(new URI(trimmed)));
+                            } catch (Exception ignoredUri) {
+                                log.debug("Skipping malformed file URI in drop payload: {}", trimmed);
+                            }
+                        } else {
+                            File candidate = new File(trimmed);
+                            if (candidate.exists()) {
+                                parsed.add(candidate);
+                            }
+                        }
+                    }
+                    return parsed;
+                }
+            }
+        } catch (Exception ex) {
+            log.debug("Extracting dropped files failed: {}", ex.getMessage());
+        }
+        return List.of();
     }
 
     private void showRdpErrorOnEdt(String friendlyMsg) {
@@ -551,8 +907,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     private void updateStatusOnEdt(String text, boolean isConnected) {
         SwingUtilities.invokeLater(() -> {
             statusLabel.setText(text);
-            SshService jumpSsh = getTunnelSshService();
-            sftpButton.setEnabled(jumpSsh != null && jumpSsh.isConnected());
+            sftpButton.setEnabled(isConnected || getEffectiveSshService() != null);
             if (connectionStateListener != null) {
                 connectionStateListener.accept(isConnected);
             }
@@ -633,6 +988,25 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         return vc != null && vc.isConnected();
     }
 
+    /**
+     * 获取当前远程桌面会话可用的远程 SFTP SSH 通道：优先返回目标主机伴生 {@link SshService}，未就绪时回退跳板隧道 SSH。
+     */
+    public SshService getEffectiveSshService() {
+        SshService companion = this.companionSshService;
+        if (companion != null && companion.isConnected()) {
+            return companion;
+        }
+        return getTunnelSshService();
+    }
+
+    public SshService getCompanionSshService() {
+        return companionSshService;
+    }
+
+    public String getCompanionSftpFailureReason() {
+        return companionSftpFailureReason;
+    }
+
     public SshService getTunnelSshService() {
         if (config.isRdp()) {
             ManagedRdpSession rs = rdpSession;
@@ -673,20 +1047,36 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         rdpContainerPanel.setBackground(bg);
         rdpTitleLabel.setForeground(rdpInErrorState ? ThemeUtils.getDangerColor() : fg);
         rdpEndpointLabel.setForeground(accent);
-        rdpDescArea.setForeground(isDark ? new Color(0xA8, 0xB0, 0xBD) : new Color(0x55, 0x5D, 0x6B));
+        Color mutedDesc = isDark ? new Color(0xA8, 0xB0, 0xBD) : new Color(0x55, 0x5D, 0x6B);
+        rdpDescArea.setForeground(mutedDesc);
+        if (rdpDropHintArea != null) {
+            rdpDropHintArea.setForeground(mutedDesc);
+        }
         repaint();
     }
 
     private void closeActiveResourcesOnly() {
+        SshService companion = this.companionSshService;
+        this.companionSshService = null;
         RfbVncClient vc = this.vncClient;
         this.vncClient = null;
-        if (vc != null) {
-            vc.close();
-        }
         ManagedRdpSession rs = this.rdpSession;
         this.rdpSession = null;
-        if (rs != null) {
-            rs.close();
+        Runnable teardown = () -> {
+            if (companion != null) {
+                companion.disconnect();
+            }
+            if (vc != null) {
+                vc.close();
+            }
+            if (rs != null) {
+                rs.close();
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            AppExecutors.virtualIo().execute(teardown);
+        } else {
+            teardown.run();
         }
     }
 

@@ -131,6 +131,10 @@ public class SessionConfig {
     private boolean remoteDesktopClipboardSync = true;
     private String rdpDomain = "";
     private String rdpResolution = "1600x1080";
+    private String companionSshSessionId = "";
+    private int companionSshPort = 22;
+    private boolean rdpSharedDriveEnabled = true;
+    private String rdpSharedDrivePath = "";
 
     /**
      * 无参构造函数（Jackson 反序列化时必须有此构造函数）。
@@ -511,6 +515,55 @@ public class SessionConfig {
     }
 
     /**
+     * 获取 VNC/RDP 会话可选绑定的伴生 SSH 会话 ID（为空时自动按当前主机与凭据推导 SSH 22 端口）。
+     */
+    public String getCompanionSshSessionId() {
+        return companionSshSessionId != null ? companionSshSessionId.trim() : "";
+    }
+
+    public void setCompanionSshSessionId(String companionSshSessionId) {
+        this.companionSshSessionId = companionSshSessionId != null ? companionSshSessionId.trim() : "";
+    }
+
+    public boolean hasCompanionSshSession() {
+        return !getCompanionSshSessionId().isEmpty();
+    }
+
+    /**
+     * 获取 VNC/RDP 伴生 SFTP 自动探测使用的 SSH 端口（默认 22，范围 1~65535）。
+     */
+    public int getCompanionSshPort() {
+        return (companionSshPort >= 1 && companionSshPort <= 65535) ? companionSshPort : 22;
+    }
+
+    public void setCompanionSshPort(int companionSshPort) {
+        this.companionSshPort = (companionSshPort >= 1 && companionSshPort <= 65535) ? companionSshPort : 22;
+    }
+
+    /**
+     * 是否在原生 RDP 会话中自动挂载本地共享驱动器（RDPDR {@code /drive:BoviniShare,<path>}），
+     * 即使目标 Windows 未开启 OpenSSH 也可实现零依赖文件/文件夹/压缩包双向互传。
+     */
+    public boolean isRdpSharedDriveEnabled() {
+        return rdpSharedDriveEnabled;
+    }
+
+    public void setRdpSharedDriveEnabled(boolean rdpSharedDriveEnabled) {
+        this.rdpSharedDriveEnabled = rdpSharedDriveEnabled;
+    }
+
+    /**
+     * 获取 RDP 共享盘自定义本地目录（为空时自动使用 {@code ~/Desktop/BoviniShellShare}）。
+     */
+    public String getRdpSharedDrivePath() {
+        return rdpSharedDrivePath != null ? rdpSharedDrivePath.trim() : "";
+    }
+
+    public void setRdpSharedDrivePath(String rdpSharedDrivePath) {
+        this.rdpSharedDrivePath = rdpSharedDrivePath != null ? rdpSharedDrivePath.trim() : "";
+    }
+
+    /**
      * 获取跳板机（ProxyJump）会话 ID
      */
     public String getJumpSessionId() {
@@ -755,6 +808,10 @@ public class SessionConfig {
         clone.remoteDesktopClipboardSync = this.remoteDesktopClipboardSync;
         clone.rdpDomain = this.rdpDomain;
         clone.rdpResolution = this.rdpResolution;
+        clone.companionSshSessionId = this.companionSshSessionId;
+        clone.companionSshPort = this.companionSshPort;
+        clone.rdpSharedDriveEnabled = this.rdpSharedDriveEnabled;
+        clone.rdpSharedDrivePath = this.rdpSharedDrivePath;
         return clone;
     }
 
@@ -811,6 +868,10 @@ public class SessionConfig {
         this.remoteDesktopClipboardSync = source.remoteDesktopClipboardSync;
         this.rdpDomain = source.rdpDomain;
         this.rdpResolution = source.rdpResolution;
+        this.companionSshSessionId = source.companionSshSessionId;
+        this.companionSshPort = source.companionSshPort;
+        this.rdpSharedDriveEnabled = source.rdpSharedDriveEnabled;
+        this.rdpSharedDrivePath = source.rdpSharedDrivePath;
     }
 
     /**

@@ -118,6 +118,12 @@ public class NewSessionDialog extends JDialog {
     private DropdownSelectButton<String> desktopResolutionSelectBtn;
     private JLabel lblRdpDomain;
     private JTextField rdpDomainField;
+    private JLabel lblCompanionSsh;
+    private DropdownSelectButton<String> companionSshSelectBtn;
+    private JLabel lblCompanionSshPort;
+    private JTextField companionSshPortField;
+    private JLabel lblRdpSharedDrive;
+    private JCheckBox rdpSharedDriveCheckBox;
     private RoundedCardPanel rdpClientHintPanel;
     private JTextArea rdpClientHintArea;
 
@@ -649,6 +655,63 @@ public class NewSessionDialog extends JDialog {
         desktopColorDepthSelectBtn.applyInputFieldStyle();
         formPanel.add(desktopColorDepthSelectBtn, gbc_desktopDepthBox);
 
+        // 伴生 SFTP 通道（VNC / RDP 共用：自动复用目标主机 SSH，或绑定已保存 SSH 会话）
+        GridBagConstraints gbc_lblCompanionSsh = new GridBagConstraints();
+        gbc_lblCompanionSsh.insets = new Insets(4, 6, 4, 6);
+        gbc_lblCompanionSsh.gridx = 0;
+        gbc_lblCompanionSsh.gridy = 20;
+        gbc_lblCompanionSsh.anchor = GridBagConstraints.WEST;
+        lblCompanionSsh = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COMPANION_SSH));
+        formPanel.add(lblCompanionSsh, gbc_lblCompanionSsh);
+
+        GridBagConstraints gbc_companionSsh = new GridBagConstraints();
+        gbc_companionSsh.insets = new Insets(4, 6, 4, 6);
+        gbc_companionSsh.fill = GridBagConstraints.HORIZONTAL;
+        gbc_companionSsh.weightx = 1.0;
+        gbc_companionSsh.gridx = 1;
+        gbc_companionSsh.gridy = 20;
+        companionSshSelectBtn = new DropdownSelectButton<>();
+        companionSshSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
+        companionSshSelectBtn.applyInputFieldStyle();
+        formPanel.add(companionSshSelectBtn, gbc_companionSsh);
+
+        GridBagConstraints gbc_lblCompanionPort = new GridBagConstraints();
+        gbc_lblCompanionPort.insets = new Insets(4, 6, 4, 6);
+        gbc_lblCompanionPort.gridx = 0;
+        gbc_lblCompanionPort.gridy = 21;
+        gbc_lblCompanionPort.anchor = GridBagConstraints.WEST;
+        lblCompanionSshPort = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COMPANION_SSH_PORT));
+        formPanel.add(lblCompanionSshPort, gbc_lblCompanionPort);
+
+        GridBagConstraints gbc_companionPort = new GridBagConstraints();
+        gbc_companionPort.insets = new Insets(4, 6, 4, 6);
+        gbc_companionPort.fill = GridBagConstraints.HORIZONTAL;
+        gbc_companionPort.weightx = 1.0;
+        gbc_companionPort.gridx = 1;
+        gbc_companionPort.gridy = 21;
+        companionSshPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT), 6);
+        formPanel.add(companionSshPortField, gbc_companionPort);
+
+        GridBagConstraints gbc_lblRdpDrive = new GridBagConstraints();
+        gbc_lblRdpDrive.insets = new Insets(4, 6, 4, 6);
+        gbc_lblRdpDrive.gridx = 0;
+        gbc_lblRdpDrive.gridy = 22;
+        gbc_lblRdpDrive.anchor = GridBagConstraints.WEST;
+        lblRdpSharedDrive = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_RDP_SHARED_DRIVE));
+        formPanel.add(lblRdpSharedDrive, gbc_lblRdpDrive);
+
+        GridBagConstraints gbc_rdpDrive = new GridBagConstraints();
+        gbc_rdpDrive.insets = new Insets(4, 6, 4, 6);
+        gbc_rdpDrive.fill = GridBagConstraints.HORIZONTAL;
+        gbc_rdpDrive.weightx = 1.0;
+        gbc_rdpDrive.gridx = 1;
+        gbc_rdpDrive.gridy = 22;
+        rdpSharedDriveCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.DESKTOP_RDP_SHARED_DRIVE_ENABLE), true);
+        rdpSharedDriveCheckBox.setOpaque(false);
+        rdpSharedDriveCheckBox.setFocusable(false);
+        rdpSharedDriveCheckBox.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+        formPanel.add(rdpSharedDriveCheckBox, gbc_rdpDrive);
+
         // RDP 原生客户端依赖说明提示栏（仅选择 RDP 远程图形桌面时显示）
         rdpClientHintPanel = new RoundedCardPanel();
         rdpClientHintPanel.setArc(8);
@@ -686,7 +749,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_rdpHint = new GridBagConstraints();
         gbc_rdpHint.insets = new Insets(8, 6, 4, 6);
         gbc_rdpHint.gridx = 0;
-        gbc_rdpHint.gridy = 20;
+        gbc_rdpHint.gridy = 23;
         gbc_rdpHint.gridwidth = 2;
         gbc_rdpHint.weightx = 1.0;
         gbc_rdpHint.fill = GridBagConstraints.HORIZONTAL;
@@ -748,27 +811,38 @@ public class NewSessionDialog extends JDialog {
             titleLabel.setText(getTitle());
         }
 
-        // 加载可选跳板机列表（排除当前自身与本地终端）
+        // 加载可选跳板机与伴生 SFTP 列表（排除当前自身与非 SSH 会话）
         jumpCandidateSessions.clear();
         jumpHostSelectBtn.addItem(I18nUtils.getString(I18nKeys.INDEX_DIALOG_JUMP_NONE));
+        companionSshSelectBtn.addItem(I18nUtils.getString(I18nKeys.DESKTOP_COMPANION_SSH_AUTO));
         SessionRepository repo = AppContext.getService(SessionRepository.class);
         List<SessionConfig> allSessions = repo != null ? repo.findAll() : List.of();
         String selfId = existingConfig != null ? existingConfig.getId() : null;
         int selectedJumpIndex = 0;
+        int selectedCompanionIndex = 0;
         String currentJumpId = existingConfig != null ? existingConfig.getJumpSessionId() : null;
+        String currentCompanionId = existingConfig != null ? existingConfig.getCompanionSshSessionId() : null;
         if (allSessions != null) {
             for (SessionConfig sc : allSessions) {
                 if (sc != null && sc.isSsh() && (selfId == null || !selfId.equals(sc.getId()))) {
                     jumpCandidateSessions.add(sc);
                     String label = sc.getDisplayName() + " (" + sc.getHost() + ":" + sc.getEffectivePort() + ")";
                     jumpHostSelectBtn.addItem(label);
+                    companionSshSelectBtn.addItem(label);
                     if (currentJumpId != null && currentJumpId.equals(sc.getId())) {
                         selectedJumpIndex = jumpCandidateSessions.size();
+                    }
+                    if (currentCompanionId != null && currentCompanionId.equals(sc.getId())) {
+                        selectedCompanionIndex = jumpCandidateSessions.size();
                     }
                 }
             }
         }
         jumpHostSelectBtn.setSelectedIndex(selectedJumpIndex);
+        companionSshSelectBtn.setSelectedIndex(selectedCompanionIndex);
+        companionSshPortField.setText(String.valueOf(existingConfig != null
+                ? existingConfig.getCompanionSshPort() : AppConstants.DEFAULT_SSH_PORT));
+        rdpSharedDriveCheckBox.setSelected(existingConfig == null || existingConfig.isRdpSharedDriveEnabled());
 
         pendingPortForwardRules.clear();
         if (existingConfig != null && existingConfig.getPortForwardRules() != null) {
@@ -925,6 +999,25 @@ public class NewSessionDialog extends JDialog {
         return null;
     }
 
+    private String getSelectedCompanionSshSessionId() {
+        if (companionSshSelectBtn == null) {
+            return "";
+        }
+        int idx = companionSshSelectBtn.getSelectedIndex();
+        if (idx > 0 && idx - 1 < jumpCandidateSessions.size()) {
+            return jumpCandidateSessions.get(idx - 1).getId();
+        }
+        return "";
+    }
+
+    private void updateCompanionSshPortVisibility(boolean isRemoteDesktop) {
+        boolean showPort = isRemoteDesktop
+                && companionSshSelectBtn != null
+                && companionSshSelectBtn.getSelectedIndex() <= 0;
+        if (lblCompanionSshPort != null) lblCompanionSshPort.setVisible(showPort);
+        if (companionSshPortField != null) companionSshPortField.setVisible(showPort);
+    }
+
     private void updateProtocolVisibility() {
         int idx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
         boolean isSsh = idx == 0;
@@ -1028,6 +1121,11 @@ public class NewSessionDialog extends JDialog {
         if (desktopResolutionSelectBtn != null) desktopResolutionSelectBtn.setVisible(isRdp);
         if (lblDesktopColorDepth != null) lblDesktopColorDepth.setVisible(isRemoteDesktop);
         if (desktopColorDepthSelectBtn != null) desktopColorDepthSelectBtn.setVisible(isRemoteDesktop);
+        if (lblCompanionSsh != null) lblCompanionSsh.setVisible(isRemoteDesktop);
+        if (companionSshSelectBtn != null) companionSshSelectBtn.setVisible(isRemoteDesktop);
+        updateCompanionSshPortVisibility(isRemoteDesktop);
+        if (lblRdpSharedDrive != null) lblRdpSharedDrive.setVisible(isRdp);
+        if (rdpSharedDriveCheckBox != null) rdpSharedDriveCheckBox.setVisible(isRdp);
         if (rdpClientHintPanel != null) rdpClientHintPanel.setVisible(isRdp);
 
         if (nameField != null) {
@@ -1067,6 +1165,16 @@ public class NewSessionDialog extends JDialog {
      */
     private void initEvents(SessionConfig existingConfig) {
         protocolSelectBtn.addActionListener(e -> updateProtocolVisibility());
+        if (companionSshSelectBtn != null) {
+            companionSshSelectBtn.addActionListener(e -> {
+                int protoIdx = protocolSelectBtn != null ? protocolSelectBtn.getSelectedIndex() : 0;
+                updateCompanionSshPortVisibility(protoIdx == 5 || protoIdx == 6);
+                if (formScrollPane != null) {
+                    formScrollPane.revalidate();
+                    formScrollPane.repaint();
+                }
+            });
+        }
 
         if (serialRefreshBtn != null) {
             serialRefreshBtn.addActionListener(e -> refreshSerialPortsList());
@@ -1736,10 +1844,33 @@ public class NewSessionDialog extends JDialog {
             config.setJumpSessionId(getSelectedJumpSessionId());
             config.setPortForwardRules(null);
             config.setRemoteDesktopColorDepth(getSelectedDesktopColorDepth());
+            String companionId = getSelectedCompanionSshSessionId();
+            config.setCompanionSshSessionId(companionId);
+            if (companionId.isEmpty()) {
+                String sshPortText = companionSshPortField != null ? companionSshPortField.getText().trim() : "";
+                if (sshPortText.isEmpty()) {
+                    config.setCompanionSshPort(AppConstants.DEFAULT_SSH_PORT);
+                } else {
+                    try {
+                        int companionPort = Integer.parseInt(sshPortText);
+                        if (companionPort < 1 || companionPort > 65535) {
+                            throw new NumberFormatException("out of range");
+                        }
+                        config.setCompanionSshPort(companionPort);
+                    } catch (NumberFormatException e) {
+                        JOptionPane.showMessageDialog(this, I18nUtils.getString(I18nKeys.INDEX_DIALOG_ERR_PORT),
+                                I18nUtils.getString(I18nKeys.COMMON_ERROR), JOptionPane.ERROR_MESSAGE);
+                        return false;
+                    }
+                }
+            } else {
+                config.setCompanionSshPort(AppConstants.DEFAULT_SSH_PORT);
+            }
             if (isRdp) {
                 config.setRdpDomain(rdpDomainField.getText().trim());
                 String res = desktopResolutionSelectBtn.getSelectedItem();
                 config.setRdpResolution(res != null ? res : "1600x1080");
+                config.setRdpSharedDriveEnabled(rdpSharedDriveCheckBox == null || rdpSharedDriveCheckBox.isSelected());
             }
         } else {
             String host = hostField.getText().trim();
