@@ -229,6 +229,13 @@ public interface I18nKeys {
     String DESKTOP_LABEL_RESOLUTION = "desktop.label.resolution";
     String DESKTOP_RDP_BTN_RELAUNCH = "desktop.rdp.btn.relaunch";
     String DESKTOP_RDP_CLIENT_HINT = "desktop.rdp.client.hint";
+    String DESKTOP_RDP_ERROR_ACCOUNT_LOCKED = "desktop.rdp.error.account_locked";
+    String DESKTOP_RDP_ERROR_CERT_MISMATCH = "desktop.rdp.error.cert_mismatch";
+    String DESKTOP_RDP_ERROR_CONNECT_FAILED = "desktop.rdp.error.connect_failed";
+    String DESKTOP_RDP_ERROR_GENERIC = "desktop.rdp.error.generic";
+    String DESKTOP_RDP_ERROR_LOGON_FAILURE = "desktop.rdp.error.logon_failure";
+    String DESKTOP_RDP_ERROR_PASSWORD_EXPIRED = "desktop.rdp.error.password_expired";
+    String DESKTOP_RDP_ERROR_TITLE = "desktop.rdp.error.title";
     String DESKTOP_RDP_EXTERNAL_DESC = "desktop.rdp.external.desc";
     String DESKTOP_RDP_EXTERNAL_TITLE = "desktop.rdp.external.title";
     String DESKTOP_RDP_NO_CLIENT_MAC = "desktop.rdp.no.client.mac";

@@ -425,6 +425,7 @@ public class NativeRdpSessionLauncher {
         private final boolean launcherShim;
         private final AtomicBoolean sessionClosed;
         private final AtomicReference<BiConsumer<Integer, String>> exitListenerRef;
+        private final AtomicReference<String> rootCauseErrorLine = new AtomicReference<>("");
         private final AtomicReference<String> lastErrorLine = new AtomicReference<>("");
         private final AtomicReference<String> lastOutputLine = new AtomicReference<>("");
         private final CountDownLatch drainFinished = new CountDownLatch(1);
@@ -456,6 +457,9 @@ public class NativeRdpSessionLauncher {
                         lastOutputLine.set(trimmed);
                         if (trimmed.contains("[ERROR]") || trimmed.contains("ERRCONNECT_")
                                 || trimmed.contains("failed") || trimmed.contains("Failed")) {
+                            if (isRootCauseErrorLine(trimmed)) {
+                                rootCauseErrorLine.compareAndSet("", trimmed);
+                            }
                             lastErrorLine.set(trimmed);
                             log.warn("RDP client [{}]: {}", sessionName, trimmed);
                         } else {
@@ -497,6 +501,10 @@ public class NativeRdpSessionLauncher {
         }
 
         String getErrorSummary() {
+            String root = rootCauseErrorLine.get();
+            if (root != null && !root.isEmpty()) {
+                return root;
+            }
             String err = lastErrorLine.get();
             if (err != null && !err.isEmpty()) {
                 return err;
@@ -504,6 +512,49 @@ public class NativeRdpSessionLauncher {
             String out = lastOutputLine.get();
             return out != null ? out : "";
         }
+
+        private static boolean isRootCauseErrorLine(String line) {
+            return line.contains("ERRCONNECT_LOGON_FAILURE")
+                    || line.contains("ERRCONNECT_AUTHENTICATION_FAILED")
+                    || line.contains("ERRCONNECT_ACCOUNT_LOCKED_OUT")
+                    || line.contains("ERRCONNECT_PASSWORD_EXPIRED")
+                    || line.contains("ERRCONNECT_PASSWORD_MUST_CHANGE")
+                    || line.contains("ERRCONNECT_ACCOUNT_DISABLED")
+                    || line.contains("ERRCONNECT_INSUFFICIENT_PRIVILEGES")
+                    || line.contains("Host key verification failed")
+                    || line.contains("ERRCONNECT_CONNECT_FAILED")
+                    || line.contains("ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED")
+                    || line.contains("ERRCONNECT_DNS_NAME_NOT_FOUND");
+        }
+    }
+
+    /**
+     * 将底层 FreeRDP / 原生客户端退出码与原始错误行翻译为面向用户的清晰双语诊断提示。
+     */
+    public static String formatProcessExitMessage(int exitCode, String rawError) {
+        String raw = rawError != null ? rawError.trim() : "";
+        if (raw.contains("ERRCONNECT_LOGON_FAILURE") || raw.contains("ERRCONNECT_AUTHENTICATION_FAILED")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_LOGON_FAILURE);
+        }
+        if (raw.contains("ERRCONNECT_ACCOUNT_LOCKED_OUT")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_ACCOUNT_LOCKED);
+        }
+        if (raw.contains("ERRCONNECT_PASSWORD_EXPIRED")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_PASSWORD_EXPIRED, "ERRCONNECT_PASSWORD_EXPIRED");
+        }
+        if (raw.contains("ERRCONNECT_PASSWORD_MUST_CHANGE")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_PASSWORD_EXPIRED, "ERRCONNECT_PASSWORD_MUST_CHANGE");
+        }
+        if (raw.contains("Host key verification failed")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_CERT_MISMATCH);
+        }
+        if (raw.contains("ERRCONNECT_CONNECT_FAILED")
+                || raw.contains("ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED")
+                || raw.contains("ERRCONNECT_DNS_NAME_NOT_FOUND")) {
+            return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_CONNECT_FAILED, raw);
+        }
+        String fallback = raw.isEmpty() ? ("exitCode=" + exitCode) : raw;
+        return I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_GENERIC, exitCode, fallback);
     }
 
     private static Process defaultStartProcess(List<String> command, Path rdpFile) throws IOException {

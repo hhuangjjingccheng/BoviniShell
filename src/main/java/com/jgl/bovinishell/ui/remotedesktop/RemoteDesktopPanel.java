@@ -4,6 +4,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.MountSftpEvent;
@@ -12,6 +13,7 @@ import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.ManagedRdpSession;
 import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.remotedesktop.vnc.VncKeysymMapper;
+import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -70,6 +72,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -89,11 +92,12 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
     private static final String CARD_RDP = "RDP";
     private static final DateTimeFormatter SCREENSHOT_TS = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    private final SessionConfig config;
+    private volatile SessionConfig config;
     private final AtomicBoolean closed = new AtomicBoolean(false);
 
     private volatile RfbVncClient vncClient;
     private volatile ManagedRdpSession rdpSession;
+    private volatile boolean rdpInErrorState;
     private volatile boolean scaleFit;
     private volatile boolean viewOnly;
     private volatile String lastSyncedClipboard = "";
@@ -314,9 +318,10 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         });
 
         rdpRelaunchButton.addActionListener(e -> AppExecutors.virtualIo().execute(() -> {
+            boolean configChanged = refreshConfigFromRepository();
             ManagedRdpSession session = rdpSession;
             try {
-                if (session != null && session.isActive()) {
+                if (!configChanged && !rdpInErrorState && session != null && session.isActive()) {
                     session.relaunchClient();
                     String resLabel = config.getRdpResolution() != null ? config.getRdpResolution() : "Fit";
                     updateStatusOnEdt(
@@ -328,7 +333,9 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 }
             } catch (Exception ex) {
                 log.warn("Failed to relaunch RDP client: {}", ex.getMessage());
-                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, ex.getMessage(), ToastType.ERROR));
+                String errMsg = ex.getMessage() != null ? ex.getMessage() : ex.getClass().getSimpleName();
+                showRdpErrorOnEdt(errMsg);
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, errMsg, ToastType.ERROR));
             }
         }));
     }
@@ -373,9 +380,43 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
 
     public CompletableFuture<Void> reconnectAsync() {
         return CompletableFuture.runAsync(() -> {
+            refreshConfigFromRepository();
             closeActiveResourcesOnly();
             connectAsync().join();
         }, AppExecutors.virtualIo());
+    }
+
+    /**
+     * 重连或重新唤起前同步 SessionRepository 中用户刚保存的最新凭据/端口/分辨率配置，
+     * 避免修改密码后点「重新唤醒原生 RDP 窗口」仍沿用旧凭据导致再次认证失败。
+     */
+    private boolean refreshConfigFromRepository() {
+        SessionConfig current = this.config;
+        if (current == null || current.getId() == null || current.getId().isBlank()) {
+            return false;
+        }
+        try {
+            SessionRepository repo = AppContext.getService(SessionRepository.class);
+            if (repo == null) {
+                return false;
+            }
+            for (SessionConfig saved : repo.findAll()) {
+                if (saved != null && current.getId().equals(saved.getId())) {
+                    SessionConfig latest = saved.copy();
+                    boolean changed = !Objects.equals(current.getHost(), latest.getHost())
+                            || current.getEffectivePort() != latest.getEffectivePort()
+                            || !Objects.equals(current.getUsername(), latest.getUsername())
+                            || !Objects.equals(current.getPassword(), latest.getPassword())
+                            || !Objects.equals(current.getRdpDomain(), latest.getRdpDomain())
+                            || !Objects.equals(current.getRdpResolution(), latest.getRdpResolution());
+                    this.config = latest;
+                    return changed;
+                }
+            }
+        } catch (Throwable t) {
+            log.debug("Refreshing latest session config skipped: {}", t.getMessage());
+        }
+        return false;
     }
 
     private void connectVncInternal() {
@@ -443,16 +484,16 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
             return;
         }
         this.rdpSession = session;
+        this.rdpInErrorState = false;
         session.setOnProcessExitListener((exitCode, detail) -> {
             if (closed.get()) {
                 return;
             }
             updateStatusOnEdt(I18nUtils.getString(I18nKeys.DESKTOP_STATUS_DISCONNECTED), false);
             if (exitCode != 0) {
-                String msg = (detail != null && !detail.isBlank())
-                        ? detail
-                        : ("RDP client exited with code " + exitCode);
-                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, msg, ToastType.ERROR));
+                String friendlyMsg = NativeRdpSessionLauncher.formatProcessExitMessage(exitCode, detail);
+                showRdpErrorOnEdt(friendlyMsg);
+                SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, friendlyMsg, ToastType.ERROR));
             }
         });
         ResolvedEndpoint ep = session.getEndpoint();
@@ -463,6 +504,8 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 ep.getJumpDisplayName() != null ? ep.getJumpDisplayName() : "SSH")
                 : I18nUtils.getString(I18nKeys.DESKTOP_RDP_TUNNEL_DIRECT);
         SwingUtilities.invokeLater(() -> {
+            rdpTitleLabel.setText(I18nUtils.getString(I18nKeys.DESKTOP_RDP_EXTERNAL_TITLE));
+            rdpTitleLabel.setForeground(ThemeUtils.isDark() ? new Color(0xEC, 0xEF, 0xF4) : new Color(0x1E, 0x1F, 0x22));
             rdpEndpointLabel.setText(endpointSummary);
             rdpDescArea.setText(formatRdpDescription(endpointSummary, tunnelStatus));
             rdpStatusCard.revalidate();
@@ -472,6 +515,17 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 I18nUtils.getString(I18nKeys.DESKTOP_STATUS_CONNECTED, config.getDisplayName(), resLabel),
                 true
         );
+    }
+
+    private void showRdpErrorOnEdt(String friendlyMsg) {
+        this.rdpInErrorState = true;
+        SwingUtilities.invokeLater(() -> {
+            rdpTitleLabel.setText(I18nUtils.getString(I18nKeys.DESKTOP_RDP_ERROR_TITLE));
+            rdpTitleLabel.setForeground(ThemeUtils.getDangerColor());
+            rdpDescArea.setText(friendlyMsg);
+            rdpStatusCard.revalidate();
+            rdpStatusCard.repaint();
+        });
     }
 
     private String formatInitialEndpoint() {
@@ -617,7 +671,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
         centerCardPanel.setBackground(bg);
         vncCanvasPanel.setBackground(new Color(0x0E, 0x10, 0x14));
         rdpContainerPanel.setBackground(bg);
-        rdpTitleLabel.setForeground(fg);
+        rdpTitleLabel.setForeground(rdpInErrorState ? ThemeUtils.getDangerColor() : fg);
         rdpEndpointLabel.setForeground(accent);
         rdpDescArea.setForeground(isDark ? new Color(0xA8, 0xB0, 0xBD) : new Color(0x55, 0x5D, 0x6B));
         repaint();

@@ -601,6 +601,29 @@ class VncRfbAndRdpTunnelTest {
         assertTrue(linuxSpec.stdinLines().stream().noneMatch(s -> s.contains("smart-sizing")));
     }
 
+    @Test
+    @DisplayName("8. 验证 FreeRDP 根因错误提取与中文/英文友好诊断提示（防止 STATE_RUN_FAILED 覆盖 ERRCONNECT_LOGON_FAILURE）")
+    void testFreeRdpRootCauseExtractionAndFriendlyDiagnostics() {
+        String logonMsg = NativeRdpSessionLauncher.formatProcessExitMessage(
+                134,
+                "[ERROR][com.freerdp.core] - [nla_recv_pdu]: ERRCONNECT_LOGON_FAILURE [0x00020014]"
+        );
+        assertTrue(logonMsg.contains("ERRCONNECT_LOGON_FAILURE"), "认证失败诊断应保留根因错误码");
+        assertTrue(logonMsg.contains("PIN") || logonMsg.contains("NLA"), "认证失败诊断应提示 PIN 码与 NLA 密码差异");
+
+        String certMsg = NativeRdpSessionLauncher.formatProcessExitMessage(
+                134,
+                "[ERROR][com.freerdp.crypto] - Host key verification failed."
+        );
+        assertTrue(certMsg.contains("freerdp/server"), "证书变更诊断应指引清理 freerdp/server 缓存");
+
+        String lockedMsg = NativeRdpSessionLauncher.formatProcessExitMessage(
+                134,
+                "[ERROR][com.freerdp.core] - ERRCONNECT_ACCOUNT_LOCKED_OUT"
+        );
+        assertTrue(lockedMsg.contains("ERRCONNECT_ACCOUNT_LOCKED_OUT"));
+    }
+
     private static void readExpectedClientHandshakeMessages(DataInputStream dis) throws Exception {
         for (int i = 0; i < 3; i++) {
             int msg = dis.readUnsignedByte();
