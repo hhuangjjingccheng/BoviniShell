@@ -77,6 +77,21 @@ public class ShellSyntaxAndFormatterTest {
     }
 
     @Test
+    @DisplayName("验证 ShellCodeFormatter 内置引擎对单行复合 Shell 命令的安全多行展开与缩进")
+    void testShellCodeFormatterExpandsDenseSingleLineCommand() {
+        String dense = "[ \"$(id -u)\" -eq 0 ] && SUDO=\"\" || SUDO=\"sudo -n\"; i=0; while true; do OUT=$($SUDO dpkg --configure -a 2>&1) && break; case \"$OUT\" in *lock*) i=$((i+1)); echo \"wait\"; sleep 5 ;; *) echo \"$OUT\"; exit 1 ;; esac; done && echo \"done\"";
+        String formatted = ShellCodeFormatter.formatWithInternalEngine(dense);
+        assertNotNull(formatted);
+        long lineCount = formatted.lines().count();
+        assertTrue(lineCount >= 8, "密集单行复合命令应被展开为清晰的多行结构，当前行数: " + lineCount);
+        assertTrue(formatted.contains("while true; do"), "while 循环头应保持完整规范");
+        assertTrue(formatted.contains("    case \"$OUT\" in"), "while 内部 case 语句应缩进 4 空格");
+        assertTrue(formatted.contains("        *lock*)"), "case 分支模式应缩进 8 空格");
+        assertTrue(formatted.contains("esac"), "case 结束符应正确闭合");
+        assertTrue(formatted.contains("done &&"), "循环结束后逻辑衔接应保持完整");
+    }
+
+    @Test
     @DisplayName("验证 JavaEnvUtils 版本号解析与当前 JVM 环境探测")
     void testJavaEnvUtilsParsingAndCurrentJvm() {
         assertEquals(21, JavaEnvUtils.parseMajorVersion("21.0.10"));

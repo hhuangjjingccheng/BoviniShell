@@ -78,7 +78,7 @@ public class PlaybookExecutionEngine {
     }
 
     /**
-     * 异步调度执行指定的自动化剧本。
+     * 异步调度执行指定的自动化剧本（默认从第 1 步开始）。
      *
      * @param playbook 剧本实体
      * @param runner   命令执行器
@@ -86,6 +86,19 @@ public class PlaybookExecutionEngine {
      * @return 包含剧本最终执行结果（是否全量成功）的 CompletableFuture
      */
     public CompletableFuture<Boolean> executeAsync(Playbook playbook, CommandRunner runner, PlaybookExecutionListener listener) {
+        return executeAsync(playbook, 0, runner, listener);
+    }
+
+    /**
+     * 异步调度执行指定的自动化剧本，支持指定起始步骤索引（0-based）。
+     *
+     * @param playbook       剧本实体
+     * @param startStepIndex 起始步骤索引（0-based，自动钳制在有效步骤范围内）
+     * @param runner         命令执行器
+     * @param listener       状态回调监听器
+     * @return 包含剧本最终执行结果（是否全量成功）的 CompletableFuture
+     */
+    public CompletableFuture<Boolean> executeAsync(Playbook playbook, int startStepIndex, CommandRunner runner, PlaybookExecutionListener listener) {
         Objects.requireNonNull(playbook, "playbook 不能为空");
         Objects.requireNonNull(runner, "runner 不能为空");
 
@@ -96,6 +109,7 @@ public class PlaybookExecutionEngine {
             long startTime = System.currentTimeMillis();
             var steps = playbook.getSteps();
             int totalSteps = steps.size();
+            int effectiveStartIndex = totalSteps > 0 ? Math.clamp(startStepIndex, 0, totalSteps - 1) : 0;
 
             if (listener != null) {
                 listener.onPlaybookStart(playbook, totalSteps);
@@ -103,7 +117,7 @@ public class PlaybookExecutionEngine {
 
             boolean allPassed = true;
 
-            for (int i = 0; i < totalSteps; i++) {
+            for (int i = effectiveStartIndex; i < totalSteps; i++) {
                 // 检查用户是否主动停止/取消
                 if (Boolean.TRUE.equals(activeCancellations.get(executionId))) {
                     if (listener != null) {

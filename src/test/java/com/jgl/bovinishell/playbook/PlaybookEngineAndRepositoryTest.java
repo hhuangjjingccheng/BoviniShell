@@ -235,6 +235,11 @@ class PlaybookEngineAndRepositoryTest {
         assertNotNull(panel.getSplitPane().getTopComponent(), "分割面板上半部应挂载步骤表与操作区");
         assertNotNull(panel.getSplitPane().getBottomComponent(), "分割面板下半部应挂载执行日志监视区");
         assertEquals(panel.getWidth(), panel.getSplitPane().getWidth(), "分割面板应充满整个容器宽度，确保分割线左右均贯通到达边缘");
+        assertEquals(0.50, panel.getSplitPane().getResizeWeight(), 0.01, "默认上下分割权重应为各占 50%");
+        int topH = panel.getSplitPane().getTopComponent().getHeight();
+        int bottomH = panel.getSplitPane().getBottomComponent().getHeight();
+        assertTrue(Math.abs(topH - bottomH) <= 12,
+                "默认布局下上下区域高度应近似各占 50%，实际 top=" + topH + ", bottom=" + bottomH);
     }
 
     private <T extends Component> List<T> findComponents(Container root, Class<T> clazz) {

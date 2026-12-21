@@ -6,6 +6,7 @@ import com.jgl.bovinishell.playbook.Playbook;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.ui.PlaybookPanel;
+import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
@@ -51,6 +52,22 @@ public class PlaybookStepEditDialogTest {
                     JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
                     assertNotNull(cmdArea);
                     assertEquals("lscpu | head -n 15 || top -bn1 | head -n 15", cmdArea.getText());
+                    assertEquals(Boolean.TRUE, cmdArea.getClientProperty(FallbackTextAreaUI.PROPERTY_SYNTAX_SHELL),
+                            "执行命令编辑区应启用 Shell 语法高亮");
+
+                    JScrollPane cmdScroll = findFieldComponent(dialog, "commandScrollPane", JScrollPane.class);
+                    assertNotNull(cmdScroll);
+                    assertNotNull(cmdScroll.getRowHeader(), "执行命令编辑区应挂载行号边栏");
+                    assertNotNull(cmdScroll.getRowHeader().getView(), "行号边栏视图不应为空");
+
+                    JCheckBox wrapCb = findFieldComponent(dialog, "wordWrapCheckBox", JCheckBox.class);
+                    assertNotNull(wrapCb);
+                    assertTrue(wrapCb.isSelected(), "默认应开启自动换行");
+
+                    JButton formatBtn = findFieldComponent(dialog, "formatCommandBtn", JButton.class);
+                    assertNotNull(formatBtn, "应提供一键 Shell 格式化按钮");
+
+                    assertDoesNotThrow(dialog::refreshTheme);
 
                     JSpinner timeoutSpinner = findFieldComponent(dialog, "timeoutSpinner", JSpinner.class);
                     assertNotNull(timeoutSpinner);
@@ -83,14 +100,14 @@ public class PlaybookStepEditDialogTest {
 
         PlaybookStepEditDialog dialog = new PlaybookStepEditDialog(null, step, 2, 6, 2);
         dialog.pack();
-        dialog.setSize(560, 480);
+        dialog.setSize(640, 540);
         dialog.doLayout();
         layoutAll(dialog.getContentPane());
         return dialog;
     }
 
     private static void renderVisualArtifacts(PlaybookStepEditDialog dialog) throws IOException {
-        BufferedImage img = new BufferedImage(560, 480, BufferedImage.TYPE_INT_ARGB);
+        BufferedImage img = new BufferedImage(640, 540, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g2 = img.createGraphics();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -208,6 +225,51 @@ public class PlaybookStepEditDialogTest {
         } finally {
             dialog.dispose();
         }
+    }
+
+    @Test
+    @DisplayName("执行命令滚动时行号边栏高度与滚动偏移与文本区严格同步")
+    void testLineNumberGutterFollowsTextAreaScroll() throws Exception {
+        Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
+                "Headless CI environment cannot instantiate top-level JDialog");
+
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                ThemeUtils.initLookAndFeel();
+                StringBuilder multiLineCmd = new StringBuilder();
+                for (int i = 1; i <= 30; i++) {
+                    multiLineCmd.append("echo \"line ").append(i).append(" - verify gutter scroll sync\"\n");
+                }
+                PlaybookStep step = new PlaybookStep("长脚本滚动测试", multiLineCmd.toString().trim(), "", "");
+                PlaybookStepEditDialog dialog = new PlaybookStepEditDialog(null, step, 1, 1, 2);
+                try {
+                    dialog.setSize(640, 540);
+                    dialog.validate();
+                    layoutAll(dialog.getContentPane());
+
+                    JTextArea cmdArea = findFieldComponent(dialog, "commandArea", JTextArea.class);
+                    JScrollPane cmdScroll = findFieldComponent(dialog, "commandScrollPane", JScrollPane.class);
+                    Component gutter = cmdScroll.getRowHeader().getView();
+
+                    assertTrue(cmdArea.getHeight() > cmdScroll.getViewport().getHeight(),
+                            "30 行脚本高度应超过视口以触发垂直滚动");
+                    assertTrue(gutter.getHeight() >= cmdArea.getHeight(),
+                            "行号边栏高度必须不小于文本区高度，才能跟随同步滚动");
+
+                    int targetY = Math.min(120, cmdArea.getHeight() - cmdScroll.getViewport().getHeight());
+                    assertTrue(targetY > 0, "可滚动偏移量应大于 0");
+                    cmdScroll.getViewport().setViewPosition(new Point(0, targetY));
+
+                    assertEquals(targetY, cmdScroll.getViewport().getViewPosition().y);
+                    assertEquals(targetY, cmdScroll.getRowHeader().getViewPosition().y,
+                            "行号边栏垂直滚动位置必须与命令内容区完全一致");
+                } finally {
+                    dialog.dispose();
+                }
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        });
     }
 
     private static void layoutAll(Container c) {

@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
+import com.jgl.bovinishell.ui.dialog.PlaybookStartStepDialog;
 import com.jgl.bovinishell.ui.dialog.PlaybookStepEditDialog;
 import com.jgl.bovinishell.utils.ComboBoxUtils;
 import com.jgl.bovinishell.utils.FontUtils;
@@ -39,6 +40,8 @@ import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -58,6 +61,8 @@ import java.util.concurrent.TimeUnit;
  */
 public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(PlaybookPanel.class);
+    /** 默认上下分割比例：上半步骤与控制区与下半执行日志监视区各占 50% */
+    private static final double DEFAULT_TOP_SPLIT_RATIO = 0.50;
 
     private final PlaybookRepository playbookRepository;
     private final PlaybookExecutionEngine executionEngine;
@@ -88,6 +93,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
     private Playbook currentPlaybook;
     private volatile boolean isRunning = false;
+    private boolean initialSplitApplied = false;
 
     private record PlaybookItemWrapper(Playbook playbook) {
         @Override
@@ -316,6 +322,9 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                 } else {
                     label.setHorizontalAlignment(SwingConstants.LEFT);
                     label.setFont(FontUtils.getTerminalFont(Font.PLAIN, 11.5f));
+                    if (value instanceof String cmdText && (cmdText.contains("\n") || cmdText.contains("\r"))) {
+                        label.setText(cmdText.replaceAll("\\s*\\R\\s*", " ").trim());
+                    }
                 }
                 label.setOpaque(false);
                 if (isSelected) {
@@ -548,7 +557,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         consoleScrollPane.setOpaque(false);
         consoleScrollPane.getViewport().setOpaque(false);
         consoleScrollPane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
-        consoleScrollPane.setPreferredSize(new Dimension(300, 130));
+        consoleScrollPane.setPreferredSize(new Dimension(300, 240));
         consoleScrollPane.setMinimumSize(new Dimension(0, 50));
         consoleScrollPane.setBorder(ThemeUtils.createDynamicLineBorder(1, true, ThemeUtils::getHeaderSeparatorColor));
         ScrollBarUtils.applyIdeaScrollBar(consoleScrollPane);
@@ -561,7 +570,16 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         splitPane.setBorder(BorderFactory.createEmptyBorder());
         splitPane.setDividerSize(6);
         splitPane.setContinuousLayout(true);
-        splitPane.setResizeWeight(0.65);
+        splitPane.setResizeWeight(DEFAULT_TOP_SPLIT_RATIO);
+        splitPane.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                if (!initialSplitApplied && splitPane.getHeight() > 0) {
+                    initialSplitApplied = true;
+                    splitPane.setDividerLocation(DEFAULT_TOP_SPLIT_RATIO);
+                }
+            }
+        });
         splitPane.putClientProperty("JSplitPane.style", "plain");
         splitPane.putClientProperty("JSplitPane.gripDotCount", 0);
         splitPane.putClientProperty("SplitPane.style", "plain");
@@ -717,7 +735,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             stepsTable.setRowSelectionInterval(row + 1, row + 1);
         });
 
-        runBtn.addActionListener(e -> runPlaybook());
+        runBtn.addActionListener(e -> onRunButtonClicked());
 
         stopBtn.addActionListener(e -> {
             if (currentPlaybook != null && executionEngine != null) {
@@ -728,7 +746,31 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
         clearConsoleBtn.addActionListener(e -> executionConsole.setText(""));
 
-        // 双击步骤名称或命令时弹出可视化编辑弹窗
+        // 双击步骤名称或命令时弹出可视化编辑弹窗；右键弹出步骤上下文菜单（支持直接从该步骤开始执行）
+        JPopupMenu stepContextMenu = new JPopupMenu();
+        JMenuItem runFromStepItem = new JMenuItem(
+                I18nUtils.getString(I18nKeys.PLAYBOOK_UI_MENU_RUN_FROM_STEP),
+                AppIcons.PLAY.get(AppIcons.SIZE_TINY)
+        );
+        runFromStepItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        runFromStepItem.addActionListener(e -> {
+            int row = stepsTable.getSelectedRow();
+            if (currentPlaybook != null && !isRunning && row >= 0 && row < currentPlaybook.getSteps().size()) {
+                runPlaybook(row);
+            }
+        });
+        JMenuItem editStepItem = new JMenuItem(I18nUtils.getString(I18nKeys.PLAYBOOK_UI_MENU_EDIT_STEP));
+        editStepItem.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        editStepItem.addActionListener(e -> {
+            int row = stepsTable.getSelectedRow();
+            if (currentPlaybook != null && row >= 0 && row < currentPlaybook.getSteps().size()) {
+                openStepEditDialog(row, 1);
+            }
+        });
+        stepContextMenu.add(runFromStepItem);
+        stepContextMenu.addSeparator();
+        stepContextMenu.add(editStepItem);
+
         stepsTable.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
@@ -738,6 +780,28 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                     if (row >= 0 && currentPlaybook != null && row < currentPlaybook.getSteps().size()) {
                         openStepEditDialog(row, col);
                     }
+                }
+            }
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                maybeShowStepContextMenu(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                maybeShowStepContextMenu(e);
+            }
+
+            private void maybeShowStepContextMenu(MouseEvent e) {
+                if (!e.isPopupTrigger()) {
+                    return;
+                }
+                int row = stepsTable.rowAtPoint(e.getPoint());
+                if (row >= 0 && currentPlaybook != null && row < currentPlaybook.getSteps().size()) {
+                    stepsTable.setRowSelectionInterval(row, row);
+                    runFromStepItem.setEnabled(!isRunning);
+                    stepContextMenu.show(stepsTable, e.getX(), e.getY());
                 }
             }
         });
@@ -838,7 +902,39 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         }
     }
 
+    private void onRunButtonClicked() {
+        if (currentPlaybook == null || isRunning) {
+            return;
+        }
+        int stepCount = currentPlaybook.getSteps().size();
+        if (stepCount <= 1) {
+            runPlaybook(0);
+            return;
+        }
+
+        // 若目标为远程 SSH 但无活跃会话，直接走前置安全拦截，避免先弹步骤选择框再被阻断
+        int targetIndex = (targetSelectorComboBox != null) ? targetSelectorComboBox.getSelectedIndex() : 0;
+        if (targetIndex == 0) {
+            SwingTerminalPanel activeTerm = resolveActiveTerminalPanel();
+            SshService sshService = (activeTerm != null) ? activeTerm.getSshService() : null;
+            if (sshService == null || !sshService.isConnected()) {
+                runPlaybook(0);
+                return;
+            }
+        }
+
+        Window owner = WindowUtils.findDialogOwner(this);
+        int chosenStartStep = PlaybookStartStepDialog.showDialog(owner, currentPlaybook, 0);
+        if (chosenStartStep >= 0) {
+            runPlaybook(chosenStartStep);
+        }
+    }
+
     private void runPlaybook() {
+        runPlaybook(0);
+    }
+
+    private void runPlaybook(int startStepIndex) {
         if (currentPlaybook == null || isRunning) return;
         syncAndSaveCurrentPlaybook();
 
@@ -864,9 +960,22 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
             return;
         }
 
+        int totalSteps = currentPlaybook.getSteps().size();
+        int effectiveStartIndex = totalSteps > 0 ? Math.clamp(startStepIndex, 0, totalSteps - 1) : 0;
+
         setRunningState(true);
         executionConsole.setText("");
-        appendConsoleLog("🚀 正在启动剧本: " + currentPlaybook.getName() + " (共 " + currentPlaybook.getSteps().size() + " 个步骤)\n");
+        if (effectiveStartIndex > 0) {
+            appendConsoleLog("🚀 " + I18nUtils.getString(
+                    I18nKeys.PLAYBOOK_UI_LOG_START_FROM_STEP,
+                    currentPlaybook.getName(),
+                    effectiveStartIndex + 1,
+                    totalSteps,
+                    effectiveStartIndex
+            ) + "\n");
+        } else {
+            appendConsoleLog("🚀 正在启动剧本: " + currentPlaybook.getName() + " (共 " + totalSteps + " 个步骤)\n");
+        }
 
         if (isRemoteSsh) {
             String hostLabel = (sessionConfig != null && sessionConfig.getDisplayName() != null)
@@ -891,7 +1000,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         };
 
         if (executionEngine != null) {
-            executionEngine.executeAsync(currentPlaybook, runner, new PlaybookExecutionEngine.PlaybookExecutionListener() {
+            executionEngine.executeAsync(currentPlaybook, effectiveStartIndex, runner, new PlaybookExecutionEngine.PlaybookExecutionListener() {
                 @Override
                 public void onPlaybookStart(Playbook playbook, int totalSteps) {
                     SwingUtilities.invokeLater(() -> appendConsoleLog("▶ 剧本流水线开始调度，并发线程池就绪\n"));

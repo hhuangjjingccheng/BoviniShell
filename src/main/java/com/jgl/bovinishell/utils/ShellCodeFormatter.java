@@ -194,7 +194,14 @@ public final class ShellCodeFormatter {
      * 内置纯 Java Shell 语法感知格式化引擎实现
      */
     public static String formatWithInternalEngine(String script) {
-        String[] rawLines = script.split("\n", -1);
+        if (script == null || script.trim().isEmpty()) {
+            return script;
+        }
+        String normalized = script.replace("\r\n", "\n").replace("\r", "\n");
+        if (!normalized.trim().contains("\n")) {
+            normalized = expandSingleLineScript(normalized.trim());
+        }
+        String[] rawLines = normalized.split("\n", -1);
         List<String> outputLines = new ArrayList<>();
 
         int indentLevel = 0;
@@ -296,6 +303,261 @@ public final class ShellCodeFormatter {
             result.append(line).append("\n");
         }
         return result.toString().stripTrailing() + "\n";
+    }
+
+    /**
+     * 将密集的单行复合 Shell 语句安全展开为结构化多行脚本（严格保护单双引号、转义与子壳）。
+     */
+    private static String expandSingleLineScript(String script) {
+        if (script.length() < 48 && !script.contains(";")) {
+            return script;
+        }
+        StringBuilder out = new StringBuilder(script.length() + 64);
+        char inQuote = 0;
+        boolean escaped = false;
+        int parenDepth = 0;
+        int varBraceDepth = 0;
+        int caseDepth = 0;
+        int currentLineLen = 0;
+        int len = script.length();
+
+        for (int i = 0; i < len; i++) {
+            char c = script.charAt(i);
+            if (escaped) {
+                out.append(c);
+                currentLineLen++;
+                escaped = false;
+                continue;
+            }
+            if (c == '\\' && inQuote != '\'') {
+                out.append(c);
+                currentLineLen++;
+                escaped = true;
+                continue;
+            }
+            if (inQuote != 0) {
+                out.append(c);
+                currentLineLen++;
+                if (c == inQuote) {
+                    inQuote = 0;
+                }
+                continue;
+            }
+            if (c == '\'' || c == '"') {
+                inQuote = c;
+                out.append(c);
+                currentLineLen++;
+                continue;
+            }
+            if (c == '$' && i + 1 < len && script.charAt(i + 1) == '{') {
+                varBraceDepth++;
+                out.append("${");
+                currentLineLen += 2;
+                i++;
+                continue;
+            }
+            if (varBraceDepth > 0) {
+                if (c == '{') {
+                    varBraceDepth++;
+                } else if (c == '}') {
+                    varBraceDepth--;
+                }
+                out.append(c);
+                currentLineLen++;
+                continue;
+            }
+            if (c == '(') {
+                parenDepth++;
+                out.append(c);
+                currentLineLen++;
+                continue;
+            }
+            if (c == ')') {
+                if (parenDepth > 0) {
+                    parenDepth--;
+                    out.append(c);
+                    currentLineLen++;
+                    continue;
+                }
+                if (caseDepth > 0) {
+                    out.append(")\n");
+                    currentLineLen = 0;
+                    i = skipSpaces(script, i + 1) - 1;
+                    continue;
+                }
+            }
+            if (parenDepth > 0) {
+                out.append(c);
+                currentLineLen++;
+                continue;
+            }
+
+            // 顶层 case 分支终止符 ;;
+            if (c == ';' && i + 1 < len && script.charAt(i + 1) == ';') {
+                trimTrailingSpaces(out);
+                if (currentLineLen > 0) {
+                    out.append('\n');
+                }
+                out.append(";;\n");
+                currentLineLen = 0;
+                i = skipSpaces(script, i + 2) - 1;
+                continue;
+            }
+
+            // 顶层分号 ;
+            if (c == ';') {
+                int nextIdx = skipSpaces(script, i + 1);
+                if (matchesWordAt(script, nextIdx, "then")) {
+                    out.append("; then\n");
+                    currentLineLen = 0;
+                    i = skipSpaces(script, nextIdx + 4) - 1;
+                    continue;
+                }
+                if (matchesWordAt(script, nextIdx, "do")) {
+                    out.append("; do\n");
+                    currentLineLen = 0;
+                    i = skipSpaces(script, nextIdx + 2) - 1;
+                    continue;
+                }
+                trimTrailingSpaces(out);
+                out.append('\n');
+                currentLineLen = 0;
+                i = nextIdx - 1;
+                continue;
+            }
+
+            // 顶层逻辑连接符 && / ||
+            if ((c == '&' && i + 1 < len && script.charAt(i + 1) == '&')
+                    || (c == '|' && i + 1 < len && script.charAt(i + 1) == '|')) {
+                String op = (c == '&') ? "&&" : "||";
+                trimTrailingSpaces(out);
+                out.append(' ').append(op);
+                currentLineLen += 3;
+                int nextIdx = skipSpaces(script, i + 2);
+                boolean afterBlockClose = endsWithKeyword(out, "done", op)
+                        || endsWithKeyword(out, "fi", op)
+                        || endsWithKeyword(out, "esac", op);
+                if (currentLineLen >= 58 || afterBlockClose) {
+                    out.append('\n');
+                    currentLineLen = 0;
+                } else {
+                    out.append(' ');
+                    currentLineLen++;
+                }
+                i = nextIdx - 1;
+                continue;
+            }
+
+            // 顶层命令组花括号 { / }
+            if (c == '{' && isWordBoundaryBefore(script, i) && i + 1 < len && Character.isWhitespace(script.charAt(i + 1))) {
+                out.append("{\n");
+                currentLineLen = 0;
+                i = skipSpaces(script, i + 1) - 1;
+                continue;
+            }
+            if (c == '}' && isWordBoundaryBefore(script, i) && isWordBoundaryAfter(script, i + 1)) {
+                trimTrailingSpaces(out);
+                if (currentLineLen > 0) {
+                    out.append('\n');
+                }
+                out.append('}');
+                currentLineLen = 1;
+                continue;
+            }
+
+            // 顶层 Shell 关键字检测
+            if (isWordBoundaryBefore(script, i)) {
+                if (matchesWordAt(script, i, "case")) {
+                    caseDepth++;
+                } else if (caseDepth > 0 && matchesWordAt(script, i, "in")) {
+                    out.append("in\n");
+                    currentLineLen = 0;
+                    i = skipSpaces(script, i + 2) - 1;
+                    continue;
+                } else if (matchesWordAt(script, i, "else")) {
+                    trimTrailingSpaces(out);
+                    if (currentLineLen > 0) {
+                        out.append('\n');
+                    }
+                    out.append("else\n");
+                    currentLineLen = 0;
+                    i = skipSpaces(script, i + 4) - 1;
+                    continue;
+                } else if (matchesWordAt(script, i, "elif")
+                        || matchesWordAt(script, i, "fi")
+                        || matchesWordAt(script, i, "done")
+                        || matchesWordAt(script, i, "esac")) {
+                    String kw = matchesWordAt(script, i, "elif") ? "elif"
+                            : matchesWordAt(script, i, "done") ? "done"
+                            : matchesWordAt(script, i, "esac") ? "esac" : "fi";
+                    if ("esac".equals(kw) && caseDepth > 0) {
+                        caseDepth--;
+                    }
+                    trimTrailingSpaces(out);
+                    if (currentLineLen > 0) {
+                        out.append('\n');
+                    }
+                    out.append(kw);
+                    currentLineLen = kw.length();
+                    i += kw.length() - 1;
+                    continue;
+                }
+            }
+
+            out.append(c);
+            currentLineLen++;
+        }
+
+        return out.toString();
+    }
+
+    private static int skipSpaces(String s, int idx) {
+        while (idx < s.length() && (s.charAt(idx) == ' ' || s.charAt(idx) == '\t')) {
+            idx++;
+        }
+        return idx;
+    }
+
+    private static void trimTrailingSpaces(StringBuilder sb) {
+        while (!sb.isEmpty() && (sb.charAt(sb.length() - 1) == ' ' || sb.charAt(sb.length() - 1) == '\t')) {
+            sb.setLength(sb.length() - 1);
+        }
+    }
+
+    private static boolean isWordBoundaryBefore(String s, int idx) {
+        if (idx <= 0) {
+            return true;
+        }
+        char prev = s.charAt(idx - 1);
+        return Character.isWhitespace(prev) || prev == ';' || prev == '&' || prev == '|';
+    }
+
+    private static boolean isWordBoundaryAfter(String s, int endIdx) {
+        if (endIdx >= s.length()) {
+            return true;
+        }
+        char next = s.charAt(endIdx);
+        return Character.isWhitespace(next) || next == ';' || next == '&' || next == '|';
+    }
+
+    private static boolean matchesWordAt(String s, int idx, String word) {
+        int end = idx + word.length();
+        if (idx < 0 || end > s.length()) {
+            return false;
+        }
+        return s.regionMatches(idx, word, 0, word.length()) && isWordBoundaryAfter(s, end);
+    }
+
+    private static boolean endsWithKeyword(StringBuilder sb, String keyword, String trailingOp) {
+        String suffix = keyword + " " + trailingOp;
+        if (sb.length() < suffix.length()) {
+            return false;
+        }
+        int start = sb.length() - suffix.length();
+        if (!sb.substring(start).equals(suffix)) {
+            return false;
+        }
+        return start == 0 || Character.isWhitespace(sb.charAt(start - 1));
     }
 
     /**
