@@ -4,6 +4,8 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.progress.ProgressTask;
 import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
+import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
+import org.apache.sshd.client.keyverifier.ServerKeyVerifier;
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
@@ -296,6 +298,12 @@ class SftpBatchPermissionTest {
         Path iso1 = Files.writeString(dm8Dir.resolve("dm8_20261109_x86_1.iso"), "iso1", StandardCharsets.UTF_8);
         Path iso2 = Files.writeString(dm8Dir.resolve("dm8_20261109_x86_2.iso"), "iso2", StandardCharsets.UTF_8);
 
+        // 隔离全局 SshClient 的 known_hosts 文件至 @TempDir，避免污染本机 ~/.ssh/known_hosts 及临时端口复用触发模态弹窗挂起超时
+        ServerKeyVerifier previousVerifier = SshClientManager.getClient().getServerKeyVerifier();
+        SshClientManager.getClient().setServerKeyVerifier(
+                new BoviniServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE, false, tempDir.resolve("chmod-test-known-hosts"))
+        );
+
         SshServer server = SshServer.setUpDefaultServer();
         server.setHost("127.0.0.1");
         server.setPort(0);
@@ -303,10 +311,10 @@ class SftpBatchPermissionTest {
         server.setPasswordAuthenticator((u, p, s) -> "sftpuser".equals(u) && "sftppass".equals(p));
         server.setSubsystemFactories(Collections.singletonList(new SftpSubsystemFactory()));
         server.setFileSystemFactory(new VirtualFileSystemFactory(sftpRoot));
-        server.start();
 
         SshService sshService = new SshService();
         try {
+            server.start();
             SessionConfig cfg = new SessionConfig();
             cfg.setHost("127.0.0.1");
             cfg.setPort(server.getPort());
@@ -335,6 +343,9 @@ class SftpBatchPermissionTest {
         } finally {
             sshService.disconnect();
             server.stop(true);
+            if (previousVerifier != null) {
+                SshClientManager.getClient().setServerKeyVerifier(previousVerifier);
+            }
         }
     }
 

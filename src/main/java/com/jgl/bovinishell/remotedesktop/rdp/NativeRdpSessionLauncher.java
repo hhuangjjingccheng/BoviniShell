@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -87,6 +88,7 @@ public class NativeRdpSessionLauncher {
         ResolvedEndpoint endpoint = tunnelResolver.resolve(config);
         Path tempDir = null;
         Path rdpFile = null;
+        LocalTcpLoopbackRelay loopbackRelay = null;
         try {
             tempDir = Files.createTempDirectory("bovinishell-rdp-");
             applyPosixPermissions(tempDir, EnumSet.of(
@@ -112,10 +114,27 @@ public class NativeRdpSessionLauncher {
             ));
 
             LaunchSpec spec = buildLaunchSpec(config, endpoint, rdpFile);
+            if (shouldUseLocalLoopbackRelay(spec.command(), endpoint)) {
+                loopbackRelay = LocalTcpLoopbackRelay.start(endpoint.getConnectHost(), endpoint.getConnectPort());
+                ResolvedEndpoint relayedEndpoint = new ResolvedEndpoint(
+                        loopbackRelay.getLocalHost(),
+                        loopbackRelay.getLocalPort(),
+                        endpoint.getRemoteHost(),
+                        endpoint.getRemotePort(),
+                        false,
+                        null,
+                        null,
+                        null
+                );
+                spec = buildFreeRdpLaunchSpec(spec.command().get(0), config, relayedEndpoint);
+                log.info("Enabled macOS local loopback TCP relay for RDP [{}]: {}:{} -> {}:{}",
+                        config.getDisplayName(), loopbackRelay.getLocalHost(), loopbackRelay.getLocalPort(),
+                        endpoint.getConnectHost(), endpoint.getConnectPort());
+            }
             Process proc = processStarter.start(spec.command(), rdpFile);
             feedStdinQuietly(proc, spec.stdinLines());
             ManagedRdpSession session = new ManagedRdpSession(
-                    config, endpoint, tempDir, rdpFile, spec, proc, processStarter
+                    config, endpoint, loopbackRelay, tempDir, rdpFile, spec, proc, processStarter
             );
             ProcessOutputMonitor monitor = session.attachProcessMonitor(proc);
             verifyLaunchedProcess(proc, spec.command(), monitor);
@@ -123,10 +142,12 @@ public class NativeRdpSessionLauncher {
                     spec.command().get(0), config.getDisplayName(), endpoint.describeSummary());
             return session;
         } catch (ServerException se) {
+            closeRelayQuietly(loopbackRelay);
             scrubTempFiles(rdpFile, tempDir);
             endpoint.close();
             throw se;
         } catch (Exception ex) {
+            closeRelayQuietly(loopbackRelay);
             scrubTempFiles(rdpFile, tempDir);
             endpoint.close();
             throw new ServerException(ErrorCode.SERVER_REMOTE_DESKTOP_ERROR,
@@ -277,7 +298,18 @@ public class NativeRdpSessionLauncher {
         } else {
             flags.add("/size:" + wh[0] + "x" + wh[1]);
         }
-        flags.add("/cert:tofu");
+        String remoteHost = endpoint.getRemoteHost();
+        if (isFreeRdp3 && remoteHost != null && !remoteHost.isBlank()
+                && !remoteHost.equalsIgnoreCase(endpoint.getConnectHost())) {
+            // 经由 SSH 隧道或本地回环中继连接时，按真实远端主机名做 TOFU 证书绑定，避免随机回环端口污染证书缓存
+            flags.add("/cert:tofu,name:" + sanitizeRdpValue(remoteHost.trim()));
+        } else {
+            flags.add("/cert:tofu");
+        }
+        if (isSdlFreeRdp) {
+            // 禁用 sdl-freerdp 阻塞式原生 SDL 连接/错误弹窗，错误统一由 BoviniShell 托管面板与 Toast 呈现
+            flags.add("-sdl-connection-dialog");
+        }
         if (config.getDisplayName() != null && !config.getDisplayName().isBlank()) {
             flags.add("/t:" + sanitizeRdpValue(config.getDisplayName().trim()));
         }
@@ -480,6 +512,40 @@ public class NativeRdpSessionLauncher {
         return "open".equals(cmd0) || "xdg-open".equals(cmd0);
     }
 
+    static boolean isFreeRdpCommand(List<String> command) {
+        if (command == null || command.isEmpty() || command.get(0) == null) {
+            return false;
+        }
+        String bin = Path.of(command.get(0)).getFileName().toString().toLowerCase(Locale.ROOT);
+        return bin.contains("freerdp");
+    }
+
+    static boolean isLoopbackHost(String host) {
+        if (host == null || host.isBlank()) {
+            return false;
+        }
+        String normalized = host.trim().toLowerCase(Locale.ROOT);
+        return "127.0.0.1".equals(normalized)
+                || "localhost".equals(normalized)
+                || "::1".equals(normalized)
+                || "[::1]".equals(normalized);
+    }
+
+    static boolean shouldUseLocalLoopbackRelay(List<String> command, ResolvedEndpoint endpoint) {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return os.contains("mac")
+                && endpoint != null
+                && !endpoint.isTunneled()
+                && !isLoopbackHost(endpoint.getConnectHost())
+                && isFreeRdpCommand(command);
+    }
+
+    private static void closeRelayQuietly(LocalTcpLoopbackRelay relay) {
+        if (relay != null) {
+            relay.close();
+        }
+    }
+
     static void verifyLaunchedProcess(Process proc, List<String> command, ProcessOutputMonitor monitor)
             throws ServerException {
         if (proc == null || command == null || command.isEmpty()) {
@@ -524,6 +590,8 @@ public class NativeRdpSessionLauncher {
         private final String sessionName;
         private final boolean launcherShim;
         private final AtomicBoolean sessionClosed;
+        private final AtomicReference<Process> activeProcessRef;
+        private final LocalTcpLoopbackRelay loopbackRelay;
         private final AtomicReference<BiConsumer<Integer, String>> exitListenerRef;
         private final AtomicReference<String> rootCauseErrorLine = new AtomicReference<>("");
         private final AtomicReference<String> lastErrorLine = new AtomicReference<>("");
@@ -535,12 +603,16 @@ public class NativeRdpSessionLauncher {
                 String sessionName,
                 boolean launcherShim,
                 AtomicBoolean sessionClosed,
+                AtomicReference<Process> activeProcessRef,
+                LocalTcpLoopbackRelay loopbackRelay,
                 AtomicReference<BiConsumer<Integer, String>> exitListenerRef
         ) {
             this.process = process;
             this.sessionName = sessionName;
             this.launcherShim = launcherShim;
             this.sessionClosed = sessionClosed;
+            this.activeProcessRef = activeProcessRef;
+            this.loopbackRelay = loopbackRelay;
             this.exitListenerRef = exitListenerRef;
         }
 
@@ -574,12 +646,13 @@ public class NativeRdpSessionLauncher {
 
                 try {
                     int exitCode = process.waitFor();
-                    if (!launcherShim && !sessionClosed.get()) {
+                    boolean isCurrentProcess = activeProcessRef == null || activeProcessRef.get() == process;
+                    if (!launcherShim && !sessionClosed.get() && isCurrentProcess) {
                         String detail = getErrorSummary();
-                        if (exitCode != 0) {
-                            log.warn("RDP client [{}] exited abnormally (code={}): {}", sessionName, exitCode, detail);
+                        if (isNormalUserDisconnect(exitCode, detail)) {
+                            log.info("RDP client [{}] closed by user (code={})", sessionName, exitCode);
                         } else {
-                            log.info("RDP client [{}] closed normally (code=0)", sessionName);
+                            log.warn("RDP client [{}] exited abnormally (code={}): {}", sessionName, exitCode, detail);
                         }
                         BiConsumer<Integer, String> listener = exitListenerRef.get();
                         if (listener != null) {
@@ -601,16 +674,26 @@ public class NativeRdpSessionLauncher {
         }
 
         String getErrorSummary() {
+            String summary;
             String root = rootCauseErrorLine.get();
             if (root != null && !root.isEmpty()) {
-                return root;
+                summary = root;
+            } else {
+                String err = lastErrorLine.get();
+                if (err != null && !err.isEmpty()) {
+                    summary = err;
+                } else {
+                    String out = lastOutputLine.get();
+                    summary = out != null ? out : "";
+                }
             }
-            String err = lastErrorLine.get();
-            if (err != null && !err.isEmpty()) {
-                return err;
+            if (loopbackRelay != null) {
+                String upstreamErr = loopbackRelay.getLastUpstreamError();
+                if (upstreamErr != null && !upstreamErr.isEmpty() && !summary.contains(upstreamErr)) {
+                    summary = summary.isEmpty() ? upstreamErr : (summary + " (" + upstreamErr + ")");
+                }
             }
-            String out = lastOutputLine.get();
-            return out != null ? out : "";
+            return summary;
         }
 
         private static boolean isRootCauseErrorLine(String line) {
@@ -626,6 +709,25 @@ public class NativeRdpSessionLauncher {
                     || line.contains("ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED")
                     || line.contains("ERRCONNECT_DNS_NAME_NOT_FOUND");
         }
+    }
+
+    /**
+     * 判断原生 RDP 客户端退出是否属于用户主动关闭窗口（例如 FreeRDP 3 正常关闭窗口时返回退出码 12 或 145 / ERRCONNECT_CONNECT_CANCELLED），
+     * 避免将正常关闭误报为异常连接失败。
+     */
+    public static boolean isNormalUserDisconnect(int exitCode, String rawError) {
+        if (exitCode == 0 || exitCode == 12) {
+            return true;
+        }
+        String raw = rawError != null ? rawError : "";
+        if (exitCode == 145 && raw.contains("ERRCONNECT_CONNECT_CANCELLED")) {
+            return !raw.contains("ERRCONNECT_CONNECT_FAILED")
+                    && !raw.contains("ERRCONNECT_LOGON_FAILURE")
+                    && !raw.contains("ERRCONNECT_AUTHENTICATION_FAILED")
+                    && !raw.contains("ERRCONNECT_SECURITY_NEGO_CONNECT_FAILED")
+                    && !raw.contains("Host key verification failed");
+        }
+        return false;
     }
 
     /**
@@ -660,6 +762,16 @@ public class NativeRdpSessionLauncher {
     private static Process defaultStartProcess(List<String> command, Path rdpFile) throws IOException {
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
+        if (isFreeRdpCommand(command)) {
+            // 清除系统 HTTP/SOCKS 代理变量，避免 FreeRDP 误将直连或 127.0.0.1 中继流量路由到本机代理端口
+            Map<String, String> env = pb.environment();
+            env.remove("http_proxy");
+            env.remove("https_proxy");
+            env.remove("all_proxy");
+            env.remove("HTTP_PROXY");
+            env.remove("HTTPS_PROXY");
+            env.remove("ALL_PROXY");
+        }
         return pb.start();
     }
 
@@ -711,17 +823,19 @@ public class NativeRdpSessionLauncher {
     public static final class ManagedRdpSession implements AutoCloseable {
         private final SessionConfig config;
         private final ResolvedEndpoint endpoint;
+        private final LocalTcpLoopbackRelay loopbackRelay;
         private final Path tempDir;
         private final Path rdpFile;
         private final LaunchSpec launchSpec;
         private final RdpProcessStarter processStarter;
         private final AtomicReference<BiConsumer<Integer, String>> onProcessExitListener = new AtomicReference<>();
-        private volatile Process process;
+        private final AtomicReference<Process> activeProcessRef = new AtomicReference<>();
         private final AtomicBoolean closed = new AtomicBoolean(false);
 
         ManagedRdpSession(
                 SessionConfig config,
                 ResolvedEndpoint endpoint,
+                LocalTcpLoopbackRelay loopbackRelay,
                 Path tempDir,
                 Path rdpFile,
                 LaunchSpec launchSpec,
@@ -730,10 +844,11 @@ public class NativeRdpSessionLauncher {
         ) {
             this.config = config;
             this.endpoint = endpoint;
+            this.loopbackRelay = loopbackRelay;
             this.tempDir = tempDir;
             this.rdpFile = rdpFile;
             this.launchSpec = launchSpec;
-            this.process = process;
+            this.activeProcessRef.set(process);
             this.processStarter = processStarter;
         }
 
@@ -746,6 +861,8 @@ public class NativeRdpSessionLauncher {
                     config.getDisplayName(),
                     isLauncherShimCommand(launchSpec.command()),
                     closed,
+                    activeProcessRef,
+                    loopbackRelay,
                     onProcessExitListener
             );
             monitor.start();
@@ -771,11 +888,15 @@ public class NativeRdpSessionLauncher {
                             StandardOpenOption.WRITE
                     );
                 }
+                Process previous = activeProcessRef.get();
                 Process restarted = processStarter.start(launchSpec.command(), rdpFile);
                 feedStdinQuietly(restarted, launchSpec.stdinLines());
+                activeProcessRef.set(restarted);
+                if (previous != null && previous.isAlive() && !isLauncherShimCommand(launchSpec.command())) {
+                    previous.destroy();
+                }
                 ProcessOutputMonitor monitor = attachProcessMonitor(restarted);
                 verifyLaunchedProcess(restarted, launchSpec.command(), monitor);
-                this.process = restarted;
             } catch (ServerException se) {
                 throw se;
             } catch (IOException ex) {
@@ -797,7 +918,7 @@ public class NativeRdpSessionLauncher {
         }
 
         public boolean isActive() {
-            return !closed.get() && !endpoint.isClosed();
+            return !closed.get() && !endpoint.isClosed() && (loopbackRelay == null || !loopbackRelay.isClosed());
         }
 
         @Override
@@ -805,11 +926,12 @@ public class NativeRdpSessionLauncher {
             if (!closed.compareAndSet(false, true)) {
                 return;
             }
-            Process p = this.process;
+            Process p = activeProcessRef.getAndSet(null);
             if (p != null && p.isAlive() && !isLauncherShimCommand(launchSpec.command())) {
                 // 仅对直接阻塞运行的前台客户端进程（mstsc / freerdp / remmina）发送关闭信号，避免误杀 macOS open 命令启动器
                 p.destroy();
             }
+            closeRelayQuietly(loopbackRelay);
             scrubTempFiles(rdpFile, tempDir);
             endpoint.close();
         }

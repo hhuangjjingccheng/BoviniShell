@@ -551,7 +551,7 @@ public class RemoteDesktopPanel extends JPanel implements ThemeRefreshable, Auto
                 return;
             }
             updateStatusOnEdt(I18nUtils.getString(I18nKeys.DESKTOP_STATUS_DISCONNECTED), false);
-            if (exitCode != 0) {
+            if (!NativeRdpSessionLauncher.isNormalUserDisconnect(exitCode, detail)) {
                 String friendlyMsg = NativeRdpSessionLauncher.formatProcessExitMessage(exitCode, detail);
                 showRdpErrorOnEdt(friendlyMsg);
                 SwingUtilities.invokeLater(() -> ToastUtils.showToast(this, friendlyMsg, ToastType.ERROR));

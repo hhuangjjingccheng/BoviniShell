@@ -4,6 +4,7 @@ import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.exception.ServerException;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
+import com.jgl.bovinishell.remotedesktop.rdp.LocalTcpLoopbackRelay;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.LaunchSpec;
 import com.jgl.bovinishell.remotedesktop.rdp.NativeRdpSessionLauncher.ManagedRdpSession;
@@ -601,7 +602,19 @@ class VncRfbAndRdpTunnelTest {
         assertTrue(Files.isDirectory(customShareDir), "启用共享盘构建启动参数时应自动确保本地共享目录存在");
         assertTrue(spec.stdinLines().contains("/size:1920x1080"));
         assertTrue(spec.stdinLines().contains("/cert:tofu"));
+        assertTrue(spec.stdinLines().contains("-sdl-connection-dialog"),
+                "sdl-freerdp 必须附加 -sdl-connection-dialog 禁用阻塞式原生错误弹窗");
         assertTrue(spec.stdinLines().contains("/t:Win11 Office"));
+
+        // 通过本地回环中继或 SSH 隧道连接时，TOFU 证书应绑定真实远端主机名
+        ResolvedEndpoint relayedEp = new ResolvedEndpoint(
+                "127.0.0.1", 54321, "192.168.31.193", 3389, false, null, null, null
+        );
+        LaunchSpec relayedSpec = NativeRdpSessionLauncher.buildFreeRdpLaunchSpec("/opt/homebrew/bin/sdl-freerdp", rdpCfg, relayedEp);
+        assertTrue(relayedSpec.stdinLines().contains("/v:127.0.0.1:54321"));
+        assertTrue(relayedSpec.stdinLines().contains("/cert:tofu,name:192.168.31.193"),
+                "回环中继/隧道连接时应按真实远端主机名做 TOFU 证书绑定");
+        assertTrue(relayedSpec.stdinLines().contains("-sdl-connection-dialog"));
 
         // 禁用共享盘后不得携带 /drive 参数
         rdpCfg.setRdpSharedDriveEnabled(false);
@@ -849,6 +862,60 @@ class VncRfbAndRdpTunnelTest {
         } finally {
             panel.close();
         }
+    }
+
+    @Test
+    @DisplayName("12. 验证 LocalTcpLoopbackRelay 双向转发与关闭回收，以及 FreeRDP 正常关闭退出码识别")
+    void testLocalTcpLoopbackRelayAndNormalDisconnectClassification() throws Exception {
+        // A. 验证双向透明 TCP 回环中继转发与关闭回收
+        try (ServerSocket echoServer = new ServerSocket(0, 4, InetAddress.getLoopbackAddress())) {
+            Thread echoThread = Thread.ofVirtual().start(() -> {
+                try (Socket s = echoServer.accept()) {
+                    byte[] buf = new byte[64];
+                    int n = s.getInputStream().read(buf);
+                    if (n > 0) {
+                        s.getOutputStream().write(buf, 0, n);
+                        s.getOutputStream().flush();
+                    }
+                } catch (IOException ignored) {
+                }
+            });
+
+            LocalTcpLoopbackRelay relay = LocalTcpLoopbackRelay.start("127.0.0.1", echoServer.getLocalPort());
+            try {
+                assertEquals("127.0.0.1", relay.getLocalHost());
+                assertTrue(relay.getLocalPort() > 0);
+                assertFalse(relay.isClosed());
+
+                try (Socket client = new Socket(relay.getLocalHost(), relay.getLocalPort())) {
+                    byte[] payload = "RDP-TPKT-PROBE".getBytes(StandardCharsets.UTF_8);
+                    client.getOutputStream().write(payload);
+                    client.getOutputStream().flush();
+                    byte[] echoed = client.getInputStream().readNBytes(payload.length);
+                    assertEquals("RDP-TPKT-PROBE", new String(echoed, StandardCharsets.UTF_8));
+                }
+                echoThread.join(2_000L);
+            } finally {
+                relay.close();
+            }
+            assertTrue(relay.isClosed(), "关闭中继器后状态必须置为 closed");
+        }
+
+        // B. 验证 FreeRDP 正常用户关闭窗口（0 / 12 / 145+ERRCONNECT_CONNECT_CANCELLED）不会被误报为连接异常
+        assertTrue(NativeRdpSessionLauncher.isNormalUserDisconnect(0, ""));
+        assertTrue(NativeRdpSessionLauncher.isNormalUserDisconnect(12, ""));
+        assertTrue(NativeRdpSessionLauncher.isNormalUserDisconnect(
+                145,
+                "[ERROR][com.freerdp.core] - [abortConnect]: ERRCONNECT_CONNECT_CANCELLED [0x0002000B]"
+        ));
+        assertFalse(NativeRdpSessionLauncher.isNormalUserDisconnect(
+                141,
+                "[ERROR][com.freerdp.core] - [get_next_addrinfo]: ERRCONNECT_CONNECT_FAILED [0x00020006]"
+        ));
+        assertFalse(NativeRdpSessionLauncher.isNormalUserDisconnect(
+                145,
+                "[ERROR][com.freerdp.core] - ERRCONNECT_CONNECT_FAILED and ERRCONNECT_CONNECT_CANCELLED"
+        ));
     }
 
     private static void readExpectedClientHandshakeMessages(DataInputStream dis) throws Exception {
