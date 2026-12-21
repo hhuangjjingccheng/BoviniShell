@@ -23,6 +23,7 @@ import com.jediterm.terminal.model.SubCharBuffer;
 import com.jediterm.terminal.model.TerminalLine;
 import com.jediterm.terminal.model.TerminalTextBuffer;
 import com.jediterm.terminal.ui.JediTermWidget;
+import com.jediterm.terminal.ui.TerminalAction;
 import com.jediterm.terminal.ui.TerminalActionPresentation;
 import com.jediterm.terminal.ui.TerminalPanel;
 import com.jediterm.terminal.ui.settings.DefaultSettingsProvider;
@@ -141,6 +142,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private final TextStyle dynamicDefaultStyle = new TextStyle(dynamicDefaultForeground, dynamicDefaultBackground);
     private Consumer<byte[]> rawInputBroadcastListener;
     private Runnable onReconnectRequested;
+    private Runnable onFindRequested;
     private volatile boolean reconnecting = false;
     private Rectangle reconnectBannerBounds = null;
 
@@ -520,6 +522,16 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         };
         this.terminalSettingsProvider = settingsProvider;
         return new JediTermWidget(settingsProvider) {
+            @Override
+            public List<TerminalAction> getActions() {
+                // 彻底接管 JediTerm 原生右键 Find 动作，统一路由至 BoviniShell 悬浮搜索栏，避免唤出重复的原生搜索条
+                return List.of(new TerminalAction(mySettingsProvider.getFindActionPresentation(),
+                        keyEvent -> {
+                            requestFind();
+                            return true;
+                        }).withMnemonicKey(KeyEvent.VK_F));
+            }
+
             @Override
             protected JScrollBar createScrollBar() {
                 JScrollBar scrollBar = super.createScrollBar();
@@ -1197,6 +1209,27 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
      */
     public void setOnReconnectRequested(Runnable onReconnectRequested) {
         this.onReconnectRequested = onReconnectRequested;
+    }
+
+    /**
+     * 设置终端内触发查找（如右键 Find）时的外部回调，统一唤起顶部悬浮搜索栏
+     */
+    public void setOnFindRequested(Runnable onFindRequested) {
+        this.onFindRequested = onFindRequested;
+    }
+
+    /**
+     * 触发当前终端的统一悬浮查找（替代 JediTerm 原生内置搜索条）
+     */
+    public void requestFind() {
+        Runnable handler = onFindRequested;
+        if (handler != null) {
+            if (SwingUtilities.isEventDispatchThread()) {
+                handler.run();
+            } else {
+                SwingUtilities.invokeLater(handler);
+            }
+        }
     }
 
     /**

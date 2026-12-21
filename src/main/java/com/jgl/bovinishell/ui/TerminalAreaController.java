@@ -1954,24 +1954,33 @@ public class TerminalAreaController implements ThemeRefreshable {
         EventBusManager.post(new ToggleToolWindowEvent("CommandEditor"));
     }
 
-    public void toggleSearchOverlay() {
-        searchOverlayVisible = !searchOverlayVisible;
-        searchOverlay.setVisible(searchOverlayVisible);
-        if (searchOverlayVisible) {
+    /**
+     * 显示并聚焦终端悬浮搜索栏（若已展示则保持打开并重新聚焦输入框）
+     */
+    public void showSearchOverlay() {
+        if (!searchOverlayVisible || !searchOverlay.isVisible()) {
+            searchOverlayVisible = true;
+            searchOverlay.setVisible(true);
             terminalContentArea.revalidate();
             terminalContentArea.repaint();
-            Runnable focusAndSearch = () -> {
-                searchField.requestFocusInWindow();
-                searchField.selectAll();
-                performSearch();
-            };
-            if (SwingUtilities.isEventDispatchThread()) {
-                focusAndSearch.run();
-            } else {
-                SwingUtilities.invokeLater(focusAndSearch);
-            }
+        }
+        Runnable focusAndSearch = () -> {
+            searchField.requestFocusInWindow();
+            searchField.selectAll();
+            performSearch();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            focusAndSearch.run();
         } else {
+            SwingUtilities.invokeLater(focusAndSearch);
+        }
+    }
+
+    public void toggleSearchOverlay() {
+        if (searchOverlayVisible && searchOverlay.isVisible()) {
             hideSearchOverlay();
+        } else {
+            showSearchOverlay();
         }
     }
 

@@ -926,7 +926,7 @@ public class TerminalSessionManager {
     }
 
     /**
-     * 为终端面板绑定原地重连与多终端实时键盘广播钩子
+     * 为终端面板绑定原地重连、多终端实时键盘广播与右键查找路由钩子
      */
     private void bindTerminalPanelCallbacks(TerminalTab tab, SwingTerminalPanel terminalPanel) {
         if (tab == null || terminalPanel == null) {
@@ -934,6 +934,11 @@ public class TerminalSessionManager {
         }
         terminalPanel.setOnReconnectRequested(() -> reconnectTab(tab));
         terminalPanel.setRawInputBroadcastListener(bytes -> broadcastRawInputFrom(tab, bytes));
+        terminalPanel.setOnFindRequested(() -> {
+            if (mainWindow != null && mainWindow.getTerminalAreaController() != null) {
+                mainWindow.getTerminalAreaController().showSearchOverlay();
+            }
+        });
     }
 
     /**
