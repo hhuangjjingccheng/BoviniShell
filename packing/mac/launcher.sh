@@ -7,14 +7,39 @@
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 APP_ROOT="$( cd "$DIR/../.." && pwd )"
 RESOURCES_DIR="$DIR/../Resources"
-JAR_PATH="$RESOURCES_DIR/BoviniShell-1.0.0-fat.jar"
 
-# 备用路径（若直接以脚本形式运行）
-if [ ! -f "$JAR_PATH" ]; then
-    JAR_PATH="$DIR/BoviniShell-1.0.0-fat.jar"
-fi
-if [ ! -f "$JAR_PATH" ]; then
-    JAR_PATH="$DIR/../../target/BoviniShell-1.0.0-fat.jar"
+# 优先使用固定文件名 BoviniShell-fat.jar（支持客户端方案 B 热更新无缝覆盖），并兼容旧版带版本号文件名
+resolve_jar_path() {
+    local candidates=(
+        "$RESOURCES_DIR/BoviniShell-fat.jar"
+        "$DIR/BoviniShell-fat.jar"
+        "$DIR/../../target/BoviniShell-fat.jar"
+    )
+    for c in "${candidates[@]}"; do
+        if [ -f "$c" ]; then
+            echo "$c"
+            return 0
+        fi
+    done
+
+    local glob_dirs=("$RESOURCES_DIR" "$DIR" "$DIR/../../target")
+    for d in "${glob_dirs[@]}"; do
+        if [ -d "$d" ]; then
+            for f in "$d"/BoviniShell-*-fat.jar; do
+                if [ -f "$f" ]; then
+                    echo "$f"
+                    return 0
+                fi
+            done
+        fi
+    done
+    return 1
+}
+
+JAR_PATH="$(resolve_jar_path || true)"
+if [ -z "$JAR_PATH" ] || [ ! -f "$JAR_PATH" ]; then
+    osascript -e 'display dialog "未找到 BoviniShell 主程序包 (BoviniShell-fat.jar)，请重新下载安装。" with title "BoviniShell 启动失败" buttons {"确定"} default button 1 with icon stop' >/dev/null 2>&1 || true
+    exit 1
 fi
 
 # 1. 检查给定 java 命令是否有效且版本 >= 21

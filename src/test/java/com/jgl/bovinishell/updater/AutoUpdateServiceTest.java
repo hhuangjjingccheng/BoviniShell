@@ -73,6 +73,7 @@ public class AutoUpdateServiceTest {
                     {
                       "name": "BoviniShell-1.2.0-fat.jar",
                       "size": 25165824,
+                      "url": "https://api.github.com/repos/hhuangjjingccheng/BoviniShell/releases/assets/999",
                       "digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
                       "browser_download_url": "https://example.com/BoviniShell-1.2.0-fat.jar"
                     }
@@ -87,6 +88,7 @@ public class AutoUpdateServiceTest {
         assertEquals("BoviniShell-1.2.0-fat.jar", info.getAssetName(), "应优先选择 *-fat.jar 作为方案 B 自更新包");
         assertTrue(info.hasJarAsset());
         assertEquals(25165824L, info.getAssetSize());
+        assertEquals("https://api.github.com/repos/hhuangjjingccheng/BoviniShell/releases/assets/999", info.getAssetApiUrl());
         assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", info.getSha256());
     }
 
@@ -206,6 +208,18 @@ public class AutoUpdateServiceTest {
         String macBundleScript = AutoUpdateService.generateUpdateScriptContent(newJar, macBundleJar, "/usr/bin/java", false);
         String expectedShLauncher = macNativeBin.toAbsolutePath().toString().replace("\\", "\\\\");
         assertTrue(macBundleScript.contains(expectedShLauncher), "jpackage 环境下应直接拉起原生启动器");
+
+        // 验证 macOS 不含 JRE 极简包结构 (BoviniShell.app/Contents/Resources/BoviniShell-fat.jar) 下的原生启动器探测
+        Path localJreJar = tempDir.resolve("LocalJre/BoviniShell.app/Contents/Resources/BoviniShell-fat.jar");
+        Path localJreLauncher = tempDir.resolve("LocalJre/BoviniShell.app/Contents/MacOS/BoviniShell");
+        assertDoesNotThrow(() -> {
+            Files.createDirectories(localJreJar.getParent());
+            Files.createDirectories(localJreLauncher.getParent());
+            Files.writeString(localJreJar, "jar");
+            Files.writeString(localJreLauncher, "launcher");
+        });
+        assertEquals(localJreLauncher.toAbsolutePath(), AutoUpdateService.resolveNativeAppLauncher(localJreJar),
+                "应自动识别 macOS 不含 JRE 极简 .app 内的原生启动脚本");
     }
 
     @Test

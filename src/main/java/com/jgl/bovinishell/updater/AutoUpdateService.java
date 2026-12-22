@@ -50,6 +50,7 @@ public final class AutoUpdateService {
     private static final AutoUpdateService INSTANCE = new AutoUpdateService();
 
     private final HttpClient httpClient;
+    private final HttpClient noRedirectHttpClient;
     private final AtomicBoolean downloadCancelled = new AtomicBoolean(false);
     private volatile ReleaseInfo lastDetectedRelease;
     private volatile File lastDownloadedFile;
@@ -61,6 +62,11 @@ public final class AutoUpdateService {
     public AutoUpdateService() {
         this.httpClient = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofSeconds(12))
+                .executor(AppExecutors.virtualExecutor())
+                .build();
+        this.noRedirectHttpClient = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(Duration.ofSeconds(12))
                 .executor(AppExecutors.virtualExecutor())
                 .build();
@@ -124,20 +130,26 @@ public final class AutoUpdateService {
      */
     public CompletableFuture<UpdateCheckResult> checkForUpdates(String currentVersion) {
         String apiUrl = System.getProperty("bovinishell.update.api.url", AppConstants.GITHUB_LATEST_RELEASE_API);
+        String githubToken = resolveGitHubToken();
         return CompletableFuture.supplyAsync(() -> {
             try {
-                HttpRequest request = HttpRequest.newBuilder()
+                HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
                         .uri(URI.create(apiUrl))
                         .timeout(Duration.ofSeconds(15))
                         .header("Accept", "application/vnd.github+json")
-                        .header("User-Agent", "BoviniShell-Updater/" + currentVersion)
-                        .GET()
-                        .build();
+                        .header("User-Agent", "BoviniShell-Updater/" + currentVersion);
+                if (!githubToken.isBlank()) {
+                    reqBuilder.header("Authorization", "Bearer " + githubToken);
+                }
+                HttpRequest request = reqBuilder.GET().build();
 
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 int status = response.statusCode();
                 if (status == 404) {
-                    // 仓库尚未创建任何 Release 时视为已是最新
+                    if (githubToken.isBlank()) {
+                        log.info("GitHub Releases API returned HTTP 404 ({}). If the repository is private or only has pre-releases/drafts, /releases/latest returns 404.", apiUrl);
+                    }
+                    // 仓库尚未创建任何正式 Release 或私有仓库未认证时视为已是最新
                     return UpdateCheckResult.upToDate(currentVersion, null);
                 }
                 if (status < 200 || status >= 300) {
@@ -191,6 +203,7 @@ public final class AutoUpdateService {
 
         String bestAssetName = "";
         String bestDownloadUrl = "";
+        String bestAssetApiUrl = "";
         long bestAssetSize = 0L;
         String bestSha256 = "";
         int bestPriority = -1;
@@ -202,6 +215,7 @@ public final class AutoUpdateService {
                 JsonObject asset = assetElem.getAsJsonObject();
                 String aName = getStringOrEmpty(asset, "name");
                 String aUrl = getStringOrEmpty(asset, "browser_download_url");
+                String aApiUrl = getStringOrEmpty(asset, "url");
                 long aSize = asset.has("size") && !asset.get("size").isJsonNull() ? asset.get("size").getAsLong() : 0L;
                 String digest = getStringOrEmpty(asset, "digest");
 
@@ -210,6 +224,7 @@ public final class AutoUpdateService {
                     bestPriority = priority;
                     bestAssetName = aName;
                     bestDownloadUrl = aUrl;
+                    bestAssetApiUrl = aApiUrl;
                     bestAssetSize = aSize;
                     if (digest.toLowerCase(Locale.ROOT).startsWith("sha256:")) {
                         bestSha256 = digest.substring("sha256:".length()).trim();
@@ -237,6 +252,7 @@ public final class AutoUpdateService {
                 publishedAt,
                 bestAssetName,
                 bestDownloadUrl,
+                bestAssetApiUrl,
                 bestAssetSize,
                 bestSha256
         );
@@ -325,14 +341,7 @@ public final class AutoUpdateService {
                     }
                 }
 
-                HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(release.getDownloadUrl()))
-                        .timeout(Duration.ofMinutes(10))
-                        .header("User-Agent", "BoviniShell-Updater/" + AppConstants.APP_VERSION)
-                        .GET()
-                        .build();
-
-                HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                HttpResponse<InputStream> response = openDownloadStream(release);
                 if (response.statusCode() < 200 || response.statusCode() >= 300) {
                     throw new IllegalStateException("Download failed with HTTP " + response.statusCode());
                 }
@@ -460,7 +469,60 @@ public final class AutoUpdateService {
     }
 
     /**
-     * 探测当前 JAR 是否位于 jpackage 打包的原生应用目录内（macOS .app 或 Windows 安装目录），
+     * 解析可选 GitHub 访问令牌（用于私有仓库 Releases 检测与资产下载）：
+     * 优先读取 JVM 属性 {@code -Dbovinishell.update.github.token}，其次环境变量 {@code BOVINISHELL_GITHUB_TOKEN}。
+     */
+    public static String resolveGitHubToken() {
+        String prop = System.getProperty("bovinishell.update.github.token");
+        if (prop != null && !prop.isBlank()) {
+            return prop.trim();
+        }
+        String env = System.getenv("BOVINISHELL_GITHUB_TOKEN");
+        return env != null ? env.trim() : "";
+    }
+
+    private HttpResponse<InputStream> openDownloadStream(ReleaseInfo release) throws Exception {
+        String githubToken = resolveGitHubToken();
+        if (!githubToken.isBlank() && !release.getAssetApiUrl().isBlank()) {
+            HttpRequest apiReq = HttpRequest.newBuilder()
+                    .uri(URI.create(release.getAssetApiUrl()))
+                    .timeout(Duration.ofMinutes(10))
+                    .header("User-Agent", "BoviniShell-Updater/" + AppConstants.APP_VERSION)
+                    .header("Accept", "application/octet-stream")
+                    .header("Authorization", "Bearer " + githubToken)
+                    .GET()
+                    .build();
+            HttpResponse<InputStream> apiResp = noRedirectHttpClient.send(apiReq, HttpResponse.BodyHandlers.ofInputStream());
+            int code = apiResp.statusCode();
+            if (code >= 300 && code < 400) {
+                String redirectUrl = apiResp.headers().firstValue("Location").orElse("");
+                try (InputStream ignored = apiResp.body()) {
+                    // 释放重定向响应体连接，随后向预签名对象存储地址发起无 Authorization 头下载
+                }
+                if (!redirectUrl.isBlank()) {
+                    HttpRequest signedReq = HttpRequest.newBuilder()
+                            .uri(URI.create(redirectUrl))
+                            .timeout(Duration.ofMinutes(10))
+                            .header("User-Agent", "BoviniShell-Updater/" + AppConstants.APP_VERSION)
+                            .GET()
+                            .build();
+                    return httpClient.send(signedReq, HttpResponse.BodyHandlers.ofInputStream());
+                }
+            }
+            return apiResp;
+        }
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(release.getDownloadUrl()))
+                .timeout(Duration.ofMinutes(10))
+                .header("User-Agent", "BoviniShell-Updater/" + AppConstants.APP_VERSION)
+                .GET()
+                .build();
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+    }
+
+    /**
+     * 探测当前 JAR 是否位于 jpackage 或 macOS Local-JRE 打包的原生应用目录内（macOS .app 或 Windows 安装目录），
      * 若存在原生启动器二进制文件则返回其绝对路径，否则返回 null。
      */
     public static Path resolveNativeAppLauncher(Path targetJar) {
@@ -475,18 +537,24 @@ public final class AutoUpdateService {
             return null;
         }
         Path appDir = targetJar.toAbsolutePath().getParent();
-        if (appDir != null && "app".equalsIgnoreCase(appDir.getFileName().toString())) {
-            Path parentDir = appDir.getParent();
-            if (parentDir != null) {
-                // macOS: BoviniShell.app/Contents/app/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
-                Path macLauncher = parentDir.resolve("MacOS").resolve("BoviniShell");
-                if (Files.isRegularFile(macLauncher)) {
-                    return macLauncher.toAbsolutePath();
-                }
-                // Windows: BoviniShell/app/BoviniShell-fat.jar -> BoviniShell/BoviniShell.exe
-                Path winLauncher = parentDir.resolve("BoviniShell.exe");
-                if (Files.isRegularFile(winLauncher)) {
-                    return winLauncher.toAbsolutePath();
+        if (appDir != null) {
+            String dirName = appDir.getFileName().toString();
+            if ("app".equalsIgnoreCase(dirName) || "Resources".equalsIgnoreCase(dirName)) {
+                Path parentDir = appDir.getParent();
+                if (parentDir != null) {
+                    // macOS jpackage: BoviniShell.app/Contents/app/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
+                    // macOS Local-JRE: BoviniShell.app/Contents/Resources/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
+                    Path macLauncher = parentDir.resolve("MacOS").resolve("BoviniShell");
+                    if (Files.isRegularFile(macLauncher)) {
+                        return macLauncher.toAbsolutePath();
+                    }
+                    // Windows jpackage: BoviniShell/app/BoviniShell-fat.jar -> BoviniShell/BoviniShell.exe
+                    if ("app".equalsIgnoreCase(dirName)) {
+                        Path winLauncher = parentDir.resolve("BoviniShell.exe");
+                        if (Files.isRegularFile(winLauncher)) {
+                            return winLauncher.toAbsolutePath();
+                        }
+                    }
                 }
             }
         }

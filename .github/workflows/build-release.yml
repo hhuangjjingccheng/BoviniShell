@@ -113,6 +113,15 @@ jobs:
             fi
           done
 
+      - name: Package macOS Local-JRE Installer (.dmg, no bundled JRE)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          chmod +x packing/build-mac-local-jre.sh packing/mac/launcher.sh
+          ./packing/build-mac-local-jre.sh "${APP_VERSION}" --skip-build
+          cp "target/dist/mac/BoviniShell-${APP_VERSION}-mac-local-jre.dmg" target/pkg/
+          cp "target/dist/mac/BoviniShell-${APP_VERSION}-mac-local-jre.dmg.sha256" target/pkg/
+
       - name: Package Windows Native Installer (.exe)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -175,6 +184,12 @@ jobs:
           name: "${{ github.ref_type == 'tag' && format('BoviniShell {0}', github.ref_name) || format('BoviniShell v{0} (Build #{1})', env.APP_VERSION, github.run_number) }}"
           generate_release_notes: true
           body: |
+            ### 安装包说明 (Installers)
+            - **macOS（含内置 JRE，开箱即用）**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.dmg`
+            - **macOS（不含 JRE 极简版，需本机 Java 21+）**：`BoviniShell-${{ env.APP_VERSION }}-mac-local-jre.dmg`
+            - **Windows**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.exe`
+            - **Linux**：`.deb` / `.rpm`
+
             ### 自动更新校验信息 (Auto-Update Verification)
             - **Auto-Update Package**: `BoviniShell-${{ env.APP_VERSION }}-fat.jar`
             - `SHA256: ${{ env.FAT_JAR_SHA256 }}`

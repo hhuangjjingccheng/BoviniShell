@@ -12,6 +12,7 @@ public final class ReleaseInfo {
     private final String publishedAt;
     private final String assetName;
     private final String downloadUrl;
+    private final String assetApiUrl;
     private final long assetSize;
     private final String sha256;
 
@@ -26,6 +27,21 @@ public final class ReleaseInfo {
             String downloadUrl,
             long assetSize,
             String sha256) {
+        this(tagName, version, name, body, htmlUrl, publishedAt, assetName, downloadUrl, "", assetSize, sha256);
+    }
+
+    public ReleaseInfo(
+            String tagName,
+            String version,
+            String name,
+            String body,
+            String htmlUrl,
+            String publishedAt,
+            String assetName,
+            String downloadUrl,
+            String assetApiUrl,
+            long assetSize,
+            String sha256) {
         this.tagName = tagName != null ? tagName : "";
         this.version = version != null ? version : "";
         this.name = name != null ? name : "";
@@ -34,6 +50,7 @@ public final class ReleaseInfo {
         this.publishedAt = publishedAt != null ? publishedAt : "";
         this.assetName = assetName != null ? assetName : "";
         this.downloadUrl = downloadUrl != null ? downloadUrl : "";
+        this.assetApiUrl = assetApiUrl != null ? assetApiUrl : "";
         this.assetSize = Math.max(0L, assetSize);
         this.sha256 = sha256 != null ? sha256.trim().toLowerCase() : "";
     }
@@ -68,6 +85,10 @@ public final class ReleaseInfo {
 
     public String getDownloadUrl() {
         return downloadUrl;
+    }
+
+    public String getAssetApiUrl() {
+        return assetApiUrl;
     }
 
     public long getAssetSize() {
