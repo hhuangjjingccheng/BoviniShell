@@ -28,6 +28,7 @@ import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.MainWindow;
+import com.jgl.bovinishell.ui.ShortcutManager;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
@@ -508,7 +509,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
         commitMessageArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
         commitMessageArea.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Commit Message (⌘+Enter to Commit)");
 
-        int menuMask = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+        int menuMask = ShortcutManager.getMenuShortcutMask();
         commitMessageArea.getInputMap(JComponent.WHEN_FOCUSED).put(
                 KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, menuMask), "ideaCommitShortcut");
         commitMessageArea.getInputMap(JComponent.WHEN_FOCUSED).put(
@@ -923,6 +924,8 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
     JPopupMenu buildChangeRowContextMenu(GitFileChange change) {
         JPopupMenu menu = new JPopupMenu();
 
+        int menuMask = ShortcutManager.getMenuShortcutMask();
+
         if (change != null) {
             // 1. Commit Files...
             menu.add(createMenuItem("Commit Files...", AppIcons.GIT_COMMIT.get(AppIcons.SIZE_SMALL), () -> {
@@ -934,19 +937,19 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
 
             // 2. Rollback... (⌥⌘Z)
             menu.add(createMenuItem("Rollback...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, menuMask | InputEvent.ALT_DOWN_MASK),
                     () -> rollbackSpecificFiles(List.of(change.relativePath()))));
 
             menu.addSeparator();
 
             // 3. Show Diff (⌘D)
             menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_D, menuMask),
                     () -> openDiffForSelectedOrChecked(change.relativePath())));
 
             // 4. Jump to Source (⌘↓)
             menu.add(createMenuItem("Jump to Source", AppIcons.FILE.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_DOWN, menuMask),
                     () -> openFileInMainTerminalEditor(change)));
 
             // 5. Copy Path/Reference... >
@@ -977,7 +980,7 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
 
             // 7. Refresh (⌘R)
             menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_R, menuMask),
                     this::syncWorkingTreeAndReloadChangesAsync));
         } else {
             // Context menu when clicked on Changes header or blank area
@@ -985,16 +988,16 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                 commitMessageArea.requestFocusInWindow();
             }));
             menu.add(createMenuItem("Rollback Checked Files...", AppIcons.SWITCH_LEFT.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx() | InputEvent.ALT_DOWN_MASK),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_Z, menuMask | InputEvent.ALT_DOWN_MASK),
                     this::rollbackCheckedFiles));
             menu.add(createMenuItem("Show Diff", AppIcons.EYE.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_D, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_D, menuMask),
                     () -> openDiffForSelectedOrChecked(selectedHighlightPath)));
 
             menu.addSeparator();
 
             menu.add(createMenuItem("Refresh", AppIcons.REFRESH.get(AppIcons.SIZE_SMALL),
-                    KeyStroke.getKeyStroke(KeyEvent.VK_R, Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx()),
+                    KeyStroke.getKeyStroke(KeyEvent.VK_R, menuMask),
                     this::syncWorkingTreeAndReloadChangesAsync));
         }
 

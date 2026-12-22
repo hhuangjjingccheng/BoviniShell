@@ -167,9 +167,14 @@ public class LanScanCoordinator {
                 Thread.currentThread().interrupt();
             } finally {
                 pool.shutdownNow();
-                finishedLatch.countDown();
-                if (onFinished != null) {
-                    onFinished.onComplete(generationId, cancelled.get());
+                try {
+                    if (onFinished != null) {
+                        onFinished.onComplete(generationId, cancelled.get());
+                    }
+                } catch (Throwable t) {
+                    log.warn("QuickPing 扫描完成回调执行异常 (gen={}): {}", generationId, t.getMessage(), t);
+                } finally {
+                    finishedLatch.countDown();
                 }
             }
         });
