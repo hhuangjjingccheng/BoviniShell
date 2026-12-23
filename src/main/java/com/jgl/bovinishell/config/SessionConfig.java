@@ -53,6 +53,10 @@ public class SessionConfig {
      * 私钥文件路径（如为空则使用密码登录）
      */
     private String privateKeyPath;
+    /**
+     * 私钥解锁口令（Passphrase，可选；支持明文与 ENC(...) 密文存储，落盘自动加密）
+     */
+    private String privateKeyPassphrase;
     public static final String PROTOCOL_LOCAL = "LOCAL";
     public static final String PROTOCOL_SSH = "SSH";
     public static final String PROTOCOL_DOCKER = "DOCKER";
@@ -276,6 +280,28 @@ public class SessionConfig {
 
     public void setPrivateKeyPath(String privateKeyPath) {
         this.privateKeyPath = privateKeyPath;
+    }
+
+    /**
+     * 获取私钥保护口令（若仍为 ENC 密文则自动尝试透明解密）。
+     */
+    public String getPrivateKeyPassphrase() {
+        if (privateKeyPassphrase != null && PasswordCrypto.isEncrypted(privateKeyPassphrase)) {
+            return PasswordCrypto.tryDecrypt(privateKeyPassphrase).orElse(privateKeyPassphrase);
+        }
+        return privateKeyPassphrase;
+    }
+
+    public String getRawPrivateKeyPassphrase() {
+        return privateKeyPassphrase;
+    }
+
+    public void setPrivateKeyPassphrase(String privateKeyPassphrase) {
+        this.privateKeyPassphrase = privateKeyPassphrase;
+    }
+
+    public void setRawPrivateKeyPassphrase(String privateKeyPassphrase) {
+        this.privateKeyPassphrase = privateKeyPassphrase;
     }
 
     /**
@@ -778,6 +804,7 @@ public class SessionConfig {
         clone.username = this.username;
         clone.password = this.password;
         clone.privateKeyPath = this.privateKeyPath;
+        clone.privateKeyPassphrase = this.privateKeyPassphrase;
         clone.folderName = this.folderName;
         clone.protocol = this.protocol;
         clone.workingDirectory = this.workingDirectory;
@@ -838,6 +865,7 @@ public class SessionConfig {
         this.username = source.username;
         this.password = source.password;
         this.privateKeyPath = source.privateKeyPath;
+        this.privateKeyPassphrase = source.privateKeyPassphrase;
         this.folderName = source.folderName;
         this.protocol = source.protocol;
         this.workingDirectory = source.workingDirectory;

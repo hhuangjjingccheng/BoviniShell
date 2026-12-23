@@ -1,7 +1,10 @@
 package com.jgl.bovinishell.ssh;
 
+import com.formdev.flatlaf.FlatClientProperties;
 import com.google.inject.Inject;
 import com.jgl.bovinishell.config.AppConfig;
+import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
@@ -12,31 +15,56 @@ import com.jgl.bovinishell.core.event.NewNotificationEvent;
 import com.jgl.bovinishell.core.event.SshSessionStatusEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ServerException;
+import com.jgl.bovinishell.keymanager.KeyManagerService;
 import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.NotificationItem;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.ThemeUtils;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.channel.ChannelExec;
 import org.apache.sshd.client.channel.ClientChannelEvent;
 import org.apache.sshd.client.session.ClientSession;
 import org.apache.sshd.client.session.forward.ExplicitPortForwardingTracker;
+import org.apache.sshd.common.NamedResource;
 import org.apache.sshd.common.SshConstants;
-import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
+import org.apache.sshd.common.config.keys.FilePasswordProvider;
 import org.apache.sshd.common.session.Session;
+import org.apache.sshd.common.session.SessionContext;
 import org.apache.sshd.common.session.SessionHeartbeatController;
 import org.apache.sshd.common.session.SessionListener;
 import org.apache.sshd.common.util.buffer.Buffer;
 import org.apache.sshd.common.util.net.SshdSocketAddress;
+import org.apache.sshd.common.util.security.SecurityUtils;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import javax.security.auth.login.FailedLoginException;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import javax.swing.event.AncestorEvent;
+import javax.swing.event.AncestorListener;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.KeyboardFocusManager;
+import java.awt.Window;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.SocketTimeoutException;
 import java.nio.ByteBuffer;
@@ -45,6 +73,8 @@ import java.nio.charset.Charset;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyPair;
 import java.time.Duration;
@@ -62,6 +92,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -113,6 +145,14 @@ public class SshService {
     private final Map<String, ActivePortForward> activePortForwards = new ConcurrentHashMap<>();
     private final ReentrantLock portForwardLock = new ReentrantLock();
     private Function<String, SessionConfig> sessionResolver;
+    private static volatile Function<Path, String> testPassphrasePrompter;
+
+    /**
+     * 注入单元测试专用私钥口令交互回调（测试结束后需置回 {@code null}）。
+     */
+    public static void setTestPassphrasePrompter(Function<Path, String> prompter) {
+        testPassphrasePrompter = prompter;
+    }
     private final ConfigRepository configRepository;
     private final SessionRepository sessionRepository;
 
@@ -249,13 +289,24 @@ public class SshService {
                 } finally {
                     Arrays.fill(pin, '\0');
                 }
-            } else if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isEmpty()) {
+            } else if (config.getPrivateKeyPath() != null && !config.getPrivateKeyPath().isBlank()) {
                 try {
-                    FileKeyPairProvider provider = new FileKeyPairProvider(Paths.get(config.getPrivateKeyPath()));
-                    session.setKeyIdentityProvider(provider);
+                    List<KeyPair> keyPairs = loadPrivateKeyPairs(
+                            session,
+                            resolvePrivateKeyPath(config.getPrivateKeyPath()),
+                            config.getPrivateKeyPassphrase()
+                    );
+                    for (KeyPair kp : keyPairs) {
+                        session.addPublicKeyIdentity(kp);
+                    }
+                } catch (ServerException e) {
+                    closeSessionSilently(session);
+                    throw e;
                 } catch (Exception e) {
+                    closeSessionSilently(session);
                     log.error("{}{}", I18nUtils.getString(I18nKeys.SSH_ERR_KEY), config.getPrivateKeyPath(), e);
-                    throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED, e);
+                    throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                            I18nUtils.getString(I18nKeys.SSH_ERR_KEY), e);
                 }
             } else if (config.getPassword() != null && !config.getPassword().isEmpty()) {
                 session.addPasswordIdentity(config.getPassword());
@@ -323,6 +374,257 @@ public class SshService {
             log.error("{}{}", I18nUtils.getString(I18nKeys.SSH_ERR_UNKNOWN), e.getMessage(), e);
             throw new ServerException(ErrorCode.SERVER_SSH_CONNECT_FAILED, e);
         }
+    }
+
+    /**
+     * 解析私钥文件路径（支持 {@code ~} 主目录展开与首尾空白清理）。
+     */
+    public static Path resolvePrivateKeyPath(String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) {
+            throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                    I18nUtils.getString(I18nKeys.SSH_ERR_KEY));
+        }
+        String trimmed = rawPath.trim();
+        if (trimmed.equals("~") || trimmed.startsWith("~/") || trimmed.startsWith("~\\")) {
+            String home = System.getProperty("user.home", "");
+            if (!home.isBlank()) {
+                trimmed = home + trimmed.substring(1);
+            }
+        }
+        return Paths.get(trimmed);
+    }
+
+    /**
+     * 加载并按需解密 SSH 私钥文件（全面支持无口令 / 加密 OpenSSH Ed25519、ECDSA、RSA 及传统 PEM / PKCS#8）。
+     * <p>
+     * 解密优先级：
+     * <ol>
+     *   <li>若私钥未加密，直接读取不触发口令回调；</li>
+     *   <li>若私钥受口令保护且会话配置了 {@code configuredPassphrase}，优先使用已配置口令解密；</li>
+     *   <li>若会话未填写口令，在交互式桌面环境下弹出安全口令输入框请求用户临时输入；</li>
+     *   <li>针对文件缺失、未提供口令、口令错误三类场景分别抛出明确的业务诊断文案。</li>
+     * </ol>
+     */
+    public static List<KeyPair> loadPrivateKeyPairs(
+            SessionContext sessionContext,
+            Path keyPath,
+            String configuredPassphrase
+    ) {
+        if (keyPath == null || !Files.isRegularFile(keyPath)) {
+            String display = keyPath != null ? keyPath.toString() : "";
+            log.error("SSH 私钥文件不存在: {}", display);
+            throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                    I18nUtils.getString(I18nKeys.SSH_ERR_KEY_NOT_FOUND, display));
+        }
+
+        KeyManagerService.ensureEdDSASupport();
+
+        AtomicBoolean passphraseRequested = new AtomicBoolean(false);
+        AtomicBoolean passphraseProvided = new AtomicBoolean(false);
+        AtomicBoolean decodeFailed = new AtomicBoolean(false);
+
+        FilePasswordProvider passwordProvider = new FilePasswordProvider() {
+            @Override
+            public String getPassword(SessionContext ctx, NamedResource resourceKey, int retryIndex) {
+                passphraseRequested.set(true);
+                if (retryIndex > 0) {
+                    return null;
+                }
+                if (configuredPassphrase != null && !configuredPassphrase.isEmpty()) {
+                    passphraseProvided.set(true);
+                    return configuredPassphrase;
+                }
+                String prompted = promptPassphrase(keyPath);
+                if (prompted != null && !prompted.isEmpty()) {
+                    passphraseProvided.set(true);
+                    return prompted;
+                }
+                return null;
+            }
+
+            @Override
+            public ResourceDecodeResult handleDecodeAttemptResult(
+                    SessionContext ctx,
+                    NamedResource resourceKey,
+                    int retryIndex,
+                    String password,
+                    Exception reason
+            ) {
+                if (reason != null) {
+                    decodeFailed.set(true);
+                    return ResourceDecodeResult.TERMINATE;
+                }
+                return ResourceDecodeResult.IGNORE;
+            }
+        };
+
+        try (InputStream in = Files.newInputStream(keyPath)) {
+            Iterable<KeyPair> loaded = SecurityUtils.loadKeyPairIdentities(
+                    sessionContext,
+                    NamedResource.ofName(keyPath.toString()),
+                    in,
+                    passwordProvider
+            );
+            List<KeyPair> result = new ArrayList<>();
+            if (loaded != null) {
+                for (KeyPair kp : loaded) {
+                    if (kp != null) {
+                        result.add(kp);
+                    }
+                }
+            }
+            if (result.isEmpty()) {
+                if (passphraseRequested.get() && !passphraseProvided.get()) {
+                    throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                            I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_ERR_MISSING));
+                }
+                if (decodeFailed.get() || passphraseRequested.get()) {
+                    throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                            I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_ERR_INVALID));
+                }
+                throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                        I18nUtils.getString(I18nKeys.SSH_ERR_KEY));
+            }
+            return result;
+        } catch (ServerException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("加载/解密 SSH 私钥失败 [{}]: {}", keyPath, e.getMessage());
+            if (passphraseRequested.get() && !passphraseProvided.get()) {
+                throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                        I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_ERR_MISSING), e);
+            }
+            if (decodeFailed.get() || passphraseRequested.get() || e instanceof FailedLoginException) {
+                throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                        I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_ERR_INVALID), e);
+            }
+            throw new ServerException(ErrorCode.SERVER_SSH_AUTH_FAILED,
+                    I18nUtils.getString(I18nKeys.SSH_ERR_KEY), e);
+        }
+    }
+
+    /**
+     * 构建与「编辑会话」输入框等高的私钥口令提示面板（含内置明文/掩码眼睛切换按钮），
+     * 使用 {@link GridBagLayout} 锁定单行高度，避免被 {@link JOptionPane} 纵向拉高变形。
+     */
+    public static JPanel createPassphrasePromptPanel(String keyFileName, JPasswordField pwdField) {
+        int inputHeight = Math.max(28, new JTextField().getPreferredSize().height);
+        Dimension fieldSize = new Dimension(320, inputHeight);
+        pwdField.setPreferredSize(fieldSize);
+        pwdField.setMinimumSize(new Dimension(220, inputHeight));
+        pwdField.setMaximumSize(new Dimension(Integer.MAX_VALUE, inputHeight));
+
+        char defaultEcho = pwdField.getEchoChar() != (char) 0 ? pwdField.getEchoChar() : '\u2022';
+        JButton revealBtn = new JButton(AppIcons.EYE_CLOSE.get(
+                AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+        revealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        revealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        revealBtn.setFocusable(false);
+        revealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        revealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+        revealBtn.addActionListener(e -> {
+            boolean hidden = pwdField.getEchoChar() != (char) 0;
+            if (hidden) {
+                pwdField.setEchoChar((char) 0);
+                revealBtn.setIcon(AppIcons.EYE.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+                revealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_HIDE));
+            } else {
+                pwdField.setEchoChar(defaultEcho);
+                revealBtn.setIcon(AppIcons.EYE_CLOSE.get(
+                        AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+                revealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+            }
+        });
+        pwdField.putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, revealBtn);
+
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setOpaque(false);
+
+        JLabel msgLabel = new JLabel(I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_PROMPT_MESSAGE, keyFileName));
+        GridBagConstraints gbcLabel = new GridBagConstraints();
+        gbcLabel.gridx = 0;
+        gbcLabel.gridy = 0;
+        gbcLabel.weightx = 1.0;
+        gbcLabel.weighty = 0.0;
+        gbcLabel.fill = GridBagConstraints.HORIZONTAL;
+        gbcLabel.anchor = GridBagConstraints.WEST;
+        gbcLabel.insets = new Insets(0, 0, 8, 0);
+        panel.add(msgLabel, gbcLabel);
+
+        GridBagConstraints gbcField = new GridBagConstraints();
+        gbcField.gridx = 0;
+        gbcField.gridy = 1;
+        gbcField.weightx = 1.0;
+        gbcField.weighty = 0.0;
+        gbcField.fill = GridBagConstraints.HORIZONTAL;
+        gbcField.anchor = GridBagConstraints.WEST;
+        panel.add(pwdField, gbcField);
+
+        return panel;
+    }
+
+    private static String promptPassphrase(Path keyPath) {
+        Function<Path, String> hook = testPassphrasePrompter;
+        if (hook != null) {
+            return hook.apply(keyPath);
+        }
+        if (GraphicsEnvironment.isHeadless() || AppConstants.isUnitTestEnvironment()) {
+            return null;
+        }
+        String keyFileName = keyPath.getFileName() != null ? keyPath.getFileName().toString() : keyPath.toString();
+        AtomicReference<String> entered = new AtomicReference<>();
+        Runnable showDialogTask = () -> {
+            JPasswordField pwdField = new JPasswordField(24);
+            pwdField.addAncestorListener(new AncestorListener() {
+                @Override
+                public void ancestorAdded(AncestorEvent event) {
+                    SwingUtilities.invokeLater(pwdField::requestFocusInWindow);
+                }
+
+                @Override
+                public void ancestorRemoved(AncestorEvent event) {
+                    // 无需处理
+                }
+
+                @Override
+                public void ancestorMoved(AncestorEvent event) {
+                    // 无需处理
+                }
+            });
+            JPanel panel = createPassphrasePromptPanel(keyFileName, pwdField);
+
+            Window activeWindow = KeyboardFocusManager.getCurrentKeyboardFocusManager().getActiveWindow();
+            int opt = JOptionPane.showConfirmDialog(
+                    activeWindow,
+                    panel,
+                    I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_PROMPT_TITLE),
+                    JOptionPane.OK_CANCEL_OPTION,
+                    JOptionPane.PLAIN_MESSAGE
+            );
+            if (opt == JOptionPane.OK_OPTION) {
+                char[] chars = pwdField.getPassword();
+                try {
+                    if (chars != null && chars.length > 0) {
+                        entered.set(new String(chars));
+                    }
+                } finally {
+                    if (chars != null) {
+                        Arrays.fill(chars, '\0');
+                    }
+                }
+            }
+        };
+
+        try {
+            if (SwingUtilities.isEventDispatchThread()) {
+                showDialogTask.run();
+            } else {
+                SwingUtilities.invokeAndWait(showDialogTask);
+            }
+        } catch (Exception e) {
+            log.warn("弹出私钥口令输入框异常: {}", e.getMessage());
+        }
+        return entered.get();
     }
 
     /**

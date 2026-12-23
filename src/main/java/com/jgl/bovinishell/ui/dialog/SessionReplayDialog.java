@@ -11,6 +11,7 @@ import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.WindowUtils;
@@ -27,7 +28,6 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.regex.Pattern;
-import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * 会话全景录像回放播放器对话框 (SessionReplayDialog)。
@@ -344,16 +344,13 @@ public class SessionReplayDialog extends JDialog {
     }
 
     private void chooseAndOpenFile() {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle(I18nUtils.getString(I18nKeys.RECORDING_REPLAY_BTN_OPEN));
         File defDir = new File(AppConstants.RECORDINGS_DIR);
-        if (defDir.exists()) {
-            fc.setCurrentDirectory(defDir);
-        }
-        fc.setFileFilter(new FileNameExtensionFilter("Asciinema Cast (*.cast)", "cast"));
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            loadFile(fc.getSelectedFile().toPath());
-        }
+        NativeFileChooser.openFile(
+                this,
+                I18nUtils.getString(I18nKeys.RECORDING_REPLAY_BTN_OPEN),
+                defDir.isDirectory() ? defDir : null,
+                NativeFileChooser.FileFilter.of("Asciinema Cast (*.cast)", "cast")
+        ).ifPresent(selected -> loadFile(selected.toPath()));
     }
 
     private void togglePlayPause() {

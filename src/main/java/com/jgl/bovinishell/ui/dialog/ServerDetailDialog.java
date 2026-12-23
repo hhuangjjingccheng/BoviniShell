@@ -19,6 +19,7 @@ import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -29,7 +30,6 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
@@ -1367,14 +1367,18 @@ public class ServerDetailDialog extends JFrame implements ThemeRefreshable {
     }
 
     private void saveReportToFile(String ext, String content) {
-        JFileChooser chooser = new JFileChooser(SftpBrowserWidget.getDefaultDownloadDir());
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_EXPORT_TITLE));
         String safeHost = hostIp.replaceAll("[^a-zA-Z0-9._-]", "_");
-        chooser.setSelectedFile(new File(SftpBrowserWidget.getDefaultDownloadDir(),
-                "server-inspect-" + safeHost + "." + ext));
-        chooser.setFileFilter(new FileNameExtensionFilter(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext));
-        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-            File selectedFile = chooser.getSelectedFile();
+        String defaultName = "server-inspect-" + safeHost + "." + ext;
+        NativeFileChooser.saveFile(
+                this,
+                I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_EXPORT_TITLE),
+                SftpBrowserWidget.getDefaultDownloadDir(),
+                defaultName,
+                NativeFileChooser.FileFilter.of(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext)
+        ).ifPresent(chosen -> {
+            File selectedFile = chosen.getName().toLowerCase(Locale.ROOT).endsWith("." + ext)
+                    ? chosen
+                    : new File(chosen.getParentFile(), chosen.getName() + "." + ext);
             AppExecutors.io().execute(() -> {
                 try {
                     Files.writeString(selectedFile.toPath(), content, StandardCharsets.UTF_8);
@@ -1383,7 +1387,7 @@ public class ServerDetailDialog extends JFrame implements ThemeRefreshable {
                     SwingUtilities.invokeLater(() -> ToastUtils.showError(this, I18nUtils.getString(I18nKeys.SERVER_DIAG_UI_TOAST_EXPORT_FAILED, ex.getMessage())));
                 }
             });
-        }
+        });
     }
 
     private void onAutoRefreshIntervalChanged(String selected) {

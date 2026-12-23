@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ui;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.NewNotificationEvent;
@@ -11,6 +12,7 @@ import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.dialog.NewSessionDialog;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.PasswordCrypto;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -397,6 +399,90 @@ public class NewSessionDialogTest {
                 eyeBtn.doClick();
                 assertEquals(defaultEcho, pwdField.getEchoChar(), "再次点击眼睛图标后应恢复掩码显示");
                 assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW), eyeBtn.getToolTipText());
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("验证私钥口令输入框仅在 SSH+私钥文件 模式下显示，支持回填与眼睛图标显隐切换")
+    void testKeyPassphraseFieldVisibilityAndToggle() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            SessionConfig existing = new SessionConfig();
+            existing.setName("GCP-VM");
+            existing.setProtocol(SessionConfig.PROTOCOL_SSH);
+            existing.setHost("127.0.0.1");
+            existing.setPort(22);
+            existing.setUsername("gcp-vm");
+            existing.setPrivateKeyPath("/Users/test/.ssh/id_ed25519_gcp");
+            existing.setPrivateKeyPassphrase("KeyPass#2026");
+
+            NewSessionDialog dialog = new NewSessionDialog(null, existing, "default");
+            try {
+                JPasswordField kpField = dialog.getKeyPassphraseField();
+                JButton kpEyeBtn = dialog.getKeyPassphraseRevealBtn();
+                assertNotNull(kpField);
+                assertNotNull(kpEyeBtn);
+
+                // 私钥文件模式下显示并回填口令
+                assertEquals(1, dialog.getAuthTypeSelectBtn().getSelectedIndex());
+                assertTrue(kpField.isVisible(), "SSH 私钥文件模式下应展示私钥口令输入框");
+                assertEquals("KeyPass#2026", new String(kpField.getPassword()));
+
+                // 眼睛图标切换显隐
+                char defaultEcho = kpField.getEchoChar();
+                assertNotEquals((char) 0, defaultEcho);
+                kpEyeBtn.doClick();
+                assertEquals((char) 0, kpField.getEchoChar());
+                kpEyeBtn.doClick();
+                assertEquals(defaultEcho, kpField.getEchoChar());
+
+                // 切回密码模式时隐藏私钥口令行
+                dialog.getAuthTypeSelectBtn().setSelectedIndex(0);
+                assertFalse(kpField.isVisible(), "切回密码认证模式后应隐藏私钥口令输入框");
+
+                // 再切回私钥文件模式重新显示
+                dialog.getAuthTypeSelectBtn().setSelectedIndex(1);
+                assertTrue(kpField.isVisible());
+
+                // 切换至本地终端协议时隐藏私钥口令行
+                dialog.getProtocolSelectBtn().setSelectedIndex(1);
+                assertFalse(kpField.isVisible(), "非 SSH 协议下应隐藏私钥口令输入框");
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    @Test
+    @DisplayName("验证编辑会话「浏览...」菜单与 SSH 密钥管理联动：可直选托管密钥并自动回填路径与加密口令")
+    void testBrowseMenuLinksWithKeyManager() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless());
+        SwingUtilities.invokeAndWait(() -> {
+            NewSessionDialog dialog = new NewSessionDialog(null, null, "default");
+            try {
+                dialog.getAuthTypeSelectBtn().setSelectedIndex(1);
+
+                KeyConfig k1 = new KeyConfig("测试", "/Users/demo/.ssh/id_ed25519_gcp");
+                k1.setEncryptedPassphrase(PasswordCrypto.encrypt("ManagedKeyPass!1"));
+                KeyConfig k2 = new KeyConfig("生产堡垒机", "/Users/demo/.ssh/id_rsa_prod");
+
+                JPopupMenu menu = dialog.buildPrivateKeyBrowseMenu(java.util.List.of(k1, k2));
+                // 结构：标题头 + 2 个托管密钥 + 分割线 + 从本地文件浏览
+                assertEquals(5, menu.getComponentCount(), "联动菜单应包含标题、托管密钥项、分割线与本地浏览项");
+
+                JMenuItem firstKeyItem = (JMenuItem) menu.getComponent(1);
+                assertTrue(firstKeyItem.getText().contains("测试"));
+                assertEquals("/Users/demo/.ssh/id_ed25519_gcp", firstKeyItem.getToolTipText());
+
+                firstKeyItem.doClick();
+                assertEquals("/Users/demo/.ssh/id_ed25519_gcp", dialog.getKeyFilePathField().getText());
+                assertEquals("ManagedKeyPass!1", new String(dialog.getKeyPassphraseField().getPassword()));
+
+                JMenuItem localBrowseItem = (JMenuItem) menu.getComponent(4);
+                assertEquals(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BROWSE_LOCAL_FILE), localBrowseItem.getText());
             } finally {
                 dialog.dispose();
             }

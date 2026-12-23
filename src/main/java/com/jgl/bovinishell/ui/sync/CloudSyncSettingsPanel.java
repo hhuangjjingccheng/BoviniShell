@@ -30,6 +30,7 @@ import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.ui.dialog.GitCommitDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -39,7 +40,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -49,7 +49,6 @@ import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -698,15 +697,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         providerSelectBtn.addSelectionListener(this::switchSubFormByProvider);
 
         browseLocalBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            String current = localFolderField.getText().trim();
-            if (!current.isEmpty()) {
-                chooser.setSelectedFile(new File(current));
-            }
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-                localFolderField.setText(chooser.getSelectedFile().getAbsolutePath());
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(localFolderField.getText(), null);
+            NativeFileChooser.openDirectory(
+                    ownerWindow != null ? ownerWindow : this,
+                    NativeFileChooser.cleanTitle(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BROWSE)),
+                    initialDir
+            ).ifPresent(dir -> localFolderField.setText(dir.getAbsolutePath()));
         });
 
         locateICloudBtn.addActionListener(e -> {
@@ -717,30 +713,27 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
         });
 
         browseGitExecBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-            String cur = gitExecPathField.getText().trim();
-            if (!cur.isEmpty()) {
-                chooser.setSelectedFile(new File(cur));
-            }
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-                gitExecPathField.setText(chooser.getSelectedFile().getAbsolutePath());
-                runTestGitEnv();
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(gitExecPathField.getText(), null);
+            NativeFileChooser.builder(NativeFileChooser.Mode.OPEN_FILE)
+                    .title(NativeFileChooser.cleanTitle(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BROWSE)))
+                    .initialDirectory(initialDir)
+                    .showHidden(true)
+                    .showSingle(ownerWindow != null ? ownerWindow : this)
+                    .ifPresent(file -> {
+                        gitExecPathField.setText(file.getAbsolutePath());
+                        runTestGitEnv();
+                    });
         });
 
         testGitBtn.addActionListener(e -> runTestGitEnv());
 
         browseGitLocalDirBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            String cur = gitLocalDirField.getText().trim();
-            if (!cur.isEmpty()) {
-                chooser.setSelectedFile(new File(cur));
-            }
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-                gitLocalDirField.setText(chooser.getSelectedFile().getAbsolutePath());
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(gitLocalDirField.getText(), null);
+            NativeFileChooser.openDirectory(
+                    ownerWindow != null ? ownerWindow : this,
+                    NativeFileChooser.cleanTitle(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BTN_BROWSE)),
+                    initialDir
+            ).ifPresent(dir -> gitLocalDirField.setText(dir.getAbsolutePath()));
         });
 
         testConnBtn.addActionListener(e -> runTestConnection());
@@ -1552,12 +1545,12 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             ToastUtils.showWarning(target, I18nUtils.getString(I18nKeys.CLOUD_SYNC_ERR_NO_BACKUPS));
             return;
         }
-        JFileChooser chooser = new JFileChooser(backups.getFirst().getParentFile());
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.CLOUD_SYNC_BACKUP_CHOOSER_TITLE));
-        chooser.setSelectedFile(backups.getFirst());
-        chooser.setFileFilter(new FileNameExtensionFilter("ZIP (*.zip)", "zip"));
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION && chooser.getSelectedFile() != null) {
-            File chosen = chooser.getSelectedFile();
+        NativeFileChooser.openFile(
+                target != null ? target : this,
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_BACKUP_CHOOSER_TITLE),
+                backups.getFirst().getParentFile(),
+                NativeFileChooser.FileFilter.of("ZIP (*.zip)", "zip")
+        ).ifPresent(chosen -> {
             int confirm = JOptionPane.showConfirmDialog(
                     this,
                     chosen.getName(),
@@ -1573,7 +1566,7 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                     ToastUtils.showError(target, res.getErrorMessage());
                 }
             }
-        }
+        });
     }
 
     private void handleSyncResultToast(SyncResult res, Throwable ex) {

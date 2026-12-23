@@ -10,6 +10,7 @@ import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,6 +26,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.lang.ref.SoftReference;
 
@@ -107,6 +109,33 @@ public final class ImageHoverPreviewSupport {
     );
 
     private ImageHoverPreviewSupport() {
+    }
+
+    /**
+     * 使用当前操作系统原生的文件管理器选择壁纸图片，并记住最近浏览目录。
+     *
+     * @param parent      父级窗口/组件
+     * @param currentPath 当前已配置的壁纸路径（可为空）
+     * @return 选中的图片文件
+     */
+    public static Optional<File> chooseWallpaperFile(Component parent, String currentPath) {
+        File initialDir = resolveInitialDirectory(currentPath);
+        Optional<File> selected = NativeFileChooser.openFile(
+                parent,
+                I18nUtils.getString(I18nKeys.SETTINGS_WALLPAPER_CHOOSER_TITLE),
+                initialDir,
+                NativeFileChooser.FileFilter.of(
+                        "图片文件 (*.png, *.jpg, *.jpeg, *.bmp, *.gif, *.webp)",
+                        "png", "jpg", "jpeg", "bmp", "gif", "webp"
+                )
+        );
+        selected.ifPresent(file -> {
+            File dir = file.getParentFile();
+            if (dir != null && dir.isDirectory()) {
+                lastBrowsedDirectory = dir;
+            }
+        });
+        return selected;
     }
 
     /**

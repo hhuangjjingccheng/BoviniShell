@@ -10,6 +10,7 @@ import com.jgl.bovinishell.service.ConfigImportExportService.ImportStrategy;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
@@ -20,14 +21,12 @@ import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Cursor;
 import java.awt.Dimension;
@@ -120,25 +119,25 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
             exportSingleBtn.setFocusable(false);
             exportSingleBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
-            exportSingleBtn.addActionListener(e -> {
-                JFileChooser chooser = new JFileChooser();
-                chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_JSON));
-                chooser.setSelectedFile(new File(type.getFileName()));
-                chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
-                if (chooser.showSaveDialog(parentWindow != null ? parentWindow : this) == JFileChooser.APPROVE_OPTION) {
-                    File selected = chooser.getSelectedFile();
-                    if (!selected.getName().toLowerCase().endsWith(".json")) {
-                        selected = new File(selected.getAbsolutePath() + ".json");
-                    }
-                    ConfigImportExportService.ExportResult res = service.exportSingle(type, selected);
-                    if (res.isSuccess()) {
-                        ToastUtils.showSuccess(parentWindow != null ? parentWindow : this,
-                                I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
-                    } else {
-                        ToastUtils.showError(parentWindow != null ? parentWindow : this, res.getErrorMessage());
-                    }
+            exportSingleBtn.addActionListener(e -> NativeFileChooser.saveFile(
+                    parentWindow != null ? parentWindow : this,
+                    I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_JSON),
+                    null,
+                    type.getFileName(),
+                    NativeFileChooser.FileFilter.of("JSON (*.json)", "json")
+            ).ifPresent(chosen -> {
+                File selected = chosen;
+                if (!selected.getName().toLowerCase().endsWith(".json")) {
+                    selected = new File(selected.getAbsolutePath() + ".json");
                 }
-            });
+                ConfigImportExportService.ExportResult res = service.exportSingle(type, selected);
+                if (res.isSuccess()) {
+                    ToastUtils.showSuccess(parentWindow != null ? parentWindow : this,
+                            I18nUtils.getMessage(I18nKeys.IMPORT_EXPORT_SUCCESS_EXPORT, selected.getName()));
+                } else {
+                    ToastUtils.showError(parentWindow != null ? parentWindow : this, res.getErrorMessage());
+                }
+            }));
             exportCard.add(exportSingleBtn, rGbc);
             row++;
         }
@@ -279,14 +278,15 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
     }
 
     private void doExportZip(ConfigImportExportService service, Set<ConfigFileType> types) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_ZIP));
         String defaultName = "BoviniShell_Backup_" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")) + ".zip";
-        chooser.setSelectedFile(new File(defaultName));
-        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
-
-        if (chooser.showSaveDialog(parentWindow != null ? parentWindow : this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
+        NativeFileChooser.saveFile(
+                parentWindow != null ? parentWindow : this,
+                I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_EXPORT_ZIP),
+                null,
+                defaultName,
+                NativeFileChooser.FileFilter.of("ZIP Archive (*.zip)", "zip")
+        ).ifPresent(chosen -> {
+            File selected = chosen;
             if (!selected.getName().toLowerCase().endsWith(".zip")) {
                 selected = new File(selected.getAbsolutePath() + ".zip");
             }
@@ -297,16 +297,16 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
             } else {
                 ToastUtils.showError(parentWindow != null ? parentWindow : this, result.getErrorMessage());
             }
-        }
+        });
     }
 
     private void doImportZip(ConfigImportExportService service, ImportStrategy strategy) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_ZIP));
-        chooser.setFileFilter(new FileNameExtensionFilter("ZIP Archive (*.zip)", "zip"));
-
-        if (chooser.showOpenDialog(parentWindow != null ? parentWindow : this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
+        NativeFileChooser.openFile(
+                parentWindow != null ? parentWindow : this,
+                I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_ZIP),
+                null,
+                NativeFileChooser.FileFilter.of("ZIP Archive (*.zip)", "zip")
+        ).ifPresent(selected -> {
             Map<ConfigFileType, Integer> inspected = service.inspectZip(selected);
             if (inspected.isEmpty()) {
                 ToastUtils.showError(parentWindow != null ? parentWindow : this,
@@ -336,16 +336,16 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
                     ToastUtils.showError(parentWindow != null ? parentWindow : this, result.getErrorMessage());
                 }
             }
-        }
+        });
     }
 
     private void doImportJson(ConfigImportExportService service, ImportStrategy strategy) {
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_JSON));
-        chooser.setFileFilter(new FileNameExtensionFilter("JSON (*.json)", "json"));
-
-        if (chooser.showOpenDialog(parentWindow != null ? parentWindow : this) == JFileChooser.APPROVE_OPTION) {
-            File selected = chooser.getSelectedFile();
+        NativeFileChooser.openFile(
+                parentWindow != null ? parentWindow : this,
+                I18nUtils.getString(I18nKeys.IMPORT_EXPORT_CHOOSER_IMPORT_JSON),
+                null,
+                NativeFileChooser.FileFilter.of("JSON (*.json)", "json")
+        ).ifPresent(selected -> {
             ConfigFileType detected = service.detectConfigFileType(selected);
             if (detected == null) {
                 ToastUtils.showError(parentWindow != null ? parentWindow : this,
@@ -372,7 +372,7 @@ public class ImportExportSettingsPanel extends JPanel implements SettingsSection
                     ToastUtils.showError(parentWindow != null ? parentWindow : this, result.getErrorMessage());
                 }
             }
-        }
+        });
     }
 
     private JLabel createDescriptionLabel(String text) {

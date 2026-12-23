@@ -10,6 +10,7 @@ import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +19,6 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -189,23 +189,12 @@ public class JavaRuntimeSettingsPanel extends JPanel implements SettingsSection 
         });
 
         browseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CHOOSE_DIR_TITLE));
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            String curr = javaHomeField.getText().trim();
-            if (!curr.isEmpty()) {
-                File f = new File(curr);
-                if (f.exists()) {
-                    chooser.setCurrentDirectory(f);
-                }
-            }
-            int ret = chooser.showOpenDialog(parentWindow != null ? parentWindow : this);
-            if (ret == JFileChooser.APPROVE_OPTION) {
-                File selected = chooser.getSelectedFile();
-                if (selected != null) {
-                    javaHomeField.setText(selected.getAbsolutePath());
-                }
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(javaHomeField.getText(), null);
+            NativeFileChooser.openDirectory(
+                    parentWindow != null ? parentWindow : this,
+                    I18nUtils.getString(I18nKeys.SETTINGS_JAVA_CHOOSE_DIR_TITLE),
+                    initialDir
+            ).ifPresent(selected -> javaHomeField.setText(selected.getAbsolutePath()));
         });
 
         refreshBtn.addActionListener(e -> loadDetectedJavaEnvironments(javaHomeField.getText()));

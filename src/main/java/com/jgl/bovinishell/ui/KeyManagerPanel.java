@@ -23,6 +23,7 @@ import com.jgl.bovinishell.ui.dialog.ExceptionDialog;
 import com.jgl.bovinishell.ui.dialog.KeyEditDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -755,27 +756,29 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
 
     private void importKey() {
         Window owner = SwingUtilities.getWindowAncestor(this);
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE));
-        File sshDir = new File(System.getProperty("user.home"), ".ssh");
-        if (sshDir.exists()) fc.setCurrentDirectory(sshDir);
-        if (fc.showOpenDialog(owner != null ? owner : this) == JFileChooser.APPROVE_OPTION) {
-            File f = fc.getSelectedFile();
-            String name = JOptionPane.showInputDialog(owner != null ? owner : this,
-                    I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_ALIAS), f.getName());
-            if (name != null && !name.trim().isEmpty()) {
-                KeyConfig k = new KeyConfig();
-                k.setName(name.trim());
-                k.setPath(f.getAbsolutePath());
-                keyList.add(k);
-                if (keyRepository != null) {
-                    keyRepository.saveAll(keyList);
-                }
-                refreshTable(keyList);
-                selectKeyByPath(f.getAbsolutePath());
-                ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_IMPORTED));
-            }
-        }
+        Component dialogParent = owner != null ? owner : this;
+        File sshDir = NativeFileChooser.resolveSshKeyInitialDirectory(null);
+        NativeFileChooser.builder(NativeFileChooser.Mode.OPEN_FILE)
+                .title(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE))
+                .initialDirectory(sshDir)
+                .showHidden(true)
+                .showSingle(dialogParent)
+                .ifPresent(f -> {
+                    String name = JOptionPane.showInputDialog(dialogParent,
+                            I18nUtils.getString(I18nKeys.KEYMANAGER_PROMPT_ALIAS), f.getName());
+                    if (name != null && !name.trim().isEmpty()) {
+                        KeyConfig k = new KeyConfig();
+                        k.setName(name.trim());
+                        k.setPath(f.getAbsolutePath());
+                        keyList.add(k);
+                        if (keyRepository != null) {
+                            keyRepository.saveAll(keyList);
+                        }
+                        refreshTable(keyList);
+                        selectKeyByPath(f.getAbsolutePath());
+                        ToastUtils.showSuccess(this, I18nUtils.getString(I18nKeys.KEYMANAGER_UI_TOAST_IMPORTED));
+                    }
+                });
     }
 
     private void generateKey() {

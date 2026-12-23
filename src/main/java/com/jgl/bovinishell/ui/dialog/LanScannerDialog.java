@@ -29,6 +29,7 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -41,7 +42,6 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -57,7 +57,6 @@ import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -960,15 +959,20 @@ public class LanScannerDialog extends JFrame implements ThemeRefreshable {
 
     private void exportReport(boolean csv) {
         List<HostScanSnapshot> snapshots = matrixCanvas.exportSnapshots(onlyOnlineCheckBox.isSelected());
-        JFileChooser chooser = new JFileChooser();
         String ext = csv ? "csv" : "json";
         String prefix = prefixField.getText().trim().replaceAll("[^0-9.]", "_");
-        chooser.setSelectedFile(new File("ping-test-" + (prefix.isEmpty() ? "scan" : prefix) + "." + ext));
-        chooser.setFileFilter(new FileNameExtensionFilter(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext));
-        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+        String defaultName = "ping-test-" + (prefix.isEmpty() ? "scan" : prefix) + "." + ext;
+        File chosen = NativeFileChooser.saveFile(
+                this,
+                I18nUtils.getString(csv ? I18nKeys.QUICKPING_BTN_EXPORT_CSV : I18nKeys.QUICKPING_BTN_EXPORT_JSON),
+                null,
+                defaultName,
+                NativeFileChooser.FileFilter.of(ext.toUpperCase(Locale.ROOT) + " (*." + ext + ")", ext)
+        ).orElse(null);
+        if (chosen == null) {
             return;
         }
-        File target = chooser.getSelectedFile();
+        File target = chosen;
         if (!target.getName().toLowerCase(Locale.ROOT).endsWith("." + ext)) {
             target = new File(target.getParentFile(), target.getName() + "." + ext);
         }

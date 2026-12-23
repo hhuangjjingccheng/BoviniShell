@@ -19,10 +19,10 @@ import com.jgl.bovinishell.sync.git.GitTaskContext;
 import com.jgl.bovinishell.sync.snapshot.SyncSnapshotAssembler;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog;
 import com.jgl.bovinishell.ui.dialog.GitDiffDialog.DiffFileItem;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.awt.Toolkit;
@@ -740,13 +740,8 @@ public class GitLogPresenter {
 
     public void promptNewWorktree(String ref) {
         Window owner = view.getOwnerWindow();
-        JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("New Worktree from '" + ref + "'");
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        if (chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
-            File selectedDir = chooser.getSelectedFile();
-            if (selectedDir != null) {
-                CompletableFuture.runAsync(() -> {
+        NativeFileChooser.openDirectory(owner, "New Worktree from '" + ref + "'", null)
+                .ifPresent(selectedDir -> CompletableFuture.runAsync(() -> {
                     GitEnvironmentService gitService = getGitService();
                     CloudSyncConfig cfg = loadSyncConfig();
                     String gitPath = gitService.detectGitExecutable(cfg.getGitExecutablePath());
@@ -760,9 +755,7 @@ public class GitLogPresenter {
                             view.showError("Failed to create worktree: " + res.getMergedOutput());
                         }
                     });
-                }, AppExecutors.virtualExecutor());
-            }
-        }
+                }, AppExecutors.virtualExecutor()));
     }
 
     public void promptRenameBranch(String oldName) {

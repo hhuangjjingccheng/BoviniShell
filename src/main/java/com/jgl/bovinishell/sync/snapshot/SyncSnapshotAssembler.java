@@ -175,6 +175,7 @@ public class SyncSnapshotAssembler {
                         }
                         SessionConfig copy = s.copy();
                         copy.setRawPassword(PasswordCrypto.encryptWithLegacyKey(copy.getPassword()));
+                        copy.setRawPrivateKeyPassphrase(PasswordCrypto.encryptWithLegacyKey(copy.getPrivateKeyPassphrase()));
                         copy.setRawHost(PasswordCrypto.encryptWithLegacyKey(copy.getHost()));
                         copy.setRawUsername(PasswordCrypto.encryptWithLegacyKey(copy.getUsername()));
                         copy.setRawPort(PasswordCrypto.encryptWithLegacyKey(String.valueOf(copy.getPort())));
@@ -655,6 +656,13 @@ public class SyncSnapshotAssembler {
                 } else if (s.getPassword() != null && !s.getPassword().isEmpty()) {
                     s.setPassword("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(s.getPassword().getBytes(StandardCharsets.UTF_8)));
                 }
+                String rawKeyPass = s.getRawPrivateKeyPassphrase();
+                if (rawKeyPass != null && PasswordCrypto.isEncrypted(rawKeyPass)) {
+                    PasswordCrypto.tryDecrypt(rawKeyPass).ifPresent(plainPass ->
+                            s.setRawPrivateKeyPassphrase("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(plainPass.getBytes(StandardCharsets.UTF_8))));
+                } else if (rawKeyPass != null && !rawKeyPass.isEmpty()) {
+                    s.setRawPrivateKeyPassphrase("PWD_SHA256:" + SyncVaultCrypto.sha256Hex(rawKeyPass.getBytes(StandardCharsets.UTF_8)));
+                }
                 if (s.getPrivateKeyPath() != null && !s.getPrivateKeyPath().isBlank()) {
                     String keyId = resolveKeyIdForPath(s.getPrivateKeyPath(), pathToKeyId);
                     if (keyId != null) {
@@ -1052,6 +1060,13 @@ public class SyncSnapshotAssembler {
                                 copy.setRawPassword(resolveStableCiphertext(rawPwd, existingEnc));
                             }
 
+                            // 1.5 Private Key Passphrase
+                            String rawKeyPass = s.getPrivateKeyPassphrase();
+                            if (rawKeyPass != null && !rawKeyPass.isEmpty()) {
+                                String existingEnc = (existing != null) ? existing.getRawPrivateKeyPassphrase() : null;
+                                copy.setRawPrivateKeyPassphrase(resolveStableCiphertext(rawKeyPass, existingEnc));
+                            }
+
                             // 2. Host (IP 或域名)
                             String rawHost = s.getHost();
                             if (rawHost != null && !rawHost.isEmpty()) {
@@ -1372,6 +1387,7 @@ public class SyncSnapshotAssembler {
                 SessionConfig item = base.copy();
                 if (rec != null) {
                     item.setPassword(rec.getPassword());
+                    item.setPrivateKeyPassphrase(rec.getPrivateKeyPassphrase());
                     item.setHost(rec.getHost());
                     item.setUsername(rec.getUsername());
                     item.setPort(rec.getPort());

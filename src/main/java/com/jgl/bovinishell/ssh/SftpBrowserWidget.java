@@ -14,6 +14,7 @@ import com.jgl.bovinishell.ui.dialog.FilePermissionDialog;
 import com.jgl.bovinishell.ui.dialog.SftpBatchDeleteDialog;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
@@ -960,40 +961,24 @@ public class SftpBrowserWidget extends JPanel implements ThemeRefreshable {
     }
 
     public void uploadFilesTo(String targetDirPath) {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE));
-        fc.setMultiSelectionEnabled(true);
-        fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File[] files = fc.getSelectedFiles();
-            if (files == null || files.length == 0) {
-                File f = fc.getSelectedFile();
-                if (f != null) {
-                    files = new File[]{f};
-                }
-            }
-            if (files != null && files.length > 0) {
-                uploadFiles(List.of(files), targetDirPath);
-            }
+        List<File> files = NativeFileChooser.openFiles(
+                this,
+                I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FILE),
+                null
+        );
+        if (!files.isEmpty()) {
+            uploadFiles(files, targetDirPath);
         }
     }
 
     public void uploadFolderTo(String targetDirPath) {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle(I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER));
-        fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        fc.setMultiSelectionEnabled(true);
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File[] dirs = fc.getSelectedFiles();
-            if (dirs == null || dirs.length == 0) {
-                File dir = fc.getSelectedFile();
-                if (dir != null) {
-                    dirs = new File[]{dir};
-                }
-            }
-            if (dirs != null && dirs.length > 0) {
-                uploadFiles(List.of(dirs), targetDirPath);
-            }
+        List<File> dirs = NativeFileChooser.openDirectories(
+                this,
+                I18nUtils.getString(I18nKeys.SFTP_MENU_UPLOAD_FOLDER),
+                null
+        );
+        if (!dirs.isEmpty()) {
+            uploadFiles(dirs, targetDirPath);
         }
     }
 

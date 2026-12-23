@@ -119,6 +119,24 @@ public class JsonSessionRepository implements SessionRepository {
                             needsKeyUpgrade = true;
                         }
                     }
+                    if (s.getRawPrivateKeyPassphrase() != null && !s.getRawPrivateKeyPassphrase().isEmpty()) {
+                        String rawPassphrase = s.getRawPrivateKeyPassphrase();
+                        if (PasswordCrypto.isEncrypted(rawPassphrase)) {
+                            if (PasswordCrypto.isLegacyCipherText(rawPassphrase)) {
+                                needsKeyUpgrade = true;
+                            }
+                            try {
+                                s.setPrivateKeyPassphrase(PasswordCrypto.decrypt(rawPassphrase));
+                            } catch (Exception e) {
+                                log.warn("解密会话 [{}] 私钥口令异常，置为空以保证数据完整加载: {}", s.getName(), e.getMessage());
+                                s.setPrivateKeyPassphrase("");
+                                needsKeyUpgrade = true;
+                            }
+                        } else {
+                            // 兼容手工编辑的明文私钥口令，下次自动加密升级落盘
+                            needsKeyUpgrade = true;
+                        }
+                    }
                     if (s.getRawHost() != null && PasswordCrypto.isEncrypted(s.getRawHost())) {
                         if (PasswordCrypto.isLegacyCipherText(s.getRawHost())) {
                             needsKeyUpgrade = true;
@@ -182,6 +200,7 @@ public class JsonSessionRepository implements SessionRepository {
                 if (s == null) continue;
                 SessionConfig copy = s.copy();
                 copy.setPassword(PasswordCrypto.encrypt(copy.getPassword()));
+                copy.setRawPrivateKeyPassphrase(PasswordCrypto.encrypt(copy.getPrivateKeyPassphrase()));
                 encryptedList.add(copy);
             }
             storageService.saveData(SESSIONS_FILE, encryptedList);

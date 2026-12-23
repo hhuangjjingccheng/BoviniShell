@@ -9,6 +9,7 @@ import com.jgl.bovinishell.ui.components.DropdownSelectButton;
 import com.jgl.bovinishell.ui.components.TitledSeparator;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ShellCodeFormatter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,7 +18,6 @@ import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
-import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
@@ -220,23 +220,13 @@ public class ScriptEditorSettingsPanel extends JPanel implements SettingsSection
         });
 
         shfmtBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CHOOSER_TITLE));
-            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-            String curr = shfmtPathField.getText().trim();
-            if (!curr.isEmpty()) {
-                File f = new File(curr);
-                if (f.getParentFile() != null && f.getParentFile().exists()) {
-                    chooser.setCurrentDirectory(f.getParentFile());
-                }
-            }
-            int ret = chooser.showOpenDialog(parentWindow != null ? parentWindow : this);
-            if (ret == JFileChooser.APPROVE_OPTION) {
-                File selected = chooser.getSelectedFile();
-                if (selected != null) {
-                    shfmtPathField.setText(selected.getAbsolutePath());
-                }
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(shfmtPathField.getText(), null);
+            NativeFileChooser.builder(NativeFileChooser.Mode.OPEN_FILE)
+                    .title(I18nUtils.getString(I18nKeys.SETTINGS_SHFMT_CHOOSER_TITLE))
+                    .initialDirectory(initialDir)
+                    .showHidden(true)
+                    .showSingle(parentWindow != null ? parentWindow : this)
+                    .ifPresent(selected -> shfmtPathField.setText(selected.getAbsolutePath()));
         });
 
         shfmtDetectBtn.addActionListener(e -> {

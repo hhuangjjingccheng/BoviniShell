@@ -5,6 +5,7 @@ import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.config.KeyConfig;
 import com.jgl.bovinishell.config.PortForwardRule;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
@@ -18,6 +19,7 @@ import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver;
 import com.jgl.bovinishell.remotedesktop.SshTunnelEndpointResolver.ResolvedEndpoint;
 import com.jgl.bovinishell.remotedesktop.vnc.RfbVncClient;
 import com.jgl.bovinishell.repository.ConfigRepository;
+import com.jgl.bovinishell.repository.KeyRepository;
 import com.jgl.bovinishell.repository.ProjectRepository;
 import com.jgl.bovinishell.repository.SessionRepository;
 import com.jgl.bovinishell.serial.SerialLineConfig;
@@ -30,6 +32,9 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
+import com.jgl.bovinishell.utils.PasswordCrypto;
+import com.jgl.bovinishell.utils.PopupMenuUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -49,6 +54,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +86,10 @@ public class NewSessionDialog extends JDialog {
     private char passwordDefaultEchoChar;
     private JTextField keyFilePathField;
     private JButton browseBtn;
+    private JLabel lblKeyPassphrase;
+    private JPasswordField keyPassphraseField;
+    private JButton keyPassphraseRevealBtn;
+    private char keyPassphraseDefaultEchoChar;
     private JPanel authCardPanel;
     private CardLayout authCardLayout;
     private JLabel lblWorkingDir;
@@ -417,11 +427,43 @@ public class NewSessionDialog extends JDialog {
         gbc_authCardPanel.gridy = 8;
         formPanel.add(authCardPanel, gbc_authCardPanel);
 
+        // 8.5 私钥口令（Passphrase，仅 SSH + 私钥文件模式显示，可选）
+        GridBagConstraints gbc_lblKeyPassphrase = new GridBagConstraints();
+        gbc_lblKeyPassphrase.insets = new Insets(4, 6, 4, 6);
+        gbc_lblKeyPassphrase.gridx = 0;
+        gbc_lblKeyPassphrase.gridy = 9;
+        gbc_lblKeyPassphrase.anchor = GridBagConstraints.WEST;
+        lblKeyPassphrase = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_KEY_PASSPHRASE));
+        formPanel.add(lblKeyPassphrase, gbc_lblKeyPassphrase);
+
+        GridBagConstraints gbc_keyPassphraseField = new GridBagConstraints();
+        gbc_keyPassphraseField.insets = new Insets(4, 6, 4, 6);
+        gbc_keyPassphraseField.fill = GridBagConstraints.HORIZONTAL;
+        gbc_keyPassphraseField.weightx = 1.0;
+        gbc_keyPassphraseField.gridx = 1;
+        gbc_keyPassphraseField.gridy = 9;
+        keyPassphraseField = new JPasswordField();
+        keyPassphraseField.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_KEY_PASSPHRASE_PLACEHOLDER));
+        keyPassphraseDefaultEchoChar = keyPassphraseField.getEchoChar() != (char) 0
+                ? keyPassphraseField.getEchoChar()
+                : '\u2022';
+        keyPassphraseRevealBtn = new JButton(AppIcons.EYE_CLOSE.get(
+                AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+        keyPassphraseRevealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        keyPassphraseRevealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        keyPassphraseRevealBtn.setFocusable(false);
+        keyPassphraseRevealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        keyPassphraseRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+        keyPassphraseRevealBtn.addActionListener(e -> toggleKeyPassphraseVisibility());
+        keyPassphraseField.putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, keyPassphraseRevealBtn);
+        formPanel.add(keyPassphraseField, gbc_keyPassphraseField);
+
         // 9. 跳板机 (ProxyJump)
         GridBagConstraints gbc_lblJumpHost = new GridBagConstraints();
         gbc_lblJumpHost.insets = new Insets(4, 6, 4, 6);
         gbc_lblJumpHost.gridx = 0;
-        gbc_lblJumpHost.gridy = 9;
+        gbc_lblJumpHost.gridy = 10;
         gbc_lblJumpHost.anchor = GridBagConstraints.WEST;
         lblJumpHost = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_JUMP_HOST));
         formPanel.add(lblJumpHost, gbc_lblJumpHost);
@@ -431,7 +473,7 @@ public class NewSessionDialog extends JDialog {
         gbc_jumpHostBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_jumpHostBox.weightx = 1.0;
         gbc_jumpHostBox.gridx = 1;
-        gbc_jumpHostBox.gridy = 9;
+        gbc_jumpHostBox.gridy = 10;
         jumpHostSelectBtn = new DropdownSelectButton<>();
         jumpHostSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         jumpHostSelectBtn.applyInputFieldStyle();
@@ -441,7 +483,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblPortForward = new GridBagConstraints();
         gbc_lblPortForward.insets = new Insets(4, 6, 4, 6);
         gbc_lblPortForward.gridx = 0;
-        gbc_lblPortForward.gridy = 10;
+        gbc_lblPortForward.gridy = 11;
         gbc_lblPortForward.anchor = GridBagConstraints.WEST;
         lblPortForward = new JLabel(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_PORT_FORWARD));
         formPanel.add(lblPortForward, gbc_lblPortForward);
@@ -451,7 +493,7 @@ public class NewSessionDialog extends JDialog {
         gbc_portForwardBtn.fill = GridBagConstraints.HORIZONTAL;
         gbc_portForwardBtn.weightx = 1.0;
         gbc_portForwardBtn.gridx = 1;
-        gbc_portForwardBtn.gridy = 10;
+        gbc_portForwardBtn.gridy = 11;
         portForwardBtn = new JButton(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BTN_PORT_FORWARD, 0));
         portForwardBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
         portForwardBtn.setFocusable(false);
@@ -462,7 +504,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialPort = new GridBagConstraints();
         gbc_lblSerialPort.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialPort.gridx = 0;
-        gbc_lblSerialPort.gridy = 11;
+        gbc_lblSerialPort.gridy = 12;
         gbc_lblSerialPort.anchor = GridBagConstraints.WEST;
         lblSerialPort = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PORT));
         formPanel.add(lblSerialPort, gbc_lblSerialPort);
@@ -472,7 +514,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialPortPanel.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialPortPanel.weightx = 1.0;
         gbc_serialPortPanel.gridx = 1;
-        gbc_serialPortPanel.gridy = 11;
+        gbc_serialPortPanel.gridy = 12;
         serialPortPanel = new JPanel(new BorderLayout(4, 0));
         serialPortPanel.setOpaque(false);
         serialPortField = new JTextField(15);
@@ -496,7 +538,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialPreset = new GridBagConstraints();
         gbc_lblSerialPreset.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialPreset.gridx = 0;
-        gbc_lblSerialPreset.gridy = 12;
+        gbc_lblSerialPreset.gridy = 13;
         gbc_lblSerialPreset.anchor = GridBagConstraints.WEST;
         lblSerialPreset = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PRESET));
         formPanel.add(lblSerialPreset, gbc_lblSerialPreset);
@@ -506,7 +548,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialPresetBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialPresetBox.weightx = 1.0;
         gbc_serialPresetBox.gridx = 1;
-        gbc_serialPresetBox.gridy = 12;
+        gbc_serialPresetBox.gridy = 13;
         serialPresetSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.SERIAL_PRESET_EMBEDDED),
                 I18nUtils.getString(I18nKeys.SERIAL_PRESET_SWITCH),
@@ -519,7 +561,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialBaud = new GridBagConstraints();
         gbc_lblSerialBaud.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialBaud.gridx = 0;
-        gbc_lblSerialBaud.gridy = 13;
+        gbc_lblSerialBaud.gridy = 14;
         gbc_lblSerialBaud.anchor = GridBagConstraints.WEST;
         lblSerialBaud = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_BAUD));
         formPanel.add(lblSerialBaud, gbc_lblSerialBaud);
@@ -529,7 +571,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialBaudBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialBaudBox.weightx = 1.0;
         gbc_serialBaudBox.gridx = 1;
-        gbc_serialBaudBox.gridy = 13;
+        gbc_serialBaudBox.gridy = 14;
         Integer[] baudItems = new Integer[SerialLineConfig.STANDARD_BAUD_RATES.length];
         for (int i = 0; i < SerialLineConfig.STANDARD_BAUD_RATES.length; i++) {
             baudItems[i] = SerialLineConfig.STANDARD_BAUD_RATES[i];
@@ -543,7 +585,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialFraming = new GridBagConstraints();
         gbc_lblSerialFraming.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialFraming.gridx = 0;
-        gbc_lblSerialFraming.gridy = 14;
+        gbc_lblSerialFraming.gridy = 15;
         gbc_lblSerialFraming.anchor = GridBagConstraints.WEST;
         lblSerialFraming = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_FRAMING));
         formPanel.add(lblSerialFraming, gbc_lblSerialFraming);
@@ -553,7 +595,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialFramingBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialFramingBox.weightx = 1.0;
         gbc_serialFramingBox.gridx = 1;
-        gbc_serialFramingBox.gridy = 14;
+        gbc_serialFramingBox.gridy = 15;
         serialFramingSelectBtn = new DropdownSelectButton<>(new String[]{"8N1", "8E1", "8O1", "7E1", "8N2"});
         serialFramingSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         serialFramingSelectBtn.applyInputFieldStyle();
@@ -562,7 +604,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialFlow = new GridBagConstraints();
         gbc_lblSerialFlow.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialFlow.gridx = 0;
-        gbc_lblSerialFlow.gridy = 15;
+        gbc_lblSerialFlow.gridy = 16;
         gbc_lblSerialFlow.anchor = GridBagConstraints.WEST;
         lblSerialFlow = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_FLOW));
         formPanel.add(lblSerialFlow, gbc_lblSerialFlow);
@@ -572,7 +614,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialFlowBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialFlowBox.weightx = 1.0;
         gbc_serialFlowBox.gridx = 1;
-        gbc_serialFlowBox.gridy = 15;
+        gbc_serialFlowBox.gridy = 16;
         serialFlowSelectBtn = new DropdownSelectButton<>(new String[]{"NONE", "RTS_CTS", "XON_XOFF", "DSR_DTR"});
         serialFlowSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         serialFlowSelectBtn.applyInputFieldStyle();
@@ -581,7 +623,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblSerialPacing = new GridBagConstraints();
         gbc_lblSerialPacing.insets = new Insets(4, 6, 4, 6);
         gbc_lblSerialPacing.gridx = 0;
-        gbc_lblSerialPacing.gridy = 16;
+        gbc_lblSerialPacing.gridy = 17;
         gbc_lblSerialPacing.anchor = GridBagConstraints.WEST;
         lblSerialPacing = new JLabel(I18nUtils.getString(I18nKeys.SERIAL_LABEL_PACING));
         formPanel.add(lblSerialPacing, gbc_lblSerialPacing);
@@ -591,7 +633,7 @@ public class NewSessionDialog extends JDialog {
         gbc_serialPacingSpin.fill = GridBagConstraints.HORIZONTAL;
         gbc_serialPacingSpin.weightx = 1.0;
         gbc_serialPacingSpin.gridx = 1;
-        gbc_serialPacingSpin.gridy = 16;
+        gbc_serialPacingSpin.gridy = 17;
         serialLineDelaySpinner = new JSpinner(new SpinnerNumberModel(0, 0, 2000, 5));
         formPanel.add(serialLineDelaySpinner, gbc_serialPacingSpin);
 
@@ -599,7 +641,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblRdpDomain = new GridBagConstraints();
         gbc_lblRdpDomain.insets = new Insets(4, 6, 4, 6);
         gbc_lblRdpDomain.gridx = 0;
-        gbc_lblRdpDomain.gridy = 17;
+        gbc_lblRdpDomain.gridy = 18;
         gbc_lblRdpDomain.anchor = GridBagConstraints.WEST;
         lblRdpDomain = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_DOMAIN));
         formPanel.add(lblRdpDomain, gbc_lblRdpDomain);
@@ -609,14 +651,14 @@ public class NewSessionDialog extends JDialog {
         gbc_rdpDomainField.fill = GridBagConstraints.HORIZONTAL;
         gbc_rdpDomainField.weightx = 1.0;
         gbc_rdpDomainField.gridx = 1;
-        gbc_rdpDomainField.gridy = 17;
+        gbc_rdpDomainField.gridy = 18;
         rdpDomainField = new JTextField(15);
         formPanel.add(rdpDomainField, gbc_rdpDomainField);
 
         GridBagConstraints gbc_lblDesktopRes = new GridBagConstraints();
         gbc_lblDesktopRes.insets = new Insets(4, 6, 4, 6);
         gbc_lblDesktopRes.gridx = 0;
-        gbc_lblDesktopRes.gridy = 18;
+        gbc_lblDesktopRes.gridy = 19;
         gbc_lblDesktopRes.anchor = GridBagConstraints.WEST;
         lblDesktopResolution = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_RESOLUTION));
         formPanel.add(lblDesktopResolution, gbc_lblDesktopRes);
@@ -626,7 +668,7 @@ public class NewSessionDialog extends JDialog {
         gbc_desktopResBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_desktopResBox.weightx = 1.0;
         gbc_desktopResBox.gridx = 1;
-        gbc_desktopResBox.gridy = 18;
+        gbc_desktopResBox.gridy = 19;
         desktopResolutionSelectBtn = new DropdownSelectButton<>(new String[]{"1600x1080", "1920x1080", "1600x900", "1366x768", "2560x1440"});
         desktopResolutionSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         desktopResolutionSelectBtn.applyInputFieldStyle();
@@ -635,7 +677,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblDesktopDepth = new GridBagConstraints();
         gbc_lblDesktopDepth.insets = new Insets(4, 6, 4, 6);
         gbc_lblDesktopDepth.gridx = 0;
-        gbc_lblDesktopDepth.gridy = 19;
+        gbc_lblDesktopDepth.gridy = 20;
         gbc_lblDesktopDepth.anchor = GridBagConstraints.WEST;
         lblDesktopColorDepth = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COLOR_DEPTH));
         formPanel.add(lblDesktopColorDepth, gbc_lblDesktopDepth);
@@ -645,7 +687,7 @@ public class NewSessionDialog extends JDialog {
         gbc_desktopDepthBox.fill = GridBagConstraints.HORIZONTAL;
         gbc_desktopDepthBox.weightx = 1.0;
         gbc_desktopDepthBox.gridx = 1;
-        gbc_desktopDepthBox.gridy = 19;
+        gbc_desktopDepthBox.gridy = 20;
         desktopColorDepthSelectBtn = new DropdownSelectButton<>(new String[]{
                 I18nUtils.getString(I18nKeys.DESKTOP_DEPTH_24),
                 I18nUtils.getString(I18nKeys.DESKTOP_DEPTH_16),
@@ -659,7 +701,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblCompanionSsh = new GridBagConstraints();
         gbc_lblCompanionSsh.insets = new Insets(4, 6, 4, 6);
         gbc_lblCompanionSsh.gridx = 0;
-        gbc_lblCompanionSsh.gridy = 20;
+        gbc_lblCompanionSsh.gridy = 21;
         gbc_lblCompanionSsh.anchor = GridBagConstraints.WEST;
         lblCompanionSsh = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COMPANION_SSH));
         formPanel.add(lblCompanionSsh, gbc_lblCompanionSsh);
@@ -669,7 +711,7 @@ public class NewSessionDialog extends JDialog {
         gbc_companionSsh.fill = GridBagConstraints.HORIZONTAL;
         gbc_companionSsh.weightx = 1.0;
         gbc_companionSsh.gridx = 1;
-        gbc_companionSsh.gridy = 20;
+        gbc_companionSsh.gridy = 21;
         companionSshSelectBtn = new DropdownSelectButton<>();
         companionSshSelectBtn.setPopupDirection(DropdownSelectButton.PopupDirection.DOWN);
         companionSshSelectBtn.applyInputFieldStyle();
@@ -678,7 +720,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_lblCompanionPort = new GridBagConstraints();
         gbc_lblCompanionPort.insets = new Insets(4, 6, 4, 6);
         gbc_lblCompanionPort.gridx = 0;
-        gbc_lblCompanionPort.gridy = 21;
+        gbc_lblCompanionPort.gridy = 22;
         gbc_lblCompanionPort.anchor = GridBagConstraints.WEST;
         lblCompanionSshPort = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_COMPANION_SSH_PORT));
         formPanel.add(lblCompanionSshPort, gbc_lblCompanionPort);
@@ -688,14 +730,14 @@ public class NewSessionDialog extends JDialog {
         gbc_companionPort.fill = GridBagConstraints.HORIZONTAL;
         gbc_companionPort.weightx = 1.0;
         gbc_companionPort.gridx = 1;
-        gbc_companionPort.gridy = 21;
+        gbc_companionPort.gridy = 22;
         companionSshPortField = new JTextField(String.valueOf(AppConstants.DEFAULT_SSH_PORT), 6);
         formPanel.add(companionSshPortField, gbc_companionPort);
 
         GridBagConstraints gbc_lblRdpDrive = new GridBagConstraints();
         gbc_lblRdpDrive.insets = new Insets(4, 6, 4, 6);
         gbc_lblRdpDrive.gridx = 0;
-        gbc_lblRdpDrive.gridy = 22;
+        gbc_lblRdpDrive.gridy = 23;
         gbc_lblRdpDrive.anchor = GridBagConstraints.WEST;
         lblRdpSharedDrive = new JLabel(I18nUtils.getString(I18nKeys.DESKTOP_LABEL_RDP_SHARED_DRIVE));
         formPanel.add(lblRdpSharedDrive, gbc_lblRdpDrive);
@@ -705,7 +747,7 @@ public class NewSessionDialog extends JDialog {
         gbc_rdpDrive.fill = GridBagConstraints.HORIZONTAL;
         gbc_rdpDrive.weightx = 1.0;
         gbc_rdpDrive.gridx = 1;
-        gbc_rdpDrive.gridy = 22;
+        gbc_rdpDrive.gridy = 23;
         rdpSharedDriveCheckBox = new JCheckBox(I18nUtils.getString(I18nKeys.DESKTOP_RDP_SHARED_DRIVE_ENABLE), true);
         rdpSharedDriveCheckBox.setOpaque(false);
         rdpSharedDriveCheckBox.setFocusable(false);
@@ -749,7 +791,7 @@ public class NewSessionDialog extends JDialog {
         GridBagConstraints gbc_rdpHint = new GridBagConstraints();
         gbc_rdpHint.insets = new Insets(8, 6, 4, 6);
         gbc_rdpHint.gridx = 0;
-        gbc_rdpHint.gridy = 23;
+        gbc_rdpHint.gridy = 24;
         gbc_rdpHint.gridwidth = 2;
         gbc_rdpHint.weightx = 1.0;
         gbc_rdpHint.fill = GridBagConstraints.HORIZONTAL;
@@ -911,6 +953,9 @@ public class NewSessionDialog extends JDialog {
                     authTypeSelectBtn.setSelectedIndex(1);
                     authCardLayout.show(authCardPanel, "Key");
                     keyFilePathField.setText(existingConfig.getPrivateKeyPath());
+                    if (keyPassphraseField != null && existingConfig.getPrivateKeyPassphrase() != null) {
+                        keyPassphraseField.setText(existingConfig.getPrivateKeyPassphrase());
+                    }
                 } else {
                     authTypeSelectBtn.setSelectedIndex(0);
                     authCardLayout.show(authCardPanel, "Password");
@@ -1094,6 +1139,7 @@ public class NewSessionDialog extends JDialog {
                 authCardLayout.show(authCardPanel, authTypeSelectBtn.getSelectedIndex() == 0 ? "Password" : "Key");
             }
         }
+        updateKeyPassphraseVisibility(isSsh);
         if (lblJumpHost != null) lblJumpHost.setVisible(isSsh || isRemoteDesktop);
         if (jumpHostSelectBtn != null) jumpHostSelectBtn.setVisible(isSsh || isRemoteDesktop);
         if (lblPortForward != null) lblPortForward.setVisible(isSsh);
@@ -1192,19 +1238,15 @@ public class NewSessionDialog extends JDialog {
         }
 
         workingDirBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser(workingDirField.getText().trim());
-            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                workingDirField.setText(chooser.getSelectedFile().getAbsolutePath());
-            }
+            File initialDir = NativeFileChooser.resolveInitialDirectory(workingDirField.getText(), null);
+            NativeFileChooser.openDirectory(
+                    this,
+                    NativeFileChooser.cleanTitle(I18nUtils.getString(I18nKeys.INDEX_DIALOG_LABEL_WORKING_DIR)),
+                    initialDir
+            ).ifPresent(dir -> workingDirField.setText(dir.getAbsolutePath()));
         });
 
-        browseBtn.addActionListener(e -> {
-            JFileChooser chooser = new JFileChooser();
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                keyFilePathField.setText(chooser.getSelectedFile().getAbsolutePath());
-            }
-        });
+        browseBtn.addActionListener(e -> onBrowsePrivateKey());
 
         authTypeSelectBtn.addActionListener(e -> {
             if (authTypeSelectBtn.getSelectedIndex() == 0) {
@@ -1212,8 +1254,14 @@ public class NewSessionDialog extends JDialog {
             } else {
                 authCardLayout.show(authCardPanel, "Key");
             }
+            boolean isSsh = protocolSelectBtn == null || protocolSelectBtn.getSelectedIndex() == 0;
+            updateKeyPassphraseVisibility(isSsh);
             authCardPanel.revalidate();
             authCardPanel.repaint();
+            if (formScrollPane != null) {
+                formScrollPane.revalidate();
+                formScrollPane.repaint();
+            }
         });
 
         portForwardBtn.addActionListener(e -> {
@@ -1306,8 +1354,10 @@ public class NewSessionDialog extends JDialog {
         if (authTypeSelectBtn.getSelectedIndex() == 0) {
             testConfig.setPassword(new String(passwordField.getPassword()));
             testConfig.setPrivateKeyPath(null);
+            testConfig.setPrivateKeyPassphrase(null);
         } else {
             testConfig.setPrivateKeyPath(keyFilePathField.getText().trim());
+            testConfig.setPrivateKeyPassphrase(readKeyPassphraseInput());
             testConfig.setPassword(null);
         }
 
@@ -1773,6 +1823,7 @@ public class NewSessionDialog extends JDialog {
             config.setUsername(null);
             config.setPassword(null);
             config.setPrivateKeyPath(null);
+            config.setPrivateKeyPassphrase(null);
             config.setJumpSessionId(null);
             config.setPortForwardRules(null);
         } else if (isDocker) {
@@ -1788,6 +1839,7 @@ public class NewSessionDialog extends JDialog {
             config.setUsername(usernameField.getText().trim());
             config.setPassword(null);
             config.setPrivateKeyPath(null);
+            config.setPrivateKeyPassphrase(null);
             config.setJumpSessionId(null);
             config.setPortForwardRules(null);
         } else if (isK8s) {
@@ -1805,6 +1857,7 @@ public class NewSessionDialog extends JDialog {
             config.setPort(0);
             config.setPassword(null);
             config.setPrivateKeyPath(null);
+            config.setPrivateKeyPassphrase(null);
             config.setJumpSessionId(null);
             config.setPortForwardRules(null);
         } else if (isSerial) {
@@ -1818,6 +1871,7 @@ public class NewSessionDialog extends JDialog {
             config.setUsername(null);
             config.setPassword(null);
             config.setPrivateKeyPath(null);
+            config.setPrivateKeyPassphrase(null);
             config.setJumpSessionId(null);
             config.setPortForwardRules(null);
         } else if (isVnc || isRdp) {
@@ -1841,6 +1895,7 @@ public class NewSessionDialog extends JDialog {
             config.setUsername(usernameField.getText().trim());
             config.setPassword(new String(passwordField.getPassword()));
             config.setPrivateKeyPath(null);
+            config.setPrivateKeyPassphrase(null);
             config.setJumpSessionId(getSelectedJumpSessionId());
             config.setPortForwardRules(null);
             config.setRemoteDesktopColorDepth(getSelectedDesktopColorDepth());
@@ -1894,8 +1949,10 @@ public class NewSessionDialog extends JDialog {
             if (authTypeSelectBtn.getSelectedIndex() == 0) {
                 config.setPassword(new String(passwordField.getPassword()));
                 config.setPrivateKeyPath(null);
+                config.setPrivateKeyPassphrase(null);
             } else {
                 config.setPrivateKeyPath(keyFilePathField.getText().trim());
+                config.setPrivateKeyPassphrase(readKeyPassphraseInput());
                 config.setPassword(null);
             }
         }
@@ -1991,6 +2048,171 @@ public class NewSessionDialog extends JDialog {
         }
     }
 
+    private void onBrowsePrivateKey() {
+        if (PopupMenuUtils.shouldBlockPopupReopen(browseBtn)) {
+            return;
+        }
+        List<KeyConfig> managedKeys = loadManagedKeys();
+        if (managedKeys.isEmpty()) {
+            openNativePrivateKeyChooser();
+            return;
+        }
+        JPopupMenu menu = buildPrivateKeyBrowseMenu(managedKeys);
+        PopupMenuUtils.installToggleListener(menu, browseBtn);
+        menu.show(browseBtn, 0, browseBtn.getHeight() + 2);
+    }
+
+    private List<KeyConfig> loadManagedKeys() {
+        KeyRepository keyRepo = AppContext.getService(KeyRepository.class);
+        if (keyRepo == null) {
+            return List.of();
+        }
+        List<KeyConfig> all = keyRepo.findAll();
+        if (all == null || all.isEmpty()) {
+            return List.of();
+        }
+        List<KeyConfig> valid = new ArrayList<>();
+        for (KeyConfig key : all) {
+            if (key != null && key.getPath() != null && !key.getPath().isBlank()) {
+                valid.add(key);
+            }
+        }
+        return valid;
+    }
+
+    /**
+     * 构建「浏览...」与 SSH 密钥管理联动的下拉选择菜单：
+     * 上方列出密钥管理中已维护的所有密钥（支持一键选中并同步口令），下方提供系统原生文件管理器入口。
+     */
+    public JPopupMenu buildPrivateKeyBrowseMenu(List<KeyConfig> managedKeys) {
+        JPopupMenu menu = new JPopupMenu();
+        String currentPath = keyFilePathField != null ? keyFilePathField.getText().trim() : "";
+
+        JMenuItem header = new JMenuItem(I18nUtils.getString(I18nKeys.INDEX_DIALOG_BROWSE_FROM_KEY_MANAGER));
+        header.setEnabled(false);
+        header.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
+        menu.add(header);
+
+        for (KeyConfig key : managedKeys) {
+            if (key == null || key.getPath() == null || key.getPath().isBlank()) {
+                continue;
+            }
+            String keyPath = key.getPath().trim();
+            boolean isSelected = !currentPath.isEmpty() && currentPath.equals(keyPath);
+            Icon icon = isSelected
+                    ? AppIcons.CHECK_ROUNDED.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor())
+                    : AppIcons.KEY.get(AppIcons.SIZE_SMALL);
+            JMenuItem item = PopupMenuUtils.createMenuItem(
+                    formatManagedKeyMenuLabel(key),
+                    icon,
+                    evt -> applyManagedKeySelection(key)
+            );
+            if (isSelected) {
+                item.setFont(FontUtils.getUIFont(Font.BOLD, 12.5f));
+            }
+            item.setToolTipText(keyPath);
+            menu.add(item);
+        }
+
+        menu.addSeparator();
+        menu.add(PopupMenuUtils.createMenuItem(
+                I18nUtils.getString(I18nKeys.INDEX_DIALOG_BROWSE_LOCAL_FILE),
+                AppIcons.FOLDER,
+                evt -> openNativePrivateKeyChooser()
+        ));
+        return menu;
+    }
+
+    private void applyManagedKeySelection(KeyConfig key) {
+        if (key == null || key.getPath() == null || key.getPath().isBlank()) {
+            return;
+        }
+        keyFilePathField.setText(key.getPath().trim());
+        String encPass = key.getEncryptedPassphrase();
+        if (keyPassphraseField != null && encPass != null && !encPass.isBlank()) {
+            char[] cur = keyPassphraseField.getPassword();
+            boolean isBlank = cur == null || cur.length == 0;
+            if (cur != null) {
+                Arrays.fill(cur, '\0');
+            }
+            if (isBlank) {
+                String plain = PasswordCrypto.isEncrypted(encPass)
+                        ? PasswordCrypto.tryDecrypt(encPass).orElse("")
+                        : encPass;
+                if (!plain.isEmpty()) {
+                    keyPassphraseField.setText(plain);
+                }
+            }
+        }
+    }
+
+    private void openNativePrivateKeyChooser() {
+        File initialDir = NativeFileChooser.resolveSshKeyInitialDirectory(keyFilePathField.getText());
+        NativeFileChooser.builder(NativeFileChooser.Mode.OPEN_FILE)
+                .title(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE))
+                .initialDirectory(initialDir)
+                .showHidden(true)
+                .showSingle(this)
+                .ifPresent(file -> keyFilePathField.setText(file.getAbsolutePath()));
+    }
+
+    static String formatManagedKeyMenuLabel(KeyConfig key) {
+        String name = key.getName() != null ? key.getName().trim() : "";
+        String path = key.getPath() != null ? key.getPath().trim() : "";
+        String fileName = path.isEmpty() ? "" : new File(path).getName();
+        if (name.isEmpty()) {
+            return fileName.isEmpty() ? path : fileName;
+        }
+        if (fileName.isEmpty() || name.equals(fileName)) {
+            return name;
+        }
+        return name + "  (" + fileName + ")";
+    }
+
+    private void updateKeyPassphraseVisibility(boolean isSsh) {
+        boolean showKeyPassphrase = isSsh
+                && authTypeSelectBtn != null
+                && authTypeSelectBtn.getSelectedIndex() == 1;
+        if (lblKeyPassphrase != null) {
+            lblKeyPassphrase.setVisible(showKeyPassphrase);
+        }
+        if (keyPassphraseField != null) {
+            keyPassphraseField.setVisible(showKeyPassphrase);
+        }
+    }
+
+    private String readKeyPassphraseInput() {
+        if (keyPassphraseField == null) {
+            return null;
+        }
+        char[] chars = keyPassphraseField.getPassword();
+        if (chars == null || chars.length == 0) {
+            return null;
+        }
+        try {
+            return new String(chars);
+        } finally {
+            Arrays.fill(chars, '\0');
+        }
+    }
+
+    private void toggleKeyPassphraseVisibility() {
+        if (keyPassphraseField == null || keyPassphraseRevealBtn == null) {
+            return;
+        }
+        boolean hidden = keyPassphraseField.getEchoChar() != (char) 0;
+        if (hidden) {
+            keyPassphraseField.setEchoChar((char) 0);
+            keyPassphraseRevealBtn.setIcon(AppIcons.EYE.get(AppIcons.SIZE_SMALL, ThemeUtils.getInfoColor()));
+            keyPassphraseRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_HIDE));
+        } else {
+            keyPassphraseField.setEchoChar(keyPassphraseDefaultEchoChar);
+            keyPassphraseRevealBtn.setIcon(AppIcons.EYE_CLOSE.get(
+                    AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
+            keyPassphraseRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
+        }
+    }
+
     public JPasswordField getPasswordField() {
         return passwordField;
     }
@@ -2001,6 +2223,14 @@ public class NewSessionDialog extends JDialog {
 
     public JTextField getKeyFilePathField() {
         return keyFilePathField;
+    }
+
+    public JPasswordField getKeyPassphraseField() {
+        return keyPassphraseField;
+    }
+
+    public JButton getKeyPassphraseRevealBtn() {
+        return keyPassphraseRevealBtn;
     }
 
     public JTextField getSerialPortField() {

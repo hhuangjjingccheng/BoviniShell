@@ -12,6 +12,7 @@ import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -347,34 +348,20 @@ public class KeyEditDialog extends JDialog {
     }
 
     private void onBrowseFile() {
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE));
-
-        String currentPath = pathField.getText().trim();
-        File initialDir = null;
-        if (!currentPath.isEmpty()) {
-            File curFile = new File(currentPath);
-            if (curFile.exists()) {
-                initialDir = curFile.isDirectory() ? curFile : curFile.getParentFile();
-            }
-        }
-        if (initialDir == null || !initialDir.exists()) {
-            File sshDir = new File(System.getProperty("user.home"), ".ssh");
-            if (sshDir.exists()) initialDir = sshDir;
-        }
-        if (initialDir != null) fc.setCurrentDirectory(initialDir);
-
-        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selected = fc.getSelectedFile();
-            if (selected != null) {
-                pathField.setText(selected.getAbsolutePath());
-                // 若别名为空则自动取文件名作为默认别名
-                if (nameField.getText().trim().isEmpty()) {
-                    nameField.setText(selected.getName());
-                }
-                updatePublicKeyPreview();
-            }
-        }
+        File initialDir = NativeFileChooser.resolveSshKeyInitialDirectory(pathField.getText());
+        NativeFileChooser.builder(NativeFileChooser.Mode.OPEN_FILE)
+                .title(I18nUtils.getString(I18nKeys.KEYMANAGER_CHOOSER_TITLE))
+                .initialDirectory(initialDir)
+                .showHidden(true)
+                .showSingle(this)
+                .ifPresent(selected -> {
+                    pathField.setText(selected.getAbsolutePath());
+                    // 若别名为空则自动取文件名作为默认别名
+                    if (nameField.getText().trim().isEmpty()) {
+                        nameField.setText(selected.getName());
+                    }
+                    updatePublicKeyPreview();
+                });
     }
 
     private void updatePublicKeyPreview() {

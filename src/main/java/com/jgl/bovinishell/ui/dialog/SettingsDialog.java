@@ -39,6 +39,7 @@ import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
 import com.jgl.bovinishell.utils.JavaEnvUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
+import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
@@ -1044,11 +1045,8 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         areaWpBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         areaWpBrowseBtn.setFocusable(false);
         areaWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        areaWpBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(areaWpPathField.getText());
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                File f = chooser.getSelectedFile();
-                if (f != null) {
+        areaWpBrowseBtn.addActionListener(e -> ImageHoverPreviewSupport.chooseWallpaperFile(this, areaWpPathField.getText())
+                .ifPresent(f -> {
                     areaWpPathField.setText(f.getAbsolutePath());
                     AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedArea, k -> new AreaWallpaperState());
                     state.path = f.getAbsolutePath();
@@ -1057,9 +1055,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                         wallpaperPathField.setText(f.getAbsolutePath());
                         updateWallpaperPreview(f.getAbsolutePath());
                     }
-                }
-            }
-        });
+                }));
 
         areaWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         areaWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -1815,18 +1811,13 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         dialogWpBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         dialogWpBrowseBtn.setFocusable(false);
         dialogWpBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        dialogWpBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(dialogWpPathField.getText());
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                File f = chooser.getSelectedFile();
-                if (f != null) {
+        dialogWpBrowseBtn.addActionListener(e -> ImageHoverPreviewSupport.chooseWallpaperFile(this, dialogWpPathField.getText())
+                .ifPresent(f -> {
                     dialogWpPathField.setText(f.getAbsolutePath());
                     AreaWallpaperState state = areaWallpaperStates.computeIfAbsent(currentSelectedDialogArea, k -> new AreaWallpaperState());
                     state.path = f.getAbsolutePath();
                     updateAreaWallpaperPreview(currentSelectedDialogArea, f.getAbsolutePath());
-                }
-            }
-        });
+                }));
 
         dialogWpClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         dialogWpClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
@@ -2449,10 +2440,12 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             File desktop = new File(System.getProperty("user.home"), "Desktop");
             initialDir = desktop.exists() && desktop.isDirectory() ? desktop : new File(System.getProperty("user.home"));
         }
-        JFileChooser chooser = createThemePackageFileChooser(initialDir);
-        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-            File selectedDir = chooser.getSelectedFile();
-            if (selectedDir != null && selectedDir.isDirectory()) {
+        NativeFileChooser.openDirectory(
+                this,
+                I18nUtils.getString(I18nKeys.SETTINGS_TITLE_IMPORT_THEME_CHOOSER),
+                initialDir
+        ).ifPresent(selectedDir -> {
+            if (selectedDir.isDirectory()) {
                 lastThemePackageDirectory = selectedDir;
                 ThemePackageImporter.ThemePackageMatchResult result = ThemePackageImporter.parseDirectory(selectedDir);
                 if (result == null || !result.isStrictValid()) {
@@ -2477,26 +2470,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                         JOptionPane.INFORMATION_MESSAGE
                 );
             }
-        }
-    }
-
-    /**
-     * 构建带有磨砂玻璃底色和弹框主题的文件夹选择器
-     */
-    private JFileChooser createThemePackageFileChooser(File initialDir) {
-        JFileChooser chooser = new JFileChooser(initialDir) {
-            @Override
-            protected JDialog createDialog(Component parent) throws HeadlessException {
-                JDialog dialog = super.createDialog(parent);
-                DialogWallpaperSupport.install(dialog);
-                dialog.validate();
-                return dialog;
-            }
-        };
-        chooser.setDialogTitle(I18nUtils.getString(I18nKeys.SETTINGS_TITLE_IMPORT_THEME_CHOOSER));
-        chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
-        chooser.setAcceptAllFileFilterUsed(false);
-        return chooser;
+        });
     }
 
     /**
@@ -3073,11 +3047,8 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         wallpaperBrowseBtn.putClientProperty(FlatClientProperties.STYLE, "arc: 6; margin: 2,6,2,6;");
         wallpaperBrowseBtn.setFocusable(false);
         wallpaperBrowseBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        wallpaperBrowseBtn.addActionListener(e -> {
-            JFileChooser chooser = ImageHoverPreviewSupport.createWallpaperFileChooser(wallpaperPathField.getText());
-            if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
-                File f = chooser.getSelectedFile();
-                if (f != null) {
+        wallpaperBrowseBtn.addActionListener(e -> ImageHoverPreviewSupport.chooseWallpaperFile(this, wallpaperPathField.getText())
+                .ifPresent(f -> {
                     wallpaperPathField.setText(f.getAbsolutePath());
                     updateWallpaperPreview(f.getAbsolutePath());
                     AreaWallpaperState termState = areaWallpaperStates.computeIfAbsent(AreaType.TERMINAL, k -> new AreaWallpaperState());
@@ -3087,9 +3058,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                         if (areaWpPathField != null) areaWpPathField.setText(f.getAbsolutePath());
                         if (areaWpPreviewCard != null) areaWpPreviewCard.repaint();
                     }
-                }
-            }
-        });
+                }));
 
         wallpaperClearBtn = new JButton(I18nUtils.getString(I18nKeys.SETTINGS_LABEL_WALLPAPER_CLEAR));
         wallpaperClearBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));

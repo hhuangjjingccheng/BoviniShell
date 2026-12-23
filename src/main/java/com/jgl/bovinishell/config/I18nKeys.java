@@ -428,6 +428,8 @@ public interface I18nKeys {
     String INDEX_BOTTOMBAR_RUN = "index.bottom.bar.run";
     String INDEX_DIALOG_AUTH_PASSWORD = "index.dialog.auth_password";
     String INDEX_DIALOG_AUTH_PUBLIC_KEY = "index.dialog.auth_public_key";
+    String INDEX_DIALOG_BROWSE_FROM_KEY_MANAGER = "index.dialog.browse_from_key_manager";
+    String INDEX_DIALOG_BROWSE_LOCAL_FILE = "index.dialog.browse_local_file";
     String INDEX_DIALOG_BTN_BROWSE = "index.dialog.btn_browse";
     String INDEX_DIALOG_BTN_DISCOVER_CONTAINERS = "index.dialog.btn.discover_containers";
     String INDEX_DIALOG_BTN_PORT_FORWARD = "index.dialog.btn.port_forward";
@@ -438,6 +440,7 @@ public interface I18nKeys {
     String INDEX_DIALOG_ERR_HOST = "index.dialog.err_host";
     String INDEX_DIALOG_ERR_PORT = "index.dialog.err_port";
     String INDEX_DIALOG_JUMP_NONE = "index.dialog.jump.none";
+    String INDEX_DIALOG_KEY_PASSPHRASE_PLACEHOLDER = "index.dialog.key_passphrase_placeholder";
     String INDEX_DIALOG_LABEL_AUTH_METHOD = "index.dialog.label_auth_method";
     String INDEX_DIALOG_LABEL_CATEGORY = "index.dialog.label_category";
     String INDEX_DIALOG_LABEL_CONTAINER_SHELL = "index.dialog.label.container_shell";
@@ -446,6 +449,7 @@ public interface I18nKeys {
     String INDEX_DIALOG_LABEL_HOST = "index.dialog.label_host";
     String INDEX_DIALOG_LABEL_JUMP_HOST = "index.dialog.label.jump_host";
     String INDEX_DIALOG_LABEL_K8S_NAMESPACE = "index.dialog.label.k8s_namespace";
+    String INDEX_DIALOG_LABEL_KEY_PASSPHRASE = "index.dialog.label_key_passphrase";
     String INDEX_DIALOG_LABEL_PASSWORD = "index.dialog.label_password";
     String INDEX_DIALOG_LABEL_PORT = "index.dialog.label_port";
     String INDEX_DIALOG_LABEL_PORT_FORWARD = "index.dialog.label.port_forward";
@@ -1223,6 +1227,7 @@ public interface I18nKeys {
     String SFTP_TYPE_FILE = "sftp.type.file";
     String SSH_ERR_AUTH = "ssh.err.auth";
     String SSH_ERR_KEY = "ssh.err.key";
+    String SSH_ERR_KEY_NOT_FOUND = "ssh.err.key_not_found";
     String SSH_ERR_NETWORK = "ssh.err.network";
     String SSH_ERR_UNKNOWN = "ssh.err.unknown";
     String SSH_HOSTKEY_CHANGED_BTN_CANCEL = "ssh.host.key.changed.btn_cancel";
@@ -1232,6 +1237,10 @@ public interface I18nKeys {
     String SSH_HOSTKEY_CHANGED_OLD_KEY = "ssh.host.key.changed.old_key";
     String SSH_HOSTKEY_CHANGED_TITLE = "ssh.host.key.changed.title";
     String SSH_HOSTKEY_CHANGED_WARNING = "ssh.host.key.changed.warning";
+    String SSH_PASSPHRASE_ERR_INVALID = "ssh.passphrase.err_invalid";
+    String SSH_PASSPHRASE_ERR_MISSING = "ssh.passphrase.err_missing";
+    String SSH_PASSPHRASE_PROMPT_MESSAGE = "ssh.passphrase.prompt_message";
+    String SSH_PASSPHRASE_PROMPT_TITLE = "ssh.passphrase.prompt_title";
     String SYSINFO_COPY = "sys.info.copy";
     String SYSINFO_DISK = "sys.info.disk";
     String SYSINFO_LOAD = "sys.info.load";
