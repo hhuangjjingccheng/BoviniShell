@@ -508,6 +508,16 @@ public class SshService {
      * 使用 {@link GridBagLayout} 锁定单行高度，避免被 {@link JOptionPane} 纵向拉高变形。
      */
     public static JPanel createPassphrasePromptPanel(String keyFileName, JPasswordField pwdField) {
+        return createPasswordPromptPanel(
+                I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_PROMPT_MESSAGE, keyFileName),
+                pwdField
+        );
+    }
+
+    /**
+     * 通用单行密码/口令输入提示面板工厂（用于私钥口令与 PKCS#11 硬件密钥 PIN 弹窗）。
+     */
+    public static JPanel createPasswordPromptPanel(String promptMessage, JPasswordField pwdField) {
         int inputHeight = Math.max(28, new JTextField().getPreferredSize().height);
         Dimension fieldSize = new Dimension(320, inputHeight);
         pwdField.setPreferredSize(fieldSize);
@@ -518,7 +528,7 @@ public class SshService {
         JButton revealBtn = new JButton(AppIcons.EYE_CLOSE.get(
                 AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         revealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        revealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        revealBtn.putClientProperty(FlatClientProperties.STYLE, "toolbar.margin: 0,4,0,4; toolbar.spacingInsets: 2,2,2,7; arc: 4;");
         revealBtn.setFocusable(false);
         revealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         revealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
@@ -540,7 +550,7 @@ public class SshService {
         JPanel panel = new JPanel(new GridBagLayout());
         panel.setOpaque(false);
 
-        JLabel msgLabel = new JLabel(I18nUtils.getString(I18nKeys.SSH_PASSPHRASE_PROMPT_MESSAGE, keyFileName));
+        JLabel msgLabel = new JLabel(promptMessage);
         GridBagConstraints gbcLabel = new GridBagConstraints();
         gbcLabel.gridx = 0;
         gbcLabel.gridy = 0;

@@ -387,7 +387,7 @@ public class NewSessionDialog extends JDialog {
         passwordRevealBtn = new JButton(AppIcons.EYE_CLOSE.get(
                 AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         passwordRevealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        passwordRevealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        passwordRevealBtn.putClientProperty(FlatClientProperties.STYLE, "toolbar.margin: 0,4,0,4; toolbar.spacingInsets: 2,2,2,7; arc: 4;");
         passwordRevealBtn.setFocusable(false);
         passwordRevealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         passwordRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));
@@ -451,7 +451,7 @@ public class NewSessionDialog extends JDialog {
         keyPassphraseRevealBtn = new JButton(AppIcons.EYE_CLOSE.get(
                 AppIcons.SIZE_SMALL, UIManager.getColor("Label.disabledForeground")));
         keyPassphraseRevealBtn.putClientProperty("JButton.buttonType", "toolBarButton");
-        keyPassphraseRevealBtn.putClientProperty(FlatClientProperties.STYLE, "margin: 0,4,0,4; arc: 4;");
+        keyPassphraseRevealBtn.putClientProperty(FlatClientProperties.STYLE, "toolbar.margin: 0,4,0,4; toolbar.spacingInsets: 2,2,2,7; arc: 4;");
         keyPassphraseRevealBtn.setFocusable(false);
         keyPassphraseRevealBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         keyPassphraseRevealBtn.setToolTipText(I18nUtils.getString(I18nKeys.INDEX_DIALOG_PASSWORD_SHOW));

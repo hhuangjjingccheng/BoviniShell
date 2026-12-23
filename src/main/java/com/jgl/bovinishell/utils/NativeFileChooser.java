@@ -552,6 +552,8 @@ public final class NativeFileChooser {
         MAC_PROPERTY_LOCK.lock();
         String previousDirProp = System.getProperty(MAC_DIRECTORIES_PROPERTY);
         try {
+            // 同步当前深/浅主题至 macOS NSApplication，保证原生访达 NSOpenPanel / NSSavePanel 主题与主界面严格一致
+            MacWindowUtils.syncApplicationAppearance();
             System.setProperty(MAC_DIRECTORIES_PROPERTY, request.mode().isDirectoryMode() ? "true" : "false");
             int awtMode = request.mode().isSaveMode() ? FileDialog.SAVE : FileDialog.LOAD;
             FileDialog dialog = createAwtFileDialog(owner, cleanTitle(request.title()), awtMode);

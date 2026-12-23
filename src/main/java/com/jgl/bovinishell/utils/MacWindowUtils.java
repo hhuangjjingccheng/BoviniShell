@@ -1866,12 +1866,54 @@ public final class MacWindowUtils {
     }
 
     /**
-     * 将当前应用深色模式同步至底层 NSWindow 的 NSAppearance。
+     * 立即同步当前应用深浅主题至 macOS {@code NSApplication}（确保原生访达 {@code NSOpenPanel}/{@code NSSavePanel}
+     * 与系统原生菜单/弹窗始终与 BoviniShell 深浅主题严格一致）。
+     */
+    public static void syncApplicationAppearance() {
+        if (!IS_MAC || GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        final boolean dark = ThemeUtils.isDark();
+        final String appearanceName = dark ? APPEARANCE_DARK_AQUA : APPEARANCE_AQUA;
+        System.setProperty("apple.awt.application.appearance", appearanceName);
+        if (!nativeInitialized) {
+            return;
+        }
+        dispatchOnMainQueue(ctx -> applyApplicationAppearanceOnMainThread(appearanceName));
+    }
+
+    private static void applyApplicationAppearanceOnMainThread(String appearanceName) {
+        try {
+            Pointer nsStringClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSString"});
+            Pointer sel_stringWithUTF8 = getSelector("stringWithUTF8String:");
+            Pointer appearanceNameStr = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsStringClass, sel_stringWithUTF8, appearanceName});
+
+            Pointer nsAppearanceClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSAppearance"});
+            Pointer sel_appearanceNamed = getSelector("appearanceNamed:");
+            Pointer appearance = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppearanceClass, sel_appearanceNamed, appearanceNameStr});
+            if (appearance == null) {
+                return;
+            }
+            Pointer sel_setAppearance = getSelector("setAppearance:");
+            Pointer nsAppClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSApplication"});
+            Pointer sel_sharedApp = getSelector("sharedApplication");
+            Pointer nsApp = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppClass, sel_sharedApp});
+            if (nsApp != null) {
+                objc_msgSend.invoke(void.class, new Object[]{nsApp, sel_setAppearance, appearance});
+            }
+        } catch (Throwable t) {
+            log.debug("同步 macOS NSApplication 外观模式跳过: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 将当前应用深色模式同步至底层 NSApplication 与 NSWindow 的 NSAppearance。
      */
     private static void syncWindowAppearance(Pointer windowPtr) {
         try {
             boolean dark = ThemeUtils.isDark();
             String appearanceName = dark ? APPEARANCE_DARK_AQUA : APPEARANCE_AQUA;
+            System.setProperty("apple.awt.application.appearance", appearanceName);
 
             Pointer nsStringClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSString"});
             Pointer sel_stringWithUTF8 = getSelector("stringWithUTF8String:");
@@ -1883,6 +1925,13 @@ public final class MacWindowUtils {
 
             if (appearance != null) {
                 Pointer sel_setAppearance = getSelector("setAppearance:");
+                // 同步至 NSApplication 全局外观，确保原生访达 NSOpenPanel / NSSavePanel 与应用主题完全一致
+                Pointer nsAppClass = (Pointer) objc_getClass.invoke(Pointer.class, new Object[]{"NSApplication"});
+                Pointer sel_sharedApp = getSelector("sharedApplication");
+                Pointer nsApp = (Pointer) objc_msgSend.invoke(Pointer.class, new Object[]{nsAppClass, sel_sharedApp});
+                if (nsApp != null) {
+                    objc_msgSend.invoke(void.class, new Object[]{nsApp, sel_setAppearance, appearance});
+                }
                 objc_msgSend.invoke(void.class, new Object[]{windowPtr, sel_setAppearance, appearance});
                 if (cachedVisualEffectView != null && windowPtr.equals(cachedMainWindowPtr)) {
                     objc_msgSend.invoke(void.class, new Object[]{cachedVisualEffectView, sel_setAppearance, appearance});

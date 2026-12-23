@@ -16,6 +16,7 @@ import com.jgl.bovinishell.keymanager.KeyManagerService;
 import com.jgl.bovinishell.keymanager.Pkcs11HardwareKeyService;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.repository.KeyRepository;
+import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.dialog.DialogWallpaperSupport;
@@ -907,9 +908,11 @@ public class KeyManagerPanel extends RoundedCardPanel implements ThemeRefreshabl
             return;
         }
 
-        JPasswordField pf = new JPasswordField();
+        JPasswordField pf = new JPasswordField(24);
+        JPanel pinPanel = SshService.createPasswordPromptPanel(
+                I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_PIN_PROMPT), pf);
         int ok = JOptionPane.showConfirmDialog(owner != null ? owner : this,
-                new Object[]{I18nUtils.getString(I18nKeys.KEYMANAGER_PKCS11_PIN_PROMPT), pf},
+                pinPanel,
                 I18nUtils.getString(I18nKeys.KEYMANAGER_BTN_LOAD_PKCS11),
                 JOptionPane.OK_CANCEL_OPTION,
                 JOptionPane.PLAIN_MESSAGE);

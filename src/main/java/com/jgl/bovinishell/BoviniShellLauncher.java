@@ -78,27 +78,26 @@ public class BoviniShellLauncher {
         // 启动时自动清理：扫描终端回滚缓存目录，自动清理历史非正常退出残留的孤儿 .mmap 缓存文件
         MmapScrollbackBuffer.cleanupOrphanBackingFiles();
 
-        // 核心架构优化：在启动主流程最早阶段并发预热与预加载所有已配置的区域壁纸（IO 线程池多核并行解码并加速为 GPU 纹理），
-        // 杜绝首次冷启动窗口渲染竞争、白底闪烁或卡顿延迟
-        AreaWallpaperRenderer.preloadAllConfiguredWallpapers();
-
-        // 立即从持久化配置中读取并初始化全局语言环境，确保在任何 UI、字体与组件加载之前生效
+        // 立即从持久化配置中读取并初始化全局语言与原生外观，必须早于任何 AWT/Swing/ImageIO 类初始化
         ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
         AppConfig startupConfig = configRepo != null ? configRepo.loadConfig() : null;
         Locale startupLocale = (startupConfig != null && AppConstants.LANG_EN_US.equalsIgnoreCase(startupConfig.getLanguage()))
                 ? Locale.of("en", "US") : Locale.of("zh", "CN");
         I18nUtils.setLocale(startupLocale);
 
-        // macOS 原生外观适配：必须在 AWT/Swing 初始化之前设置（详见 https://www.formdev.com/flatlaf/macos/）。
-        // FlatLaf 已内置 macOS 原生支持，窗口标题栏外观由系统驱动，无需 JNA / BouncyCastle 等额外依赖。
+        // macOS 原生外观适配：必须在任何 AWT/Swing/ImageIO 类加载（含壁纸预热）之前设置，
+        // 否则 NSApplicationAWT 会以默认浅色外观初始化，导致原生访达 NSOpenPanel / NSSavePanel 呈浅色白底。
         if (System.getProperty("os.name", "").toLowerCase().contains("mac")) {
             System.setProperty("apple.laf.useScreenMenuBar", "true");
             System.setProperty("apple.awt.application.name", "BoviniShell");
-            // 标题栏外观：按启动时的主题配置固定为 dark/light。
-            String appearance = (startupConfig != null && AppConstants.THEME_DARK.equalsIgnoreCase(startupConfig.getTheme()))
+            String appearance = (startupConfig == null || !AppConstants.THEME_LIGHT.equalsIgnoreCase(startupConfig.getTheme()))
                     ? "NSAppearanceNameDarkAqua" : "NSAppearanceNameAqua";
             System.setProperty("apple.awt.application.appearance", appearance);
         }
+
+        // 核心架构优化：在完成原生外观属性注入后并发预热与预加载所有已配置的区域壁纸（IO 线程池多核并行解码），
+        // 杜绝首次冷启动窗口渲染竞争、白底闪烁或卡顿延迟
+        AreaWallpaperRenderer.preloadAllConfiguredWallpapers();
         // 注册全局未捕获异常处理器
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
         // 注册 Ed25519（EdDSA）支持：通过 BouncyCastleProvider 为 Apache SSHD 提供工业级算法引擎，

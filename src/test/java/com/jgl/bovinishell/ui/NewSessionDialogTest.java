@@ -377,6 +377,10 @@ public class NewSessionDialogTest {
                         "眼睛图标按钮应通过 FlatLaf TRAILING_COMPONENT 内嵌在密码输入框右侧");
                 assertFalse(eyeBtn.isFocusable(), "眼睛图标按钮不应抢占输入框焦点");
                 assertEquals("toolBarButton", eyeBtn.getClientProperty("JButton.buttonType"));
+                assertTrue(eyeBtn.getInsets().right > eyeBtn.getInsets().left + 3,
+                        "眼睛图标右侧内边距应明显大于左侧，避免图标紧贴密码框右边框: insets=" + eyeBtn.getInsets());
+                assertTrue(eyeBtn.getInsets().right >= 10,
+                        "眼睛图标距密码框右边缘应至少保留 10px 留白: insets=" + eyeBtn.getInsets());
 
                 // 高度应与普通文本框完全一致
                 assertEquals(dialog.getUsernameField().getPreferredSize().height,
@@ -430,6 +434,8 @@ public class NewSessionDialogTest {
                 assertEquals(1, dialog.getAuthTypeSelectBtn().getSelectedIndex());
                 assertTrue(kpField.isVisible(), "SSH 私钥文件模式下应展示私钥口令输入框");
                 assertEquals("KeyPass#2026", new String(kpField.getPassword()));
+                assertTrue(kpEyeBtn.getInsets().right >= 10,
+                        "私钥口令眼睛图标距右边框应至少保留 10px 留白: insets=" + kpEyeBtn.getInsets());
 
                 // 眼睛图标切换显隐
                 char defaultEcho = kpField.getEchoChar();

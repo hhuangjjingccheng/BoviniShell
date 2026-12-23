@@ -103,6 +103,17 @@ final class WindowsNativeFileDialog {
         int SHCreateItemFromParsingName(WString pszPath, Pointer pbc, Pointer riid, PointerByReference ppv);
     }
 
+    private interface Kernel32 extends Library {
+        Pointer LoadLibraryW(WString lpLibFileName);
+
+        Pointer GetProcAddress(Pointer hModule, Pointer lpProcName);
+    }
+
+    private static final int UXTHEME_ORDINAL_SET_PREFERRED_APP_MODE = 135;
+    private static final int UXTHEME_ORDINAL_FLUSH_MENU_THEMES = 136;
+    private static final int PREFERRED_APP_MODE_FORCE_DARK = 2;
+    private static final int PREFERRED_APP_MODE_FORCE_LIGHT = 3;
+
     /**
      * 打开 Windows 原生文件资源管理器对话框。
      */
@@ -190,6 +201,7 @@ final class WindowsNativeFileDialog {
     }
 
     private static BackendResult showOnStaThread(Pointer hwndOwner, Request request) {
+        syncWindowsExplorerTheme(ThemeUtils.isDark());
         Ole32 ole32;
         Shell32 shell32;
         try {
@@ -424,6 +436,36 @@ final class WindowsNativeFileDialog {
             invokeComInt(comObject, VTBL_RELEASE);
         } catch (Throwable t) {
             log.trace("释放 COM 对象异常: {}", t.getMessage());
+        }
+    }
+
+    /**
+     * 通过 Windows 10 (1903+) / Windows 11 {@code uxtheme.dll} 同步当前进程深浅主题模式，
+     * 使系统原生资源管理器 {@code IFileOpenDialog}/{@code IFileSaveDialog} 与 BoviniShell 深浅主题保持一致。
+     */
+    private static void syncWindowsExplorerTheme(boolean dark) {
+        try {
+            Kernel32 kernel32 = Native.load("kernel32", Kernel32.class);
+            Pointer uxtheme = kernel32.LoadLibraryW(new WString("uxtheme.dll"));
+            if (uxtheme == null) {
+                return;
+            }
+            Pointer setPreferredAppModePtr = kernel32.GetProcAddress(
+                    uxtheme, Pointer.createConstant(UXTHEME_ORDINAL_SET_PREFERRED_APP_MODE));
+            if (setPreferredAppModePtr != null) {
+                Function setPreferredAppMode = Function.getFunction(setPreferredAppModePtr, Function.ALT_CONVENTION);
+                setPreferredAppMode.invokeInt(new Object[]{
+                        dark ? PREFERRED_APP_MODE_FORCE_DARK : PREFERRED_APP_MODE_FORCE_LIGHT
+                });
+            }
+            Pointer flushMenuThemesPtr = kernel32.GetProcAddress(
+                    uxtheme, Pointer.createConstant(UXTHEME_ORDINAL_FLUSH_MENU_THEMES));
+            if (flushMenuThemesPtr != null) {
+                Function flushMenuThemes = Function.getFunction(flushMenuThemesPtr, Function.ALT_CONVENTION);
+                flushMenuThemes.invokeVoid(new Object[0]);
+            }
+        } catch (Throwable t) {
+            log.trace("同步 Windows 资源管理器深浅主题跳过: {}", t.getMessage());
         }
     }
 
