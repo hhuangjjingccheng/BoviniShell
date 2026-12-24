@@ -149,8 +149,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * 严格对齐 {@code md/功能操作与截图指南.md} 第 1~10 章全部功能点：
  * <ul>
  *   <li>对每个核心窗口/侧边栏/弹窗执行真实组件实例化、业务状态驱动与断言校验；</li>
- *   <li>在非 Headless 本地环境运行时，将 2x Retina 高清真实 Swing 截图输出至 {@code md/screenshots/}；</li>
- *   <li>在 Headless CI 环境下自动切换至 {@code @TempDir} 沙箱执行面板级断言与离屏渲染，确保三端 CI 100% 绿灯。</li>
+ *   <li>默认（无论本地非 Headless 还是 Headless CI）均将渲染结果输出至 {@code @TempDir} 沙箱，避免常规 {@code mvn test} 污染 Git 追踪的 {@code md/screenshots/}；</li>
+ *   <li>仅在本地非 Headless 环境显式传入 {@code -Dbovinishell.update.screenshots=true} 时，才将 2x Retina 高清真实 Swing 截图写回 {@code md/screenshots/}。</li>
  * </ul>
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
@@ -159,11 +159,16 @@ public class ManualOperationGuideScreenshotTest {
 
     private static final Path MANUAL_MD_PATH = Path.of("md/功能操作与截图指南.md");
     private static final Path MANUAL_SCREENSHOTS_DIR = Path.of("md/screenshots");
+    private static final String UPDATE_SCREENSHOTS_PROP = "bovinishell.update.screenshots";
     private static final Pattern MD_IMAGE_LINK_PATTERN = Pattern.compile("!\\[[^\\]]*]\\((screenshots/[^)]+\\.png)\\)");
     private static final int RETINA_SCALE = 2;
 
     @TempDir
     Path tempDir;
+
+    private static boolean shouldWriteTrackedScreenshots() {
+        return !GraphicsEnvironment.isHeadless() && Boolean.getBoolean(UPDATE_SCREENSHOTS_PROP);
+    }
 
     @BeforeAll
     static void initTestEnvironment() throws Exception {
@@ -176,7 +181,9 @@ public class ManualOperationGuideScreenshotTest {
                 darkCfg.setTheme(AppConstants.THEME_DARK);
                 ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, darkCfg);
             });
-            Files.createDirectories(MANUAL_SCREENSHOTS_DIR);
+            if (shouldWriteTrackedScreenshots()) {
+                Files.createDirectories(MANUAL_SCREENSHOTS_DIR);
+            }
         }
     }
 
@@ -187,13 +194,13 @@ public class ManualOperationGuideScreenshotTest {
     }
 
     private Path resolveOutputDir() throws Exception {
-        if (!GraphicsEnvironment.isHeadless()) {
+        if (shouldWriteTrackedScreenshots()) {
             Files.createDirectories(MANUAL_SCREENSHOTS_DIR);
             return MANUAL_SCREENSHOTS_DIR;
         }
-        Path headlessOut = tempDir.resolve("screenshots");
-        Files.createDirectories(headlessOut);
-        return headlessOut;
+        Path sandboxOut = tempDir.resolve("screenshots");
+        Files.createDirectories(sandboxOut);
+        return sandboxOut;
     }
 
     // ==================== 第 1 章：主界面全景、全局搜索与项目分类 ====================
