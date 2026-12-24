@@ -69,20 +69,17 @@ public class TransferStatusBarWidget extends JPanel implements ThemeRefreshable 
         });
         add(summaryLabel);
 
-        // 3. 上传指示图标（左侧，翻转向上）
-        Color initialIdleColor = ThemeUtils.isDark()
-                ? UIManager.getColor("Label.disabledForeground")
-                : ThemeUtils.getDefaultIconColor();
+        // 3. 上传指示图标（左侧，与右侧导航栏使用完全一致的主题默认图标色）
         uploadIconLabel = new StatusIconButton(
-                AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL, initialIdleColor),
+                AppIcons.TRANSMISSION_UPLOAD.get(AppIcons.SIZE_SMALL),
                 I18nUtils.getString(I18nKeys.SFTP_TRANSFER_UPLOAD_TITLE),
                 () -> togglePopupMode(TransferProgressPopup.Mode.UPLOAD)
         );
         add(uploadIconLabel);
 
-        // 4. 下载指示图标（右侧，正常向下）
+        // 4. 下载指示图标（右侧，与右侧导航栏使用完全一致的主题默认图标色）
         downloadIconLabel = new StatusIconButton(
-                AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL, initialIdleColor),
+                AppIcons.TRANSMISSION.get(AppIcons.SIZE_SMALL),
                 I18nUtils.getString(I18nKeys.SFTP_TRANSFER_DOWNLOAD_TITLE),
                 () -> togglePopupMode(TransferProgressPopup.Mode.DOWNLOAD)
         );
@@ -176,9 +173,7 @@ public class TransferStatusBarWidget extends JPanel implements ThemeRefreshable 
             return;
         }
 
-        Color defaultColor = ThemeUtils.isDark()
-                ? UIManager.getColor("Label.disabledForeground")
-                : ThemeUtils.getDefaultIconColor();
+        Color defaultColor = ThemeUtils.getDefaultIconColor();
         Color uploadIdleColor = IconUtils.getCustomIconColor(AppIcons.TRANSMISSION_UPLOAD);
         Color downloadIdleColor = IconUtils.getCustomIconColor(AppIcons.TRANSMISSION);
         Color effectiveUploadIdle = uploadIdleColor != null ? uploadIdleColor : defaultColor;

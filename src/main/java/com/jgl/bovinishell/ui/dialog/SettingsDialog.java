@@ -128,7 +128,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     private static final String CARD_MCP_SERVER = "card_mcp_server";
     private static final String CARD_IMPORT_EXPORT = "card_import_export";
     public static final String CARD_CLOUD_SYNC = "card_cloud_sync";
-    private static final String CARD_ABOUT = "card_about";
+    public static final String CARD_ABOUT = "card_about";
 
     // 顶部标题栏
     private JPanel titleBarPanel;

@@ -42,6 +42,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 程序的独立启动器类。
@@ -211,29 +212,39 @@ public class BoviniShellLauncher {
                     }, AppConstants.CLOUD_SYNC_STARTUP_DELAY_SECONDS, TimeUnit.SECONDS);
                 }
 
-                // 启动完成后延迟 6 秒静默检查 GitHub Releases 新版本（若用户开启了自动检查更新）
-                if ((startupConfig == null || startupConfig.isAutoCheckUpdate()) && !AppConstants.isUnitTestEnvironment()) {
-                    AppExecutors.scheduler().schedule(() -> {
-                        AutoUpdateService.getInstance().checkForUpdates().thenAccept(result -> {
-                            if (result.success() && result.updateAvailable() && result.latestRelease() != null) {
-                                ReleaseInfo rel = result.latestRelease();
-                                boolean isEn = I18nUtils.getCurrentLocale() != null
-                                        && "en".equalsIgnoreCase(I18nUtils.getCurrentLocale().getLanguage());
-                                String nowTime = LocalDateTime.now()
-                                        .format(DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
-                                NotificationItem item = new NotificationItem(
-                                        isEn ? "New Version Available: v" + rel.getVersion() : "发现新版本：v" + rel.getVersion(),
-                                        isEn ? "Open Settings > About to download and update with one click."
-                                             : "可在「设置 > 关于」中一键下载并重启更新",
-                                        nowTime,
-                                        isEn ? "Update" : "前往更新",
-                                        () -> SwingUtilities.invokeLater(() -> SettingsDialog.showDialog(mainWindow)),
-                                        NotificationItem.NotificationType.INFO
-                                );
-                                EventBusManager.post(new NewNotificationEvent(item));
+                // 参考 IntelliJ IDEA 自动更新检测机制：启动后 6 秒首次静默检测，随后每 4 小时定期后台巡检一次
+                if (!AppConstants.isUnitTestEnvironment()) {
+                    AtomicReference<String> lastNotifiedUpdateVersion = new AtomicReference<>("");
+                    AppExecutors.scheduler().scheduleWithFixedDelay(() -> {
+                        try {
+                            AppConfig latestCfg = configRepo != null ? configRepo.loadConfig() : startupConfig;
+                            if (latestCfg != null && !latestCfg.isAutoCheckUpdate()) {
+                                return;
                             }
-                        });
-                    }, 6, TimeUnit.SECONDS);
+                            AutoUpdateService.getInstance().checkForUpdates().thenAccept(result -> {
+                                if (result.success() && result.updateAvailable() && result.latestRelease() != null) {
+                                    ReleaseInfo rel = result.latestRelease();
+                                    String detectedVer = rel.getVersion() != null ? rel.getVersion() : "";
+                                    if (!detectedVer.equals(lastNotifiedUpdateVersion.getAndSet(detectedVer))) {
+                                        String nowTime = LocalDateTime.now()
+                                                .format(DateTimeFormatter.ofPattern("yyyy/M/d HH:mm"));
+                                        NotificationItem item = new NotificationItem(
+                                                I18nUtils.getString(I18nKeys.UPDATE_NOTIFICATION_TITLE, detectedVer),
+                                                I18nUtils.getString(I18nKeys.UPDATE_NOTIFICATION_BODY),
+                                                nowTime,
+                                                I18nUtils.getString(I18nKeys.UPDATE_NOTIFICATION_ACTION),
+                                                () -> SwingUtilities.invokeLater(() ->
+                                                        SettingsDialog.showDialog(mainWindow, SettingsDialog.CARD_ABOUT)),
+                                                NotificationItem.NotificationType.INFO
+                                        );
+                                        EventBusManager.post(new NewNotificationEvent(item));
+                                    }
+                                }
+                            });
+                        } catch (Exception ex) {
+                            log.debug("定时自动检查更新跳过: {}", ex.getMessage());
+                        }
+                    }, 6, 4 * 3600L, TimeUnit.SECONDS);
                 }
             } catch (Exception e) {
                 log.error("Launch error: {}", e.getMessage(), e);

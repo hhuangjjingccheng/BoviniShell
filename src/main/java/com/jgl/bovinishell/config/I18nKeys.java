@@ -1274,6 +1274,8 @@ public interface I18nKeys {
     String TERMINAL_RECONNECT_ALL_DISCONNECTED = "terminal.reconnect.all_disconnected";
     String TERMINAL_RECONNECT_BANNER_DISCONNECTED = "terminal.reconnect.banner.disconnected";
     String TERMINAL_RECONNECT_BANNER_RECONNECTING = "terminal.reconnect.banner.reconnecting";
+    String TERMINAL_WRAP_LOCK_TOOLTIP_LOCKED = "terminal.wrap_lock.tooltip_locked";
+    String TERMINAL_WRAP_LOCK_TOOLTIP_UNLOCKED = "terminal.wrap_lock.tooltip_unlocked";
     String TILE_CARD_UI_CLOSE_TAB = "tile_card.ui.close_tab";
     String TILE_CARD_UI_CLOSE_TERMINAL = "tile_card.ui.close_terminal";
     String TOPBAR_ALL_PROJECTS = "topbar.all_projects";
@@ -1300,6 +1302,8 @@ public interface I18nKeys {
     String TOPBAR_SEARCH_SESSION_COUNT = "topbar.search.session_count";
     String TOPBAR_SEARCH_TOOLTIP = "topbar.search.tooltip";
     String TOPBAR_TITLE_NEW_CATEGORY = "topbar.title_new_category";
+    String TOPBAR_UPDATE_BTN = "topbar.update.btn";
+    String TOPBAR_UPDATE_TOOLTIP = "topbar.update.tooltip";
     String TRANSFER_UI_BADGE_FOLDER = "transfer.ui.badge.folder";
     String TRANSFER_UI_BADGE_READY = "transfer.ui.badge.ready";
     String TRANSFER_UI_BADGE_RUNNING = "transfer.ui.badge.running";
@@ -1318,6 +1322,9 @@ public interface I18nKeys {
     String TRANSFER_UI_TOAST_PATH_EMPTY = "transfer.ui.toast.path_empty";
     String TRANSFER_UI_TOAST_PATH_MISSING = "transfer.ui.toast.path_missing";
     String TRANSFER_UI_TOOLTIP_TOGGLE_ITEMS = "transfer.ui.tooltip.toggle_items";
+    String UPDATE_NOTIFICATION_ACTION = "update.notification.action";
+    String UPDATE_NOTIFICATION_BODY = "update.notification.body";
+    String UPDATE_NOTIFICATION_TITLE = "update.notification.title";
     String WINDOW_EXIT_CONFIRM_MSG = "window.exit.confirm.msg";
     String WINDOW_EXIT_CONFIRM_TITLE = "window.exit.confirm.title";
 }

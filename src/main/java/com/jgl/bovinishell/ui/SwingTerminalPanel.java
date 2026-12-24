@@ -8,6 +8,7 @@ import com.jgl.bovinishell.connection.impl.LocalConnectionProvider;
 import com.jgl.bovinishell.connection.impl.PtyProcessTtyConnector;
 import com.jgl.bovinishell.connection.impl.SerialConnection;
 import com.jgl.bovinishell.ui.serial.SerialControlStripPanel;
+import com.jediterm.terminal.RequestOrigin;
 import com.jediterm.terminal.StyledTextConsumer;
 import com.jediterm.terminal.SubstringFinder;
 import com.jediterm.terminal.TerminalColor;
@@ -16,6 +17,7 @@ import com.jediterm.terminal.TerminalStarter;
 import com.jediterm.terminal.TextStyle;
 import com.jediterm.terminal.TtyBasedArrayDataStream;
 import com.jediterm.terminal.TtyConnector;
+import com.jediterm.terminal.util.CharUtils;
 import com.jediterm.terminal.model.CharBuffer;
 import com.jediterm.terminal.model.JediTerminal;
 import com.jediterm.terminal.model.StyleState;
@@ -47,6 +49,7 @@ import com.jgl.bovinishell.terminal.buffer.MmapScrollbackBuffer;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
+import com.jgl.bovinishell.core.event.TerminalWrapModeChangedEvent;
 import com.jgl.bovinishell.model.AreaType;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.TerminalTileCard;
@@ -80,12 +83,16 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.InputMethodEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseWheelEvent;
 import java.awt.font.TextHitInfo;
 import java.awt.image.BufferedImage;
 import java.awt.im.InputMethodRequests;
@@ -103,6 +110,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 
@@ -116,12 +124,22 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private static final Logger log = LoggerFactory.getLogger(SwingTerminalPanel.class);
     public static final int MIN_TERMINAL_FONT_SIZE = 8;
     public static final int MAX_TERMINAL_FONT_SIZE = 36;
+    static final int NO_WRAP_VIRTUAL_COLUMNS = 512;
+    private static final int TERMINAL_BASE_INSET_X = 4;
     private static volatile Integer runtimeFontSizeOverride = null;
+    private static volatile boolean globalNoWrapLocked = false;
     private static final ThreadLocal<Boolean> BROADCAST_DISPATCHING = ThreadLocal.withInitial(() -> false);
 
     private static final int MAX_INLINE_CANDIDATES = 6;
 
     private final JediTermWidget jediTermWidget;
+    private TerminalHorizontalViewport horizontalViewport;
+    private final JScrollBar horizontalScrollBar;
+    private volatile boolean noWrapLocked = globalNoWrapLocked;
+    private volatile int horizontalScrollOffsetPx = 0;
+    private int lastHScrollMax = -1;
+    private int lastHScrollExtent = -1;
+    private final AtomicBoolean hScrollSyncScheduled = new AtomicBoolean(false);
     private SettingsProvider terminalSettingsProvider;
     private final SessionConfig config;
     private SshService sshService;
@@ -158,6 +176,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
     private final TerminalErrorInterceptor errorInterceptor = new TerminalErrorInterceptor();
     private SerialControlStripPanel serialControlStrip;
     private EventBusManager.Subscription appConfigSubscription = null;
+    private EventBusManager.Subscription wrapModeSubscription = null;
     private Runnable wallpaperChangeListener = null;
 
     /**
@@ -294,9 +313,34 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         jediTermWidget.getComponent().setOpaque(!transparent);
         add(jediTermWidget.getComponent(), BorderLayout.CENTER);
 
+        // 底部横向滚动条：仅在右侧锁图标处于「关锁（不自动换行）」状态时显示，支持鼠标拖动与 Shift/双指横向滑动
+        horizontalScrollBar = new JScrollBar(JScrollBar.HORIZONTAL);
+        ScrollBarUtils.applyIdeaScrollBar(horizontalScrollBar);
+        horizontalScrollBar.setUnitIncrement(24);
+        horizontalScrollBar.setBlockIncrement(160);
+        horizontalScrollBar.setVisible(noWrapLocked);
+        horizontalScrollBar.addAdjustmentListener(e -> {
+            int newOffset = Math.max(0, e.getValue());
+            if (newOffset != horizontalScrollOffsetPx) {
+                horizontalScrollOffsetPx = newOffset;
+                updateTerminalPanelBounds();
+                if (horizontalViewport != null) {
+                    horizontalViewport.repaint();
+                }
+                TerminalPanel tp = getTerminalPanel();
+                if (tp != null) {
+                    tp.repaint();
+                }
+            }
+        });
+        add(horizontalScrollBar, BorderLayout.SOUTH);
+
         // 绑定点击聚焦监听，确保用户点击终端任意区域立即激活光标闪烁与焦点
         setupClickToFocus(this);
         setupClickToFocus(jediTermWidget);
+        if (horizontalViewport != null) {
+            setupClickToFocus(horizontalViewport);
+        }
         if (jediTermWidget.getTerminalPanel() != null) {
             setupClickToFocus(jediTermWidget.getTerminalPanel());
         }
@@ -352,6 +396,263 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 applyTheme();
             });
         });
+        this.wrapModeSubscription = EventBusManager.subscribeWeak(this, TerminalWrapModeChangedEvent.class, event -> {
+            if (event != null) {
+                boolean locked = event.isNoWrapLocked();
+                if (SwingUtilities.isEventDispatchThread()) {
+                    setNoWrapLocked(locked);
+                } else {
+                    SwingUtilities.invokeLater(() -> setNoWrapLocked(locked));
+                }
+            }
+        });
+    }
+
+    /**
+     * 获取全局终端「不自动换行（关锁）」状态（默认 false = 开锁自动换行）。
+     */
+    public static boolean isGlobalNoWrapLocked() {
+        return globalNoWrapLocked;
+    }
+
+    /**
+     * 设置全局终端「不自动换行（关锁）」状态，新创建的终端实例将自动继承该状态。
+     */
+    public static void setGlobalNoWrapLocked(boolean locked) {
+        globalNoWrapLocked = locked;
+    }
+
+    /**
+     * 返回当前终端面板是否处于关锁（不自动换行 + 底部横向滚动条）模式。
+     */
+    public boolean isNoWrapLocked() {
+        return noWrapLocked;
+    }
+
+    /**
+     * 切换当前终端面板的换行锁定模式：
+     * <ul>
+     *   <li>{@code false}（开锁）：终端字符按视口宽度自动换行，隐藏底部横向滚动条；</li>
+     *   <li>{@code true}（关锁）：终端列宽扩展至 {@value #NO_WRAP_VIRTUAL_COLUMNS} 列禁止自动折行，显示底部横向滚动条支持左右滑动。</li>
+     * </ul>
+     */
+    public void setNoWrapLocked(boolean locked) {
+        boolean changed = (this.noWrapLocked != locked);
+        this.noWrapLocked = locked;
+        if (!locked) {
+            this.horizontalScrollOffsetPx = 0;
+            this.lastHScrollMax = -1;
+            this.lastHScrollExtent = -1;
+            if (horizontalScrollBar != null) {
+                horizontalScrollBar.setValues(0, 1, 0, 1);
+                horizontalScrollBar.setVisible(false);
+            }
+        } else if (horizontalScrollBar != null) {
+            horizontalScrollBar.setVisible(true);
+        }
+        updateTerminalPanelBounds();
+        if (changed) {
+            refreshFontAndCursor();
+        }
+        if (locked) {
+            syncHorizontalScrollBarRange();
+        }
+        revalidate();
+        repaint();
+    }
+
+    private void updateTerminalPanelBounds() {
+        if (horizontalViewport != null) {
+            horizontalViewport.updateChildBounds();
+        }
+    }
+
+    /**
+     * 水平滚动裁剪视口容器：
+     * <ul>
+     *   <li>开锁时将 {@link BoviniTerminalPanel} 精确贴合视口 {@code (0, 0, viewportW, viewportH)}；</li>
+     *   <li>关锁时赋予 {@link BoviniTerminalPanel} 完整虚拟列宽并按 {@code -horizontalScrollOffsetPx} 平移，
+     *   使 JediTerm {@code TerminalPanel.drawCharacters} 内部 {@code xCoord >= 0 && xCoord <= getWidth()} 与
+     *   鼠标点击/选区/超链接坐标全部保持原生正向无损，彻底根除负 inset 导致左侧整段文字被截断丢失的问题。</li>
+     * </ul>
+     */
+    private class TerminalHorizontalViewport extends JPanel {
+        private final TerminalPanel terminalPanel;
+
+        TerminalHorizontalViewport(TerminalPanel terminalPanel) {
+            super(null);
+            this.terminalPanel = terminalPanel;
+            setOpaque(false);
+            setBackground(new Color(0, 0, 0, 0));
+            setFocusable(false);
+            setBorder(BorderFactory.createEmptyBorder());
+            add(terminalPanel);
+            addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    updateChildBounds();
+                    if (noWrapLocked) {
+                        syncHorizontalScrollBarRange();
+                    }
+                }
+            });
+        }
+
+        void updateChildBounds() {
+            int viewportW = Math.max(0, getWidth());
+            int viewportH = Math.max(0, getHeight());
+            if (!noWrapLocked) {
+                terminalPanel.setBounds(0, 0, viewportW, viewportH);
+            } else {
+                int charW = (terminalPanel instanceof BoviniTerminalPanel btp) ? btp.getCharPixelWidth() : 8;
+                int virtualW = Math.max(Math.max(viewportW, lastHScrollMax),
+                        TERMINAL_BASE_INSET_X + NO_WRAP_VIRTUAL_COLUMNS * charW + 16);
+                int offset = Math.max(0, horizontalScrollOffsetPx);
+                terminalPanel.setBounds(-offset, 0, virtualW, viewportH);
+            }
+        }
+
+        @Override
+        public void doLayout() {
+            updateChildBounds();
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, 0);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            if (noWrapLocked) {
+                return new Dimension(800, 600);
+            }
+            Dimension pref = terminalPanel.getPreferredSize();
+            if (pref == null) {
+                return new Dimension(800, 600);
+            }
+            return new Dimension(Math.min(pref.width, 800), Math.min(pref.height, 600));
+        }
+    }
+
+    public JScrollBar getHorizontalScrollBar() {
+        return horizontalScrollBar;
+    }
+
+    public int getHorizontalScrollOffsetPx() {
+        return horizontalScrollOffsetPx;
+    }
+
+    /**
+     * 供单元测试与鼠标滚轮横向滑动调用：安全设置当前横向滚动像素偏移。
+     */
+    void scrollHorizontallyBy(int deltaPx) {
+        if (!noWrapLocked || horizontalScrollBar == null || !horizontalScrollBar.isVisible()) {
+            return;
+        }
+        int maxVal = Math.max(0, horizontalScrollBar.getMaximum() - horizontalScrollBar.getVisibleAmount());
+        int next = Math.clamp(horizontalScrollBar.getValue() + deltaPx, 0, maxVal);
+        if (next != horizontalScrollBar.getValue()) {
+            horizontalScrollBar.setValue(next);
+        }
+    }
+
+    /**
+     * 依据当前缓冲区最长行宽与视口宽度实时更新底部横向滚动条范围（严格在 buffer.lock() 保护下读取）。
+     */
+    void syncHorizontalScrollBarRange() {
+        if (!noWrapLocked || horizontalScrollBar == null || jediTermWidget == null) {
+            return;
+        }
+        TerminalPanel tp = jediTermWidget.getTerminalPanel();
+        if (tp == null) {
+            return;
+        }
+        int viewportW = Math.max(1, (tp instanceof BoviniTerminalPanel btp)
+                ? btp.getVisibleViewportWidth()
+                : tp.getWidth());
+        int charW = (tp instanceof BoviniTerminalPanel btp) ? btp.getCharPixelWidth() : 8;
+        int maxCols = computeMaxContentColumns(tp);
+        int contentPx = Math.max(viewportW, TERMINAL_BASE_INSET_X + maxCols * charW + 16);
+        int clampedOffset = Math.clamp(horizontalScrollOffsetPx, 0, Math.max(0, contentPx - viewportW));
+
+        if (contentPx != lastHScrollMax || viewportW != lastHScrollExtent || clampedOffset != horizontalScrollBar.getValue()) {
+            lastHScrollMax = contentPx;
+            lastHScrollExtent = viewportW;
+            horizontalScrollOffsetPx = clampedOffset;
+            horizontalScrollBar.setValues(clampedOffset, viewportW, 0, contentPx);
+            horizontalScrollBar.setUnitIncrement(Math.max(12, charW * 3));
+            horizontalScrollBar.setBlockIncrement(Math.max(48, viewportW / 2));
+            updateTerminalPanelBounds();
+        }
+    }
+
+    private int computeMaxContentColumns(TerminalPanel tp) {
+        TerminalTextBuffer buffer = tp.getTerminalTextBuffer();
+        if (buffer == null) {
+            return 0;
+        }
+        int maxCols = 0;
+        buffer.lock();
+        try {
+            int screenRows = buffer.getHeight();
+            int historyCount = buffer.getHistoryLinesCount();
+            int scrollOrigin = (tp instanceof BoviniTerminalPanel btp) ? btp.getCurrentScrollOrigin() : 0;
+            int startLine = Math.clamp(scrollOrigin, -historyCount, 0);
+            int endLine = Math.max(screenRows, scrollOrigin + screenRows);
+            for (int row = startLine; row < endLine; row++) {
+                if (row < -historyCount || row >= screenRows) {
+                    continue;
+                }
+                TerminalLine line = buffer.getLine(row);
+                if (line != null) {
+                    int cols = measureDisplayColumns(line.getText());
+                    if (cols > maxCols) {
+                        maxCols = cols;
+                    }
+                }
+            }
+            if (jediTermWidget != null && jediTermWidget.getTerminal() != null) {
+                maxCols = Math.max(maxCols, jediTermWidget.getTerminal().getCursorX() + 2);
+            }
+        } catch (Exception e) {
+            log.trace("扫描终端最大行宽异常: {}", e.getMessage());
+        } finally {
+            buffer.unlock();
+        }
+        return maxCols;
+    }
+
+    static int measureDisplayColumns(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        int end = text.length();
+        while (end > 0 && text.charAt(end - 1) <= ' ') {
+            end--;
+        }
+        int cols = 0;
+        for (int i = 0; i < end; ) {
+            int cp = text.codePointAt(i);
+            if (cp != CharUtils.DWC) {
+                cols += isWideDisplayCodePoint(cp) ? 2 : 1;
+            }
+            i += Character.charCount(cp);
+        }
+        return cols;
+    }
+
+    private static boolean isWideDisplayCodePoint(int cp) {
+        Character.UnicodeBlock block = Character.UnicodeBlock.of(cp);
+        return block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS
+                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_A
+                || block == Character.UnicodeBlock.CJK_UNIFIED_IDEOGRAPHS_EXTENSION_B
+                || block == Character.UnicodeBlock.CJK_COMPATIBILITY_IDEOGRAPHS
+                || block == Character.UnicodeBlock.CJK_SYMBOLS_AND_PUNCTUATION
+                || block == Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
+                || block == Character.UnicodeBlock.HIRAGANA
+                || block == Character.UnicodeBlock.KATAKANA
+                || block == Character.UnicodeBlock.HANGUL_SYLLABLES;
     }
 
     private static AppConfig getAppConfig() {
@@ -522,6 +823,15 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         };
         this.terminalSettingsProvider = settingsProvider;
         return new JediTermWidget(settingsProvider) {
+            {
+                Container parent = myTerminalPanel != null ? myTerminalPanel.getParent() : null;
+                if (parent != null) {
+                    parent.remove(myTerminalPanel);
+                    horizontalViewport = new TerminalHorizontalViewport(myTerminalPanel);
+                    parent.add(horizontalViewport, "TERMINAL");
+                }
+            }
+
             @Override
             public List<TerminalAction> getActions() {
                 // 彻底接管 JediTerm 原生右键 Find 动作，统一路由至 BoviniShell 悬浮搜索栏，避免唤出重复的原生搜索条
@@ -634,6 +944,82 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             };
             addMouseListener(reconnectBannerMouseAdapter);
             addMouseMotionListener(reconnectBannerMouseAdapter);
+            addMouseWheelListener(this::handleHorizontalWheelScroll);
+            addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    if (noWrapLocked) {
+                        syncHorizontalScrollBarRange();
+                    }
+                }
+            });
+        }
+
+        private void handleHorizontalWheelScroll(MouseWheelEvent e) {
+            if (!noWrapLocked || horizontalScrollBar == null || !horizontalScrollBar.isVisible()) {
+                return;
+            }
+            if (!e.isShiftDown()) {
+                return;
+            }
+            double rotation = e.getPreciseWheelRotation();
+            if (rotation == 0.0) {
+                return;
+            }
+            int charW = getCharPixelWidth();
+            int deltaPx = (int) Math.round(rotation * Math.max(16, charW * 4));
+            if (deltaPx != 0) {
+                e.consume();
+                scrollHorizontallyBy(deltaPx);
+            }
+        }
+
+        int getCharPixelWidth() {
+            return myCharSize != null && myCharSize.width > 0 ? myCharSize.width : 8;
+        }
+
+        int getCurrentScrollOrigin() {
+            return myClientScrollOrigin;
+        }
+
+        int getVisibleViewportWidth() {
+            if (horizontalViewport != null && horizontalViewport.getWidth() > 0) {
+                return horizontalViewport.getWidth();
+            }
+            return getWidth();
+        }
+
+        int getVisibleViewportHeight() {
+            if (horizontalViewport != null && horizontalViewport.getHeight() > 0) {
+                return horizontalViewport.getHeight();
+            }
+            return getHeight();
+        }
+
+        @Override
+        public TermSize getTerminalSizeFromComponent() {
+            int charW = getCharPixelWidth();
+            int charH = myCharSize != null && myCharSize.height > 0 ? myCharSize.height : 16;
+            int visibleCols = (getVisibleViewportWidth() - TERMINAL_BASE_INSET_X) / charW;
+            int rows = getVisibleViewportHeight() / charH;
+            if (rows <= 0 || visibleCols <= 0) {
+                return null;
+            }
+            int targetCols = noWrapLocked
+                    ? Math.max(visibleCols, NO_WRAP_VIRTUAL_COLUMNS)
+                    : visibleCols;
+            return new TermSize(targetCols, rows);
+        }
+
+        @Override
+        public void onResize(TermSize newTermSize, RequestOrigin origin) {
+            super.onResize(newTermSize, origin);
+            SwingUtilities.invokeLater(() -> {
+                updateTerminalPanelBounds();
+                if (noWrapLocked) {
+                    syncHorizontalScrollBarRange();
+                }
+            });
         }
 
         @Override
@@ -732,19 +1118,32 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 isDarkTheme = ThemeUtils.isDark();
                 boolean transparent = hasWallpaper() || isAncestorCardPanel();
                 Graphics2D g2 = (Graphics2D) g;
-                Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent);
+                int visibleX = noWrapLocked ? Math.max(0, horizontalScrollOffsetPx) : 0;
+                int visibleW = Math.max(1, getVisibleViewportWidth());
+                int visibleH = Math.max(1, getVisibleViewportHeight());
+                Rectangle visibleRect = new Rectangle(visibleX, 0, visibleW, visibleH);
+                Rectangle existingClip = g2.getClipBounds();
+                Rectangle viewportClip = existingClip != null ? existingClip.intersection(visibleRect) : visibleRect;
+                Graphics2D proxyG2 = wrapTerminalGraphics(g2, transparent, viewportClip);
                 super.paintComponent(proxyG2);
-                if (isRecording()) {
-                    paintRecordingBadge(g2);
+                g2.setClip(viewportClip);
+                if (noWrapLocked && hScrollSyncScheduled.compareAndSet(false, true)) {
+                    SwingUtilities.invokeLater(() -> {
+                        hScrollSyncScheduled.set(false);
+                        syncHorizontalScrollBarRange();
+                    });
                 }
-                aiDiagnosticBadge.paint(g2, getWidth(), getHeight());
+                if (isRecording()) {
+                    paintRecordingBadge(g2, visibleX, visibleW);
+                }
+                aiDiagnosticBadge.paint(g2, visibleX, visibleW, visibleH);
                 if (!isConnected() || reconnecting) {
                     autocompleteController.clearPopupBounds();
-                    paintReconnectBanner(g2);
+                    paintReconnectBanner(g2, visibleX, visibleW, visibleH);
                 } else {
                     reconnectBannerBounds = null;
                     if (autocompleteController.isVisible()) {
-                        autocompleteController.paintPopup(g2, getWidth(), getHeight(), myCharSize, getInsetX(), isDarkTheme);
+                        autocompleteController.paintPopup(g2, visibleX, visibleW, visibleH, myCharSize, getInsetX(), isDarkTheme);
                     } else {
                         autocompleteController.clearPopupBounds();
                     }
@@ -758,9 +1157,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         /**
          * 在终端断线或重连中时，于视口底部居中绘制轻量半透明悬浮重连胶囊条（不遮挡历史输出，支持点击或按 Enter/空格原地重连）
          */
-        private void paintReconnectBanner(Graphics2D g2) {
-            int w = getWidth();
-            int h = getHeight();
+        private void paintReconnectBanner(Graphics2D g2, int visibleX, int w, int h) {
             if (w < 120 || h < 50) {
                 reconnectBannerBounds = null;
                 return;
@@ -779,7 +1176,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 int textW = fm.stringWidth(text);
                 int pillW = Math.min(w - 24, textW + 32);
                 int pillH = 30;
-                int pillX = (w - pillW) / 2;
+                int pillX = visibleX + (w - pillW) / 2;
                 int pillY = Math.max(8, h - pillH - 14);
 
                 reconnectBannerBounds = new Rectangle(pillX, pillY, pillW, pillH);
@@ -811,7 +1208,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         /**
          * 当终端处于全景录像状态时，在视口右上角绘制醒目的录像胶囊徽标与呼吸闪烁红点
          */
-        private void paintRecordingBadge(Graphics2D g2) {
+        private void paintRecordingBadge(Graphics2D g2, int visibleX, int visibleW) {
             SessionCastRecorder rec = castRecorder;
             if (rec == null || !rec.isRecording()) {
                 return;
@@ -832,7 +1229,7 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 int textW = fm.stringWidth(text);
                 int badgeW = textW + 26;
                 int badgeH = 22;
-                int badgeX = getWidth() - badgeW - 14;
+                int badgeX = visibleX + visibleW - badgeW - 14;
                 int badgeY = 10;
 
                 badgeG.setColor(new Color(220, 38, 38, 220));
@@ -857,10 +1254,30 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
             }
         }
 
-        private Graphics2D wrapTerminalGraphics(Graphics2D g2, boolean transparent) {
+        private Graphics2D wrapTerminalGraphics(Graphics2D g2, boolean transparent, Rectangle viewportClip) {
+            final Rectangle clipGuard = viewportClip != null
+                    ? new Rectangle(viewportClip)
+                    : new Rectangle(0, 0, Math.max(1, getWidth()), Math.max(1, getHeight()));
             return new Graphics2DProxy(g2) {
                 private char[] cachedHighlightBuf;
                 private Color[] cachedHighlightColors;
+
+                @Override
+                public void setClip(int x, int y, int width, int height) {
+                    Rectangle inter = clipGuard.intersection(new Rectangle(x, y, Math.max(0, width), Math.max(0, height)));
+                    super.setClip(inter.x, inter.y, Math.max(0, inter.width), Math.max(0, inter.height));
+                }
+
+                @Override
+                public void setClip(Shape clip) {
+                    if (clip == null) {
+                        // JediTerm TerminalPanel.drawChars() 末尾会调用 gfx.setClip(null)，必须回退到视口边界以防越界绘制到侧栏或滚动条
+                        super.setClip(clipGuard.x, clipGuard.y, Math.max(0, clipGuard.width), Math.max(0, clipGuard.height));
+                    } else {
+                        Rectangle inter = clipGuard.intersection(clip.getBounds());
+                        super.setClip(inter.x, inter.y, Math.max(0, inter.width), Math.max(0, inter.height));
+                    }
+                }
 
                 @Override
                 public void fillRect(int x, int y, int width, int height) {
@@ -952,12 +1369,14 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
 
                 @Override
                 public Graphics create() {
-                    return wrapTerminalGraphics((Graphics2D) super.create(), transparent);
+                    return wrapTerminalGraphics((Graphics2D) super.create(), transparent, clipGuard);
                 }
 
                 @Override
                 public Graphics create(int x, int y, int width, int height) {
-                    return wrapTerminalGraphics((Graphics2D) super.create(x, y, width, height), transparent);
+                    Rectangle subClip = clipGuard.intersection(new Rectangle(x, y, Math.max(0, width), Math.max(0, height)));
+                    subClip.translate(-x, -y);
+                    return wrapTerminalGraphics((Graphics2D) super.create(x, y, width, height), transparent, subClip);
                 }
             };
         }
@@ -981,11 +1400,14 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
                 try {
                     InputMethodRequests delegate = BoviniTerminalPanel.super.getInputMethodRequests();
                     Rectangle r = delegate != null ? delegate.getTextLocation(offset) : new Rectangle(0, 0, 0, 0);
-                    Point screenLoc = getLocationOnScreen();
+                    Component clampTarget = (horizontalViewport != null && horizontalViewport.isShowing())
+                            ? horizontalViewport
+                            : BoviniTerminalPanel.this;
+                    Point screenLoc = clampTarget.getLocationOnScreen();
                     int minX = screenLoc.x;
-                    int maxX = screenLoc.x + Math.max(0, getWidth() - 1);
+                    int maxX = screenLoc.x + Math.max(0, clampTarget.getWidth() - 1);
                     int minY = screenLoc.y;
-                    int maxY = screenLoc.y + Math.max(0, getHeight());
+                    int maxY = screenLoc.y + Math.max(0, clampTarget.getHeight());
                     r.x = Math.clamp(r.x, minX, maxX);
                     // 向下微调 4px，使系统输入法候选弹窗紧贴当前终端光标正下方，不遮挡内联预编辑文本
                     r.y = Math.clamp(r.y + 4, minY, maxY);
@@ -1126,6 +1548,9 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         applyTheme();
         if (serialControlStrip != null) {
             serialControlStrip.refreshTheme();
+        }
+        if (horizontalScrollBar != null) {
+            horizontalScrollBar.repaint();
         }
     }
 
@@ -1648,6 +2073,10 @@ public class SwingTerminalPanel extends JPanel implements ThemeRefreshable {
         if (appConfigSubscription != null) {
             appConfigSubscription.unsubscribe();
             appConfigSubscription = null;
+        }
+        if (wrapModeSubscription != null) {
+            wrapModeSubscription.unsubscribe();
+            wrapModeSubscription = null;
         }
         if (wallpaperChangeListener != null) {
             AreaWallpaperRenderer.forArea(AreaType.TERMINAL).removeChangeListener(wallpaperChangeListener);

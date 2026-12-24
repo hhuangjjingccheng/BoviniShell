@@ -353,8 +353,16 @@ public class TerminalAutocompleteController {
      * @param isDarkTheme 是否为深色模式
      */
     public void paintPopup(Graphics2D g2, int panelW, int panelH, Dimension charSize, int insetX, boolean isDarkTheme) {
+        paintPopup(g2, 0, panelW, panelH, charSize, insetX, isDarkTheme);
+    }
+
+    /**
+     * 在指定可见视口区域内绘制光标跟随式自动补全浮窗（兼容水平滚动偏移场景）
+     */
+    public void paintPopup(Graphics2D g2, int visibleX, int visibleW, int visibleH,
+                           Dimension charSize, int insetX, boolean isDarkTheme) {
         List<CompletionCandidate> candidates = inlineCandidates;
-        if (candidates == null || candidates.isEmpty() || panelW < 160 || panelH < 80) {
+        if (candidates == null || candidates.isEmpty() || visibleW < 160 || visibleH < 80) {
             clearPopupBounds();
             return;
         }
@@ -390,7 +398,7 @@ public class TerminalAutocompleteController {
                     desiredW = rowNeedW;
                 }
             }
-            int maxPopupW = Math.clamp(panelW - 16, 160, 520);
+            int maxPopupW = Math.clamp(visibleW - 16, 160, 520);
             int popupW = Math.min(desiredW, maxPopupW);
             int popupH = padY * 2 + count * rowH + footerH;
 
@@ -403,10 +411,12 @@ public class TerminalAutocompleteController {
             int belowY = row * charH + 4;
             int aboveY = (row - 1) * charH - popupH - 4;
 
-            int popupX = Math.clamp(anchorX, 6, Math.max(6, panelW - popupW - 6));
+            int minPopupX = visibleX + 6;
+            int maxPopupX = Math.max(minPopupX, visibleX + visibleW - popupW - 6);
+            int popupX = Math.clamp(anchorX, minPopupX, maxPopupX);
             int popupY;
-            if (belowY + popupH <= panelH - 6 || aboveY < 4) {
-                popupY = Math.clamp(belowY, 4, Math.max(4, panelH - popupH - 6));
+            if (belowY + popupH <= visibleH - 6 || aboveY < 4) {
+                popupY = Math.clamp(belowY, 4, Math.max(4, visibleH - popupH - 6));
             } else {
                 popupY = aboveY;
             }

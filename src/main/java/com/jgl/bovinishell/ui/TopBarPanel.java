@@ -13,10 +13,13 @@ import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.core.event.OpenNewSessionDialogEvent;
 import com.jgl.bovinishell.core.event.OpenSessionEvent;
 import com.jgl.bovinishell.core.event.ShowExplorerViewEvent;
+import com.jgl.bovinishell.core.event.UpdateAvailableEvent;
 import com.jgl.bovinishell.ui.dialog.AboutDialog;
 import com.jgl.bovinishell.ui.dialog.LanScannerDialog;
 import com.jgl.bovinishell.ui.dialog.SessionReplayDialog;
 import com.jgl.bovinishell.ui.dialog.SettingsDialog;
+import com.jgl.bovinishell.updater.AutoUpdateService;
+import com.jgl.bovinishell.updater.ReleaseInfo;
 import com.jgl.bovinishell.utils.ToastUtils;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
@@ -40,6 +43,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.RoundRectangle2D;
 import java.beans.Beans;
 import java.nio.file.Path;
 import java.util.List;
@@ -89,6 +93,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
     private JButton searchBtn;
     private JButton quickPingBtn;
     private JButton moreBtn;
+    private Component updateAppGap;
+    private UpdateActionPillButton updateAppBtn;
+    private Component updateAppTrailingGap;
     private JButton localTerminalBtn;
     private TopBarSearchPopup searchPopup;
     private LanScannerDialog lanScannerDialog;
@@ -289,6 +296,18 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         moreBtn = createToolbarButton(AppIcons.MORE_VERTICAL, I18nUtils.getString(I18nKeys.TOPBAR_MORE));
         rightBox.add(moreBtn);
 
+        updateAppGap = Box.createHorizontalStrut(6);
+        if (updateAppGap instanceof JComponent comp) {
+            comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+        }
+        updateAppGap.setVisible(false);
+        rightBox.add(updateAppGap);
+
+        updateAppBtn = new UpdateActionPillButton();
+        updateAppBtn.setVisible(false);
+        updateAppBtn.addActionListener(e -> openUpdateSettingsDialog());
+        rightBox.add(updateAppBtn);
+
         if (isWindows) {
             Component controlsGap = Box.createHorizontalStrut(WINDOWS_CONTROLS_GAP);
             if (controlsGap instanceof JComponent comp) {
@@ -298,6 +317,15 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
 
             windowsButtonsPlaceholder = WindowsWindowUtils.createWindowButtonsPlaceholder();
             rightBox.add(windowsButtonsPlaceholder);
+        } else {
+            // macOS / Linux 下当 Update 胶囊展示时补充右侧留白（叠加顶栏 4px 右边距共 12px），
+            // 与顶栏 8px 顶部间距及窗口外圆角保持同心呼吸感，且隐藏时零影响右侧工具按钮位置
+            updateAppTrailingGap = Box.createHorizontalStrut(8);
+            if (updateAppTrailingGap instanceof JComponent comp) {
+                comp.setAlignmentY(Component.CENTER_ALIGNMENT);
+            }
+            updateAppTrailingGap.setVisible(false);
+            rightBox.add(updateAppTrailingGap);
         }
 
         add(leftBox, BorderLayout.WEST);
@@ -329,6 +357,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         }
         if (lanScannerDialog != null && lanScannerDialog.isDisplayable()) {
             lanScannerDialog.refreshTheme();
+        }
+        if (updateAppBtn != null) {
+            updateAppBtn.repaint();
         }
         revalidate();
         repaint();
@@ -396,6 +427,122 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         if (reusableFolderContextPopup != null) {
             reusableFolderContextPopup.revalidate();
             reusableFolderContextPopup.repaint();
+        }
+    }
+
+    /**
+     * 参考 IntelliJ IDEA New UI 顶栏「Update IntelliJ IDEA」的蓝色描边胶囊更新按钮（Update BoviniShell）。
+     * 遵循顶栏 AlphaComposite.Clear + 四边着色管线，杜绝毛玻璃与缩放残影。
+     */
+    private static class UpdateActionPillButton extends JButton {
+        private static final int DEFAULT_PILL_HEIGHT = 26;
+        private static final int COMPACT_PILL_HEIGHT = 22;
+        private static final int HORIZONTAL_PADDING = 14;
+        private boolean compactMode = false;
+
+        UpdateActionPillButton() {
+            super(I18nUtils.getString(I18nKeys.TOPBAR_UPDATE_BTN));
+            setFont(FontUtils.getUIFont(Font.PLAIN, 12.5f));
+            setFocusable(false);
+            setContentAreaFilled(false);
+            setBorderPainted(false);
+            setOpaque(false);
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setAlignmentY(Component.CENTER_ALIGNMENT);
+            applyCompactMode(false);
+        }
+
+        void applyCompactMode(boolean compact) {
+            this.compactMode = compact;
+            setFont(FontUtils.getUIFont(Font.PLAIN, compact ? 11.5f : 12.5f));
+            revalidate();
+            repaint();
+        }
+
+        private int getPillHeight() {
+            return compactMode ? COMPACT_PILL_HEIGHT : DEFAULT_PILL_HEIGHT;
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            FontMetrics fm = getFontMetrics(getFont());
+            String text = getText() != null ? getText() : "";
+            int w = fm.stringWidth(text) + HORIZONTAL_PADDING * 2 + 4;
+            int h = getPillHeight();
+            return new Dimension(w, h);
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                int w = getWidth();
+                int h = getHeight();
+                // 1. 深度清空透明脏像素，防止 macOS 毛玻璃与缩放残影叠加
+                g2.setComposite(AlphaComposite.Clear);
+                g2.fillRect(0, 0, w, h);
+
+                Color tint = ThemeUtils.getTranslucentMainBackgroundColor();
+                if (tint.getAlpha() > 0) {
+                    g2.setComposite(AlphaComposite.SrcOver);
+                    g2.setColor(tint);
+                    g2.fillRect(0, 0, w, h);
+                }
+
+                g2.setComposite(AlphaComposite.SrcOver);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+
+                boolean dark = ThemeUtils.isDark();
+                ButtonModel m = getModel();
+                Color fill;
+                if (m.isArmed() && m.isPressed()) {
+                    fill = dark ? new Color(0x35, 0x74, 0xF0, 92) : new Color(0x35, 0x74, 0xF0, 64);
+                } else if (m.isRollover()) {
+                    fill = dark ? new Color(0x35, 0x74, 0xF0, 62) : new Color(0x35, 0x74, 0xF0, 42);
+                } else {
+                    fill = dark ? new Color(0x35, 0x74, 0xF0, 32) : new Color(0x35, 0x74, 0xF0, 22);
+                }
+                Color borderColor = dark ? new Color(0x4A, 0x88, 0xFF) : new Color(0x35, 0x74, 0xF0);
+                Color textColor = dark ? new Color(0x6C, 0xA4, 0xFF) : new Color(0x2B, 0x64, 0xD8);
+
+                double inset = 1.0;
+                double rw = Math.max(2.0, w - inset * 2.0);
+                double rh = Math.max(2.0, h - inset * 2.0);
+                // 四角采用全胶囊圆角（arc = rh，半径 12px），与 macOS 窗口外圆角保持同心弧度一致
+                double arc = rh;
+                RoundRectangle2D pill = new RoundRectangle2D.Double(inset, inset, rw, rh, arc, arc);
+
+                g2.setColor(fill);
+                g2.fill(pill);
+
+                g2.setColor(borderColor);
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.draw(pill);
+
+                String text = getText();
+                if (text != null && !text.isEmpty()) {
+                    g2.setFont(getFont());
+                    g2.setColor(textColor);
+                    FontMetrics fm = g2.getFontMetrics();
+                    int tx = (w - fm.stringWidth(text)) / 2;
+                    int ty = (h - fm.getHeight()) / 2 + fm.getAscent();
+                    g2.drawString(text, tx, ty);
+                }
+            } finally {
+                g2.dispose();
+            }
         }
     }
 
@@ -622,6 +769,18 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> updateProjectDropdown(resolveCurrentFolder()));
         });
+
+        EventBusManager.subscribeWeak(this, UpdateAvailableEvent.class, event -> {
+            if (event != null) {
+                setUpdateAvailable(event.isUpdateAvailable() ? event.getReleaseInfo() : null);
+            }
+        });
+
+        // 若启动阶段更新检测早于顶栏订阅完成，初始化时立即同步按钮可见态
+        AutoUpdateService updater = AutoUpdateService.getInstance();
+        if (updater.hasDetectedNewerUpdate()) {
+            setUpdateAvailable(updater.getLastDetectedRelease());
+        }
 
         // 双击顶部空白区域触发 macOS 原生平滑窗口缩放（zoom:）；
         // Windows 融合标题栏由 FlatLaf + Win32 WM_NCHITTEST 原生接管拖拽、Aero Snap、右键系统菜单与双击最大化/还原，
@@ -1376,6 +1535,54 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         lanScannerDialog.setVisible(true);
     }
 
+    /**
+     * 根据检测到的更新信息显隐顶栏「Update BoviniShell」胶囊按钮（传入 {@code null} 时隐藏）。
+     */
+    public void setUpdateAvailable(ReleaseInfo release) {
+        if (updateAppBtn == null) {
+            return;
+        }
+        Runnable apply = () -> {
+            boolean show = release != null && release.getVersion() != null && !release.getVersion().isBlank();
+            updateAppBtn.setVisible(show);
+            if (updateAppGap != null) {
+                updateAppGap.setVisible(show);
+            }
+            if (updateAppTrailingGap != null) {
+                updateAppTrailingGap.setVisible(show);
+            }
+            if (show) {
+                updateAppBtn.setText(I18nUtils.getString(I18nKeys.TOPBAR_UPDATE_BTN));
+                updateAppBtn.setToolTipText(I18nUtils.getString(I18nKeys.TOPBAR_UPDATE_TOOLTIP, release.getVersion()));
+            }
+            if (rightBox != null) {
+                rightBox.revalidate();
+                rightBox.repaint();
+            }
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            apply.run();
+        } else {
+            SwingUtilities.invokeLater(apply);
+        }
+    }
+
+    private void openUpdateSettingsDialog() {
+        if (GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        hideFolderContextMenu();
+        if (searchPopup != null && searchPopup.isVisible()) {
+            searchPopup.hidePopup();
+        }
+        Window owner = mainWindow != null ? mainWindow : SwingUtilities.getWindowAncestor(this);
+        SettingsDialog.showDialog(owner, SettingsDialog.CARD_ABOUT);
+    }
+
+    public JButton getUpdateAppBtn() {
+        return updateAppBtn;
+    }
+
     public JButton getSearchBtn() {
         return searchBtn;
     }
@@ -1434,6 +1641,9 @@ public class TopBarPanel extends JPanel implements ThemeRefreshable {
         setMinimumSize(new Dimension(-1, height));
         applyWindowsAppIconSlotSize(compact);
         applyWindowsAppIconGapSize(compact);
+        if (updateAppBtn != null) {
+            updateAppBtn.applyCompactMode(compact);
+        }
         revalidate();
         repaint();
     }

@@ -73,6 +73,8 @@ public enum AppIcons {
     REFRESH("refresh.svg", IconCategory.ACTION_EDIT, "刷新", "Refresh"),
     EYE("eye.svg", IconCategory.ACTION_EDIT, "显示", "Show"),
     EYE_CLOSE("eye-close.svg", IconCategory.ACTION_EDIT, "隐藏", "Hide"),
+    LOCK("lock.svg", IconCategory.ACTION_EDIT, "锁定不换行", "Lock No-Wrap"),
+    UNLOCK("unlock.svg", IconCategory.ACTION_EDIT, "自动换行", "Auto-Wrap"),
     TAG_MINUS("mage--tag-minus-fill.svg", IconCategory.ACTION_EDIT, "清除标签", "Clear Tag"),
 
     // Git 与云同步

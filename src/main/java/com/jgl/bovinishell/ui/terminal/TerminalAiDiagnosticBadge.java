@@ -182,6 +182,18 @@ public class TerminalAiDiagnosticBadge {
      * @param panelH 视口高度
      */
     public void paint(Graphics2D g2, int panelW, int panelH) {
+        paint(g2, 0, panelW, panelH);
+    }
+
+    /**
+     * 在指定可见视口区域内绘制悬浮 AI 诊断小徽标胶囊（兼容水平滚动偏移场景）
+     *
+     * @param g2       画笔
+     * @param visibleX 可见视口左边界 X（相对终端面板坐标）
+     * @param visibleW 可见视口宽度
+     * @param visibleH 可见视口高度
+     */
+    public void paint(Graphics2D g2, int visibleX, int visibleW, int visibleH) {
         TerminalErrorMatch match = activeErrorMatch;
         if (match == null) {
             capsuleBounds = null;
@@ -198,7 +210,7 @@ public class TerminalAiDiagnosticBadge {
             FontMetrics fm = cg.getFontMetrics();
 
             String displayText = "⚡ AI 诊断: " + match.getTitle();
-            int maxTextW = Math.clamp(panelW - 80, 160, 360);
+            int maxTextW = Math.clamp(visibleW - 80, 160, 360);
             if (fm.stringWidth(displayText) > maxTextW) {
                 while (displayText.length() > 6 && fm.stringWidth(displayText + "...") > maxTextW) {
                     displayText = displayText.substring(0, displayText.length() - 1);
@@ -209,8 +221,8 @@ public class TerminalAiDiagnosticBadge {
             int textW = fm.stringWidth(displayText);
             int capsuleW = textW + 50;
             int capsuleH = 28;
-            int capsuleX = Math.max(12, panelW - capsuleW - 16);
-            int capsuleY = Math.max(12, panelH - capsuleH - 14);
+            int capsuleX = visibleX + Math.max(12, visibleW - capsuleW - 16);
+            int capsuleY = Math.max(12, visibleH - capsuleH - 14);
 
             // 胶囊主阴影与毛玻璃深靛蓝背景
             cg.setColor(new Color(15, 23, 42, 80));

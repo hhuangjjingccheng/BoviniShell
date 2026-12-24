@@ -7,6 +7,8 @@ import com.google.gson.JsonParser;
 import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.UpdateAvailableEvent;
 import com.jgl.bovinishell.exception.ErrorCode;
 import com.jgl.bovinishell.exception.ProgramException;
 import com.jgl.bovinishell.core.AppLifecycleManager;
@@ -110,6 +112,14 @@ public final class AutoUpdateService {
         return lastDetectedRelease;
     }
 
+    /**
+     * 判断当前缓存的最近一次检测结果是否存在高于当前运行版本的新版本。
+     */
+    public boolean hasDetectedNewerUpdate() {
+        ReleaseInfo detected = lastDetectedRelease;
+        return detected != null && VersionComparator.isNewer(detected.getVersion(), AppConstants.APP_VERSION);
+    }
+
     public File getLastDownloadedFile() {
         return lastDownloadedFile;
     }
@@ -150,6 +160,7 @@ public final class AutoUpdateService {
                         log.info("GitHub Releases API returned HTTP 404 ({}). If the repository is private or only has pre-releases/drafts, /releases/latest returns 404.", apiUrl);
                     }
                     // 仓库尚未创建任何正式 Release 或私有仓库未认证时视为已是最新
+                    EventBusManager.post(new UpdateAvailableEvent(null, false));
                     return UpdateCheckResult.upToDate(currentVersion, null);
                 }
                 if (status < 200 || status >= 300) {
@@ -163,6 +174,7 @@ public final class AutoUpdateService {
 
                 this.lastDetectedRelease = release;
                 boolean newer = VersionComparator.isNewer(release.getVersion(), currentVersion);
+                EventBusManager.post(new UpdateAvailableEvent(release, newer));
                 if (newer) {
                     return UpdateCheckResult.hasUpdate(currentVersion, release);
                 } else {
