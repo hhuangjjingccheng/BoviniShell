@@ -59,6 +59,13 @@ public static boolean isWindows() {
 ### 2.4 任务栏与 Alt+Tab 满幅多分辨率品牌图标
 - 原图 `/icon/app/bovinishell.png` 保留约 16% macOS Dock 透明留白；Windows 端通过 `WindowsWindowUtils.trimTransparentPadding(...)` 裁切透明留白（保持正方形纵横比），再经多级减半渐进双三次下采样生成 **15 档位**（`16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 96, 128, 256`）精确 DPI 尺寸调用 `window.setIconImages(...)`，有效主体占比 ≥ 95%，避免 125%/175% DPI 被 `SunToolkit` 居中缩小绘制；打包图标 `src/main/resources/icon/app/bovinishell.ico` 同步满幅更新。
 
+### 2.5 对话框与独立窗口单层融合标题栏（自定义 `DialogTitleBarPanel`）
+- **问题背景**：Windows 下 FlatLaf 会为装饰化 `JDialog` / `JFrame` 绘制自带标题栏（居中标题 + 关闭按钮）；窗口若同时挂载自定义左对齐 `DialogTitleBarPanel`，会出现上下双层标题栏。无头 CI 不创建真实窗口，故此类缺陷只在 Windows 非 headless 运行时暴露。
+- **实现位置**：`DialogTitleBarPanel` 构造时调用 `WindowsWindowUtils.mergeCustomTitleBar(hostWindow, DEFAULT_HEIGHT)`，仅在 `WindowsWindowUtils.isWindows()`、非无头桌面且窗口未去除装饰时生效，写入 `USE_WINDOW_DECORATIONS = true`、`FULL_WINDOW_CONTENT = true`、`TITLE_BAR_SHOW_TITLE = false`、`TITLE_BAR_SHOW_ICON = false`、`TITLE_BAR_HEIGHT = 34`。
+- **布局契约**：FlatLaf 标题栏退化为紧贴窗口右边缘、高度 34px 的窗口控制按钮透明浮层；内容区自窗口顶端 `y = 0` 铺满；自定义标题栏右侧经 `WindowsWindowUtils.createWindowButtonsPlaceholder()` 预留窗口按钮宽度，`setTrailingComponent(...)` 的工具组件始终位于占位左侧、不被关闭按钮遮挡。
+- **拖拽红线**：融合模式下 `DialogTitleBarPanel` **严禁**挂载 `MouseListener` / `MouseMotionListener`（手动拖拽引擎仅在未融合时注册），否则 FlatLaf `WM_NCHITTEST` 命中测试会将其判定为非标题栏区域，导致窗口无法拖动；拖拽、双击与右键系统菜单全部交由 Win32 原生接管。
+- **跨平台隔离**：macOS 继续走 `apple.awt.fullWindowContent` + 红绿灯路径，Linux 与无头单测环境不启用融合，行为与改动前完全一致。
+
 ---
 
 ## 3. Windows 默认启动窗口等比例缩放与底部露出适配
@@ -132,3 +139,4 @@ public static boolean isWindows() {
 4. **缩放底栏不隐藏**：窗口最大化、缩小、极窄拖动与还原过程中，底栏右侧传输与 Git 胶囊图标始终可见且右对齐主卡片。
 5. **激活项目标签**：打开 ≥ 2 个项目时，正在使用的项目标签呈现无刺眼蓝框的悬浮圆角卡片质感、带对应品牌色圆点且标题严格居中。
 6. **零乱码 & 首次 Git 拉取**：Playbook 步骤表与本地中文命令输出无 `□□□` 或 GBK 乱码；全新 Windows 设备配置含模块化 JSON 的 Git 仓库后自动探测本机 Git，首次拉取即刻在侧边栏/命令编辑器/密钥/剧本面板展示全部数据。
+7. **弹框单层标题栏**：设置、新建会话等所有挂载 `DialogTitleBarPanel` 的对话框仅呈现一行标题栏（左对齐标题 + 右侧关闭按钮），无 FlatLaf 居中标题叠加；按住标题栏空白处可拖动窗口，右侧工具按钮不被关闭按钮遮挡。

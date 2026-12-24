@@ -341,21 +341,18 @@ class ServerDetailDialogAndCollectorTest {
                 // >10 条：监听端口 (15条) 与运行中服务 (25条) 均严格按 10 行高度展示
                 JTable portTable = dialog.getPortTable();
                 JScrollPane portSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, portTable);
-                int portHeaderH = Math.max(26, portTable.getTableHeader().getPreferredSize().height);
-                assertEquals(portHeaderH + 10 * portTable.getRowHeight() + 2, portSp.getPreferredSize().height,
+                assertEquals(headerHeightOf(portTable) + 10 * portTable.getRowHeight() + 2, portSp.getPreferredSize().height,
                         "超过 10 条的监听端口表应默认展示 10 行");
 
                 JTable activeSvcTable = dialog.getActiveSvcTable();
                 JScrollPane activeSvcSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, activeSvcTable);
-                int activeHeaderH = Math.max(26, activeSvcTable.getTableHeader().getPreferredSize().height);
-                assertEquals(activeHeaderH + 10 * activeSvcTable.getRowHeight() + 2, activeSvcSp.getPreferredSize().height,
+                assertEquals(headerHeightOf(activeSvcTable) + 10 * activeSvcTable.getRowHeight() + 2, activeSvcSp.getPreferredSize().height,
                         "超过 10 条的运行中服务表应默认展示 10 行");
 
                 // <=10 条：容器列表 (2条) 精确展示全部 2 行
                 JTable containerTable = dialog.getContainerTable();
                 JScrollPane containerSp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, containerTable);
-                int containerHeaderH = Math.max(26, containerTable.getTableHeader().getPreferredSize().height);
-                assertEquals(containerHeaderH + 2 * containerTable.getRowHeight() + 2, containerSp.getPreferredSize().height,
+                assertEquals(headerHeightOf(containerTable) + 2 * containerTable.getRowHeight() + 2, containerSp.getPreferredSize().height,
                         "小于等于 10 条的容器表应完整展示全部 2 行");
 
                 // 0 条：失败服务表紧凑展示空态高度
@@ -591,6 +588,15 @@ class ServerDetailDialogAndCollectorTest {
                 dialog.dispose();
             }
         });
+    }
+
+    /**
+     * 表头高度采用表头自身的 preferred 高度（仅在其不可用时回退 26px）。
+     * 表头高度随平台字体度量变化（如 Windows 上为 25px），不得按 26px 取下限，否则会与产品的实际布局相差 1px。
+     */
+    private static int headerHeightOf(JTable table) {
+        int headerHeight = table.getTableHeader().getPreferredSize().height;
+        return headerHeight > 0 ? headerHeight : 26;
     }
 
     private static void renderDialogSnapshot(ServerDetailDialog dialog, File outputFile) throws Exception {

@@ -5,12 +5,16 @@ import com.google.inject.AbstractModule;
 import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.name.Names;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.infrastructure.storage.DataStorageService;
 import com.jgl.bovinishell.infrastructure.storage.JsonFileDataStorageService;
 import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
+import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,6 +41,17 @@ class BadgeAndWelcomeButtonVisualTest {
             FlatDarkLaf.setup();
         } catch (Throwable ignored) {
         }
+    }
+
+    @BeforeEach
+    void setUp() {
+        // 本用例断言深色主题下的浅色半透明卡片样式，显式固定深色主题，避免受其他用例遗留的主题状态影响
+        ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_DARK);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ThemeUtils.resetThemeOverride();
     }
 
     @Test

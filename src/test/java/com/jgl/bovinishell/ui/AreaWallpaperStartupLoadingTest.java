@@ -1,7 +1,9 @@
 package com.jgl.bovinishell.ui;
 
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -29,6 +31,8 @@ public class AreaWallpaperStartupLoadingTest {
     @BeforeEach
     void setUp() throws Exception {
         AppContext.init();
+        // 本用例断言暗色卡片基底，显式固定深色主题，避免受其他用例遗留的主题状态影响
+        ThemeUtils.setCurrentThemeOverride(AppConstants.THEME_DARK);
         ThemeUtils.initLookAndFeel();
 
         // 创建临时有效壁纸图像
@@ -39,6 +43,11 @@ public class AreaWallpaperStartupLoadingTest {
         g.fillRect(0, 0, 200, 400);
         g.dispose();
         ImageIO.write(sample, "png", testImageFile);
+    }
+
+    @AfterEach
+    void tearDown() {
+        ThemeUtils.resetThemeOverride();
     }
 
     @Test

@@ -28,6 +28,9 @@ public class AreaWallpaperTest {
 
     @BeforeEach
     public void setUp() {
+        // 区域壁纸的像素与对比度断言以默认深色主题为基准，显式固定主题，避免受其他用例遗留的主题状态影响
+        com.jgl.bovinishell.utils.ThemeUtils.setCurrentThemeOverride(com.jgl.bovinishell.config.AppConstants.THEME_DARK);
+
         AppConfig config = AppContext.getService(ConfigRepository.class).loadConfig();
         // 备份配置
         backupConfig = new AppConfig();
@@ -72,6 +75,7 @@ public class AreaWallpaperTest {
             }
             AppContext.getService(ConfigRepository.class).saveConfig(config);
         }
+        com.jgl.bovinishell.utils.ThemeUtils.resetThemeOverride();
     }
 
     @Test

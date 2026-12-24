@@ -64,6 +64,8 @@ public class NotificationPanelTest {
         org.junit.jupiter.api.Assumptions.assumeFalse(GraphicsEnvironment.isHeadless(),
                 "Headless CI environment cannot instantiate top-level JFrame");
         JFrame frame = new JFrame();
+        // 去除窗口装饰：Windows 下带装饰 Frame 左右各占 7px 系统边框，会导致面板实际宽度小于 setFrameBounds 的宽度
+        frame.setUndecorated(true);
         NotificationPanel panel = new NotificationPanel();
         panel.addNotification(new NotificationItem("日志发送", "日志发送成功！感谢您的反馈。", "2026/9/8 10:34", null, null, NotificationItem.NotificationType.INFO));
         panel.addNotification(new NotificationItem("SSH 连接成功", "已成功建立与 root@192.168.20.230 的安全终端连接", "2026/9/8 15:53", null, null, NotificationItem.NotificationType.SUCCESS));

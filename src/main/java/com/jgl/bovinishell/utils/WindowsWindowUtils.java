@@ -17,12 +17,15 @@ import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.JRootPane;
+import javax.swing.RootPaneContainer;
 import javax.swing.UIManager;
 import javax.swing.plaf.DimensionUIResource;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Frame;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
@@ -53,6 +56,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       将最小化/最大化/关闭按钮无缝融入 42px（紧凑模式 34px）顶栏，同时完整保留 Windows 11 原生
  *       圆角、投影、120Hz 拖拽、Aero Snap、双击最大化/还原、右键系统菜单与 Maximize 悬停 Snap Layouts；</li>
  *   <li>提供高 DPI 锐利品牌应用图标及多分辨率任务栏/Alt+Tab 窗口图标，彻底消除默认 Java 咖啡杯图标；</li>
+ *   <li>为采用自定义 {@code DialogTitleBarPanel} 的对话框与独立窗口启用同款单层融合标题栏
+ *       （{@link #mergeCustomTitleBar(Window, int)}），杜绝 FlatLaf 标题栏与自定义标题栏双层叠加；</li>
  *   <li>支持深浅主题实时热切换与自定义顶栏背景色的高对比度前景自适应。</li>
  * </ul>
  */
@@ -191,6 +196,50 @@ public final class WindowsWindowUtils {
         rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_HEIGHT, clampTitleBarHeight(titleBarHeight));
         rootPane.revalidate();
         rootPane.repaint();
+    }
+
+    /**
+     * 为采用自定义 {@code DialogTitleBarPanel} 的独立顶层窗口（JDialog / JFrame）启用单层融合标题栏，
+     * 彻底消除 Windows 下「FlatLaf 居中标题栏 + 自定义左对齐标题栏」上下双层叠加的问题。
+     * <p>
+     * 复用主窗口同款的 FlatLaf 3.7 原生 DWM 边框引擎（{@code FlatClientProperties.FULL_WINDOW_CONTENT}）：
+     * <ul>
+     *   <li>内容区延伸至窗口顶端，FlatLaf 标题栏退化为仅含窗口控制按钮的透明浮层，并隐藏重复的原生标题与图标；</li>
+     *   <li>浮层高度与自定义标题栏基准高度一致，由自定义标题栏在同一行内呈现左对齐标题；</li>
+     *   <li>拖拽、双击最大化、右键系统菜单与窗口按钮均由 Win32 原生经 {@code WM_NCHITTEST} 命中测试接管，
+     *       因此自定义标题栏容器在 Windows 下严禁挂载 {@code MouseListener}，否则会被判定为非标题栏区域而无法拖拽；</li>
+     *   <li>窗口按钮右侧须预留 {@link #createWindowButtonsPlaceholder()} 占位，避免与自定义标题栏右侧工具组件重叠。</li>
+     * </ul>
+     * 仅在 Windows 非无头桌面且窗口未去除装饰时生效，macOS / Linux 与无头单测环境零影响。
+     *
+     * @param window        挂载自定义标题栏的顶层窗口
+     * @param titleBarHeight 自定义标题栏基准高度（如 34px）
+     * @return 是否已启用单层融合标题栏
+     */
+    public static boolean mergeCustomTitleBar(Window window, int titleBarHeight) {
+        if (!isWindows() || window == null || GraphicsEnvironment.isHeadless()) {
+            return false;
+        }
+        if (!(window instanceof RootPaneContainer rootPaneContainer) || isUndecoratedWindow(window)) {
+            return false;
+        }
+        JRootPane rootPane = rootPaneContainer.getRootPane();
+        if (rootPane == null) {
+            return false;
+        }
+        rootPane.putClientProperty(FlatClientProperties.USE_WINDOW_DECORATIONS, true);
+        rootPane.putClientProperty(FlatClientProperties.FULL_WINDOW_CONTENT, true);
+        rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE, false);
+        rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON, false);
+        rootPane.putClientProperty(FlatClientProperties.TITLE_BAR_HEIGHT, clampTitleBarHeight(titleBarHeight));
+        return true;
+    }
+
+    private static boolean isUndecoratedWindow(Window window) {
+        if (window instanceof Dialog dialog) {
+            return dialog.isUndecorated();
+        }
+        return window instanceof Frame frame && frame.isUndecorated();
     }
 
     /**

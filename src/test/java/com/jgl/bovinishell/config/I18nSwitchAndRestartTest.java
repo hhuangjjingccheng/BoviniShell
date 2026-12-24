@@ -91,6 +91,10 @@ public class I18nSwitchAndRestartTest {
             return;
         }
         AppLifecycleManager.setExitOnRestart(false);
+        // 记录原始主题：本用例会把主题持久化为 Light，结束时必须原样还原，否则会泄漏到后续依赖默认深色主题的像素断言用例
+        com.jgl.bovinishell.repository.ConfigRepository repo =
+                com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class);
+        String originalTheme = repo.loadConfig().getTheme();
         com.jgl.bovinishell.utils.ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, null);
 
         com.jgl.bovinishell.ui.dialog.SettingsDialog dialog = new com.jgl.bovinishell.ui.dialog.SettingsDialog(null);
@@ -112,16 +116,23 @@ public class I18nSwitchAndRestartTest {
             assertFalse(com.jgl.bovinishell.utils.ThemeUtils.isDark(), "点击应用后当前运行期主题应已实时切换为浅色");
 
             // 验证已持久化至应用配置，确保下次启动同样保持新主题
-            com.jgl.bovinishell.repository.ConfigRepository repo = com.jgl.bovinishell.core.AppContext.getService(com.jgl.bovinishell.repository.ConfigRepository.class);
-            if (repo != null) {
-                AppConfig savedCfg = repo.loadConfig();
-                assertEquals(AppConstants.THEME_LIGHT, savedCfg.getTheme(), "持久化配置中的主题必须更新为 Light");
-            }
+            AppConfig savedCfg = repo.loadConfig();
+            assertEquals(AppConstants.THEME_LIGHT, savedCfg.getTheme(), "持久化配置中的主题必须更新为 Light");
         } finally {
             dialog.dispose();
-            com.jgl.bovinishell.utils.ThemeUtils.switchThemeLive(AppConstants.THEME_DARK, null);
-            com.jgl.bovinishell.utils.ThemeUtils.resetThemeOverride();
+            restoreTheme(repo, originalTheme);
         }
+    }
+
+    /**
+     * 还原运行期主题与持久化配置中的主题（未显式配置主题时按默认 Light 还原），并清除主题覆盖状态。
+     */
+    private static void restoreTheme(com.jgl.bovinishell.repository.ConfigRepository repo, String theme) {
+        AppConfig restored = repo.loadConfig();
+        restored.setTheme(theme != null ? theme : AppConstants.THEME_LIGHT);
+        repo.saveConfig(restored);
+        com.jgl.bovinishell.utils.ThemeUtils.switchThemeLive(restored.getTheme(), restored);
+        com.jgl.bovinishell.utils.ThemeUtils.resetThemeOverride();
     }
 
     @Test

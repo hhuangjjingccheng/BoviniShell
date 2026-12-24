@@ -19,11 +19,13 @@ import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.keyprovider.SimpleGeneratorHostKeyProvider;
 import org.apache.sshd.sftp.server.SftpSubsystemFactory;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -247,11 +249,17 @@ public class SftpDeleteLogicTest {
         readonlyDir.toFile().setWritable(false, false);
 
         // 4. 构建外部保留目录及指向该目录的符号链接 + 失效符号链接
+        //    Windows 默认不具备符号链接创建特权（需管理员权限或开发者模式），不支持时按能力降级为纯目录/文件批量删除
+        boolean symlinksSupported = canCreateSymbolicLinks(tempDir);
         Path externalKeep = Files.createDirectories(sftpRoot.resolve("external_keep"));
         Path externalImportant = Files.writeString(externalKeep.resolve("important.txt"), "do-not-delete", StandardCharsets.UTF_8);
-        Path linkToExternal = Files.createSymbolicLink(workspace.resolve("link_to_external"), externalKeep);
-        Files.createSymbolicLink(dirA.resolve("inner_link_to_external"), externalKeep);
-        Path brokenLink = Files.createSymbolicLink(workspace.resolve("broken_link"), sftpRoot.resolve("nonexistent_target_xyz"));
+        Path linkToExternal = null;
+        Path brokenLink = null;
+        if (symlinksSupported) {
+            linkToExternal = Files.createSymbolicLink(workspace.resolve("link_to_external"), externalKeep);
+            Files.createSymbolicLink(dirA.resolve("inner_link_to_external"), externalKeep);
+            brokenLink = Files.createSymbolicLink(workspace.resolve("broken_link"), sftpRoot.resolve("nonexistent_target_xyz"));
+        }
 
         // 5. 构建普通文件
         Path file1 = Files.writeString(workspace.resolve("f1.txt"), "one", StandardCharsets.UTF_8);
@@ -284,17 +292,19 @@ public class SftpDeleteLogicTest {
             SftpServiceImpl sftpService = new SftpServiceImpl(sshService);
             AtomicInteger progressCalls = new AtomicInteger(0);
 
-            List<String> batchTargets = Arrays.asList(
+            List<String> batchTargets = new ArrayList<>(Arrays.asList(
                     "/workspace/dirA",
                     "/workspace/dirA/sub1/sub2/leaf.txt", // 重叠子路径，应自动裁剪
                     "/workspace/deep",
                     "/workspace/readonly_dir",
                     "/workspace/f1.txt",
                     "/workspace/f2.log",
-                    "/workspace/link_to_external",
-                    "/workspace/broken_link",
                     "/etc" // 系统保护路径，应拦截而不影响其他项删除
-            );
+            ));
+            if (symlinksSupported) {
+                batchTargets.add("/workspace/link_to_external");
+                batchTargets.add("/workspace/broken_link");
+            }
 
             BatchDeleteResult result = sftpService.deleteBatch(batchTargets, new BatchDeleteListener() {
                 @Override
@@ -307,8 +317,9 @@ public class SftpDeleteLogicTest {
             assertNotNull(result);
             assertEquals(0, result.getFailureCount(), "不应出现任何失败项，实际失败: " + result.getFailedPaths());
             assertEquals(1, result.getProtectedCount(), "/etc 应被识别为受保护路径");
-            assertEquals(7, result.getSuccessCount(), "去重裁剪后 7 个有效目标应全部删除成功");
-            assertTrue(progressCalls.get() >= 8);
+            int expectedSuccessCount = symlinksSupported ? 7 : 5;
+            assertEquals(expectedSuccessCount, result.getSuccessCount(), "去重裁剪后 " + expectedSuccessCount + " 个有效目标应全部删除成功");
+            assertTrue(progressCalls.get() >= expectedSuccessCount + 1);
 
             // 验证所有目标均已彻底删除
             assertFalse(Files.exists(dirA));
@@ -316,12 +327,14 @@ public class SftpDeleteLogicTest {
             assertFalse(Files.exists(readonlyDir));
             assertFalse(Files.exists(file1));
             assertFalse(Files.exists(file2));
-            assertFalse(Files.exists(linkToExternal, java.nio.file.LinkOption.NOFOLLOW_LINKS));
-            assertFalse(Files.exists(brokenLink, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+            if (symlinksSupported) {
+                assertFalse(Files.exists(linkToExternal, java.nio.file.LinkOption.NOFOLLOW_LINKS));
+                assertFalse(Files.exists(brokenLink, java.nio.file.LinkOption.NOFOLLOW_LINKS));
 
-            // 关键安全验证：符号链接指向的外部目录与文件必须 100% 完好无损
-            assertTrue(Files.exists(externalKeep), "删除指向外部目录的符号链接绝不能删除外部目标目录");
-            assertTrue(Files.exists(externalImportant), "外部目标目录内的文件必须完好保留");
+                // 关键安全验证：符号链接指向的外部目录与文件必须 100% 完好无损
+                assertTrue(Files.exists(externalKeep), "删除指向外部目录的符号链接绝不能删除外部目标目录");
+                assertTrue(Files.exists(externalImportant), "外部目标目录内的文件必须完好保留");
+            }
         } finally {
             // 恢复只读目录权限以便 JUnit @TempDir 清理
             if (Files.exists(readonlyDir)) {
@@ -341,6 +354,9 @@ public class SftpDeleteLogicTest {
     @Test
     @DisplayName("验证本地批量删除支持混合目录与文件、只读项清理且绝不追踪符号链接删除目标目录")
     void testLocalBatchDeleteSafety(@TempDir Path tempDir) throws Exception {
+        Assumptions.assumeTrue(canCreateSymbolicLinks(tempDir),
+                "当前系统不具备符号链接创建能力（Windows 需管理员权限或开发者模式），跳过符号链接删除安全用例");
+
         Path externalDir = Files.createDirectories(tempDir.resolve("external_dir"));
         Path externalFile = Files.writeString(externalDir.resolve("keep.txt"), "keep", StandardCharsets.UTF_8);
 
@@ -386,5 +402,24 @@ public class SftpDeleteLogicTest {
         assertTrue(item.getSubtitle().contains("/etc"), "通知应列出被拦截的保护路径");
         assertTrue(item.getSubtitle().contains("系统保护路径禁止删除"), "通知应给出清晰的受保护原因");
         assertNotNull(owner);
+    }
+
+    /**
+     * 探测当前系统与临时目录是否具备创建符号链接的能力（Windows 默认需管理员权限或开启开发者模式）。
+     */
+    private static boolean canCreateSymbolicLinks(Path dir) {
+        Path probeLink = dir.resolve("symlink-capability-probe");
+        try {
+            Files.createSymbolicLink(probeLink, dir);
+            return true;
+        } catch (UnsupportedOperationException | IOException | SecurityException e) {
+            return false;
+        } finally {
+            try {
+                Files.deleteIfExists(probeLink);
+            } catch (IOException ignored) {
+                // 探针清理失败不影响能力判定结果，交由 @TempDir 统一清理
+            }
+        }
     }
 }

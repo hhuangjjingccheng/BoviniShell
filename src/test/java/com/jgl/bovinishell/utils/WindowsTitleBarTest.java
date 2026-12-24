@@ -3,10 +3,12 @@ package com.jgl.bovinishell.utils;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.ui.FlatRootPaneUI;
+import com.formdev.flatlaf.ui.FlatTitlePane;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.ui.FarLeftBarPanel;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.TopBarPanel;
+import com.jgl.bovinishell.ui.dialog.DialogTitleBarPanel;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,13 +16,18 @@ import org.junit.jupiter.api.Test;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JRootPane;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Dialog;
+import java.awt.Frame;
 import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsEnvironment;
@@ -389,5 +396,88 @@ class WindowsTitleBarTest {
                 }
             }
         });
+    }
+
+    @Test
+    @DisplayName("验证真实 Windows 桌面环境下挂载自定义 DialogTitleBarPanel 的对话框融合为单层标题栏（不出现双层叠加）")
+    void testDialogCustomTitleBarMergedOnWindowsDesktop() throws Exception {
+        if (!WindowsWindowUtils.isWindows() || GraphicsEnvironment.isHeadless()) {
+            return;
+        }
+        SwingUtilities.invokeAndWait(() -> {
+            ThemeUtils.initLookAndFeel();
+            JDialog dialog = new JDialog((Frame) null, "MergeTest", Dialog.ModalityType.MODELESS);
+            try {
+                dialog.getContentPane().setLayout(new BorderLayout());
+                DialogTitleBarPanel titleBar = new DialogTitleBarPanel(dialog, "MergeTest");
+                JButton trailingBtn = new JButton("Action");
+                titleBar.setTrailingComponent(trailingBtn);
+                dialog.getContentPane().add(titleBar, BorderLayout.NORTH);
+                dialog.getContentPane().add(new JLabel("body"), BorderLayout.CENTER);
+                dialog.addNotify();
+                dialog.setSize(460, 150);
+                dialog.validate();
+
+                JRootPane rootPane = dialog.getRootPane();
+                assertEquals(Boolean.TRUE, rootPane.getClientProperty(FlatClientProperties.FULL_WINDOW_CONTENT),
+                        "Windows 下自定义标题栏对话框应启用 FlatLaf Full Window Content，使内容区延伸至窗口顶端");
+                assertEquals(Boolean.FALSE, rootPane.getClientProperty(FlatClientProperties.TITLE_BAR_SHOW_TITLE),
+                        "Windows 下应隐藏 FlatLaf 原生标题，避免与自定义左对齐标题重复");
+                assertEquals(Boolean.FALSE, rootPane.getClientProperty(FlatClientProperties.TITLE_BAR_SHOW_ICON),
+                        "Windows 下应隐藏 FlatLaf 原生标题图标");
+                assertEquals(DialogTitleBarPanel.DEFAULT_HEIGHT,
+                        rootPane.getClientProperty(FlatClientProperties.TITLE_BAR_HEIGHT),
+                        "FlatLaf 窗口按钮浮层高度应与自定义标题栏基准高度一致");
+                assertEquals(0, titleBar.getMouseListeners().length,
+                        "Windows 融合标题栏由 Win32 原生接管拖拽，自定义标题栏容器不得挂载 MouseListener");
+                assertEquals(0, titleBar.getMouseMotionListeners().length,
+                        "Windows 融合标题栏容器不得挂载 MouseMotionListener，避免遮断 WM_NCHITTEST");
+
+                // 内容区应铺满整个分层窗格（标题栏浮层叠加其上），不再被 FlatLaf 标题栏向下挤压
+                Container contentPane = dialog.getContentPane();
+                assertEquals(0, contentPane.getY(), "Full Window Content 下内容区应从窗口顶端开始");
+                assertEquals(rootPane.getLayeredPane().getHeight(), contentPane.getHeight());
+
+                // FlatLaf 标题栏应收缩为紧贴右边缘的窗口控制按钮浮层，且高度与自定义标题栏一致
+                FlatTitlePane titlePane = (FlatTitlePane) java.util.Arrays.stream(rootPane.getLayeredPane().getComponents())
+                        .filter(FlatTitlePane.class::isInstance)
+                        .findFirst()
+                        .orElseThrow(() -> new AssertionError("未找到 FlatTitlePane 窗口按钮浮层"));
+                assertEquals(0, titlePane.getY());
+                assertEquals(DialogTitleBarPanel.DEFAULT_HEIGHT, titlePane.getHeight());
+                assertEquals(rootPane.getLayeredPane().getWidth() - titlePane.getWidth(), titlePane.getX(),
+                        "窗口控制按钮浮层应紧贴窗口右边缘");
+
+                // 窗口按钮占位应位于右侧工具组件右边（二者同处右侧容器，坐标基准一致），避免关闭按钮遮挡工具组件
+                JComponent placeholder = findWindowButtonsPlaceholder(titleBar);
+                assertNotNull(placeholder, "融合标题栏右侧应挂载窗口控制按钮占位符");
+                Container placeholderParent = placeholder.getParent();
+                Container trailingWrapper = trailingBtn.getParent();
+                assertSame(placeholderParent, trailingWrapper.getParent(), "占位符与工具组件应同处右侧容器");
+                assertTrue(placeholder.getX() >= trailingWrapper.getX() + trailingWrapper.getWidth(),
+                        "窗口按钮占位必须位于工具组件右侧: placeholder=" + placeholder.getBounds()
+                                + ", trailingWrapper=" + trailingWrapper.getBounds());
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            } finally {
+                dialog.dispose();
+            }
+        });
+    }
+
+    private static JComponent findWindowButtonsPlaceholder(Container root) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JComponent jc
+                    && "win".equals(jc.getClientProperty(FlatClientProperties.FULL_WINDOW_CONTENT_BUTTONS_PLACEHOLDER))) {
+                return jc;
+            }
+            if (c instanceof Container child) {
+                JComponent found = findWindowButtonsPlaceholder(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 }

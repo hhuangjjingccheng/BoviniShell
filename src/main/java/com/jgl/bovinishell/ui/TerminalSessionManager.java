@@ -1113,13 +1113,23 @@ public class TerminalSessionManager {
     }
 
     /**
+     * 判断是否允许弹出「未连接服务器」模态提示。
+     * <p>
+     * 无头环境与自动化单测环境一律静默：单测中先前用例创建的 {@code TerminalAreaController} 可能仍订阅全局事件总线，
+     * 非 headless 运行时会弹出模态对话框并让 EDT 陷入嵌套事件循环，污染后续用例。
+     */
+    private static boolean canShowNoServerDialog() {
+        return !GraphicsEnvironment.isHeadless() && !AppConstants.isUnitTestEnvironment();
+    }
+
+    /**
      * 发送命令到当前终端
      */
     public void sendCommandToCurrent(String command) {
         SwingTerminalPanel panel = getCurrentTerminalPanel();
         if (panel != null) {
             panel.sendCommand(command);
-        } else if (!GraphicsEnvironment.isHeadless()) {
+        } else if (canShowNoServerDialog()) {
             JOptionPane.showMessageDialog(terminalTabbedPane,
                     I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
                     I18nUtils.getString(I18nKeys.COMMON_INFO),
@@ -1139,7 +1149,7 @@ public class TerminalSessionManager {
                     tab.getTerminalPanel().sendCommand(command);
                 }
             }
-        } else if (!GraphicsEnvironment.isHeadless()) {
+        } else if (canShowNoServerDialog()) {
             JOptionPane.showMessageDialog(terminalTabbedPane,
                     I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
                     I18nUtils.getString(I18nKeys.COMMON_INFO),
@@ -1176,7 +1186,7 @@ public class TerminalSessionManager {
                 }
             }
         }
-        if (sentCount == 0 && !GraphicsEnvironment.isHeadless()) {
+        if (sentCount == 0 && canShowNoServerDialog()) {
             JOptionPane.showMessageDialog(terminalTabbedPane,
                     I18nUtils.getString(I18nKeys.INDEX_TAB_NO_SERVER_CONNECTED),
                     I18nUtils.getString(I18nKeys.COMMON_INFO),

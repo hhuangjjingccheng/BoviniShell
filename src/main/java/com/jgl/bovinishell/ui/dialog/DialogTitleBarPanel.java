@@ -4,6 +4,7 @@ import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.WindowsWindowUtils;
 
 import javax.swing.*;
 import javax.swing.border.CompoundBorder;
@@ -23,7 +24,9 @@ import java.awt.event.MouseMotionAdapter;
  * 3. 严格几何对称：上下内边距为 0，底边包含 1px 细分割线，内部组件通过 CENTER 对齐锁定在 y = 16.5~17px 中心线，
  *    与底层 macOS 原生红绿灯中心实现数学级垂直对齐；
  * 4. 内置鼠标拖拽窗口移动 (Window Dragging) 引擎，免除各弹窗重复实现；
- * 5. 灵活支持左侧图标、主标题、角标/计数器以及右侧工具栏槽位（如搜索框、快捷按钮）。
+ * 5. 灵活支持左侧图标、主标题、角标/计数器以及右侧工具栏槽位（如搜索框、快捷按钮）；
+ * 6. Windows 下经 {@link WindowsWindowUtils#mergeCustomTitleBar(Window, int)} 与 FlatLaf 窗口控制按钮浮层
+ *    融合为单层标题栏（拖拽由 Win32 原生接管，本容器不挂载 MouseListener），并在右侧预留窗口按钮占位。
  */
 public class DialogTitleBarPanel extends JPanel implements ThemeRefreshable {
 
@@ -38,6 +41,9 @@ public class DialogTitleBarPanel extends JPanel implements ThemeRefreshable {
     private final JLabel titleLabel;
     private final JLabel badgeLabel;
     private JComponent trailingComponent;
+    private JComponent trailingWrapper;
+    private final boolean mergedTitleBar;
+    private JPanel eastContainer;
 
     /**
      * 构造标准对话框标题栏。
@@ -112,8 +118,19 @@ public class DialogTitleBarPanel extends JPanel implements ThemeRefreshable {
 
         add(centerWrapper, BorderLayout.WEST);
 
-        // 注册通用窗口拖拽手势
-        initWindowDragging();
+        // Windows：将自定义标题栏与 FlatLaf 窗口控制按钮浮层融合为单层标题栏，并在右侧预留窗口按钮占位
+        mergedTitleBar = WindowsWindowUtils.mergeCustomTitleBar(hostWindow, DEFAULT_HEIGHT);
+        if (mergedTitleBar) {
+            eastContainer = new JPanel(new BorderLayout());
+            eastContainer.setOpaque(false);
+            eastContainer.add(WindowsWindowUtils.createWindowButtonsPlaceholder(), BorderLayout.EAST);
+            add(eastContainer, BorderLayout.EAST);
+        }
+
+        // 注册通用窗口拖拽手势（Windows 融合标题栏由 Win32 原生接管拖拽，容器挂载 MouseListener 会遮断 WM_NCHITTEST 导致无法拖动）
+        if (!mergedTitleBar) {
+            initWindowDragging();
+        }
     }
 
     @Override
@@ -233,20 +250,29 @@ public class DialogTitleBarPanel extends JPanel implements ThemeRefreshable {
      * 在顶栏右侧设置自定义工具组件（如搜索框、动作按钮组）。
      */
     public void setTrailingComponent(JComponent component) {
-        if (this.trailingComponent != null) {
-            remove(this.trailingComponent);
+        if (trailingWrapper != null) {
+            Container wrapperParent = trailingWrapper.getParent();
+            if (wrapperParent != null) {
+                wrapperParent.remove(trailingWrapper);
+            }
+            trailingWrapper = null;
         }
         this.trailingComponent = component;
         if (component != null) {
             // 右侧也包装在 GridBagLayout 居中对齐
-            JPanel eastWrapper = new JPanel(new GridBagLayout());
-            eastWrapper.setOpaque(false);
+            trailingWrapper = new JPanel(new GridBagLayout());
+            trailingWrapper.setOpaque(false);
             GridBagConstraints gbc = new GridBagConstraints();
             gbc.gridx = 0;
             gbc.gridy = 0;
             gbc.anchor = GridBagConstraints.EAST;
-            eastWrapper.add(component, gbc);
-            add(eastWrapper, BorderLayout.EAST);
+            trailingWrapper.add(component, gbc);
+            if (eastContainer != null) {
+                // Windows 融合标题栏：工具组件位于窗口按钮占位左侧，避免被关闭按钮浮层遮挡
+                eastContainer.add(trailingWrapper, BorderLayout.CENTER);
+            } else {
+                add(trailingWrapper, BorderLayout.EAST);
+            }
         }
         revalidate();
         repaint();
