@@ -179,7 +179,7 @@ class IconColorCustomizationTest {
 
                 IconColorSettingsSection section = dialog.getIconColorSettingsSection();
                 assertNotNull(section, "外观面板必须挂载 IconColorSettingsSection");
-                assertEquals(62, section.getTotalDistinctIconTileCount());
+                assertEquals(64, section.getTotalDistinctIconTileCount());
                 assertFalse(dialog.hasUnsavedChangesForCard("card_appearance"), "初始打开设置页不应标记为未保存");
 
                 section.setGlobalIconColorHex("#3574F0", true);

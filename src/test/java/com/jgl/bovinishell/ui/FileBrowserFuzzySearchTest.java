@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -95,7 +96,18 @@ class FileBrowserFuzzySearchTest {
         });
 
         LocalFileBrowserWidget widget = widgetRef.get();
-        waitUntil(() -> widget.getFileTable().getRowCount() >= 7, 3000);
+        waitUntil(() -> {
+            JTable t = widget.getFileTable();
+            if (t.getRowCount() < 7) {
+                return false;
+            }
+            for (int r = 0; r < t.getRowCount(); r++) {
+                if ("docker-compose.yml".equals(t.getValueAt(r, 0))) {
+                    return true;
+                }
+            }
+            return false;
+        }, 3000);
 
         SwingUtilities.invokeAndWait(() -> {
             JTable table = widget.getFileTable();
@@ -152,10 +164,14 @@ class FileBrowserFuzzySearchTest {
             widget.loadDirectory(tempDir.resolve("sub_folder").toFile());
         });
 
+        // 注意：切换目录前旧过滤结果恰好也是 2 行（.codex / .codebuddy），且 clearSilentlyOnDirectoryChange 同步清除了过滤标记，
+        // 因此必须同时等待异步目录加载完成（首行恢复为 ".."），避免在后台 IO 尚未回调 EDT 前误读旧表格数据导致偶发抖动。
         waitUntil(() -> !widget.getNameSearchController().isFilterActive()
-                && widget.getFileTable().getRowCount() == 2, 3000);
+                && widget.getFileTable().getRowCount() == 2
+                && "..".equals(widget.getFileTable().getValueAt(0, 0)), 3000);
         SwingUtilities.invokeAndWait(() -> {
             assertFalse(widget.getNameSearchController().isFilterActive(), "切换目录后应自动清空旧的模糊搜索条件");
+            assertEquals("..", widget.getFileTable().getValueAt(0, 0));
             assertEquals("inner.txt", widget.getFileTable().getValueAt(1, 0));
         });
     }
@@ -239,7 +255,7 @@ class FileBrowserFuzzySearchTest {
         return item;
     }
 
-    private static void waitUntil(java.util.function.BooleanSupplier condition, long timeoutMs) throws Exception {
+    private static void waitUntil(BooleanSupplier condition, long timeoutMs) throws Exception {
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
             boolean[] ok = {false};
