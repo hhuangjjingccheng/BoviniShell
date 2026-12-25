@@ -14,6 +14,7 @@ import java.awt.*;
  */
 public class RoundedCardPanel extends JPanel {
     private int arc = ThemeUtils.getCardArc(); // 默认主区域标准圆角弧度 (12px)
+    private boolean cardChromeEnabled = true;
 
     public RoundedCardPanel(LayoutManager layout) {
         super(layout);
@@ -34,8 +35,23 @@ public class RoundedCardPanel extends JPanel {
         repaint();
     }
 
+    public boolean isCardChromeEnabled() {
+        return cardChromeEnabled;
+    }
+
+    /**
+     * 控制是否绘制外层圆角卡片背景与裁剪框（被外层统一 {@link RoundedCardPanel} 组合嵌套时可关闭以杜绝双重叠底）。
+     */
+    public void setCardChromeEnabled(boolean cardChromeEnabled) {
+        this.cardChromeEnabled = cardChromeEnabled;
+        repaint();
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
+        if (!cardChromeEnabled) {
+            return;
+        }
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             ThemeUtils.paintFloatingCard(g2, getWidth(), getHeight(), arc, ThemeUtils.isDark());
@@ -71,6 +87,10 @@ public class RoundedCardPanel extends JPanel {
 
     @Override
     protected void paintChildren(Graphics g) {
+        if (!cardChromeEnabled) {
+            super.paintChildren(g);
+            return;
+        }
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             int w = getWidth();

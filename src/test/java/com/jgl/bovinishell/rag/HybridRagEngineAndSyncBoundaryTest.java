@@ -11,6 +11,7 @@ import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.rag.index.MmapQuantizedVectorStore;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
+import com.jgl.bovinishell.rag.model.RagSourceType;
 import com.jgl.bovinishell.repository.impl.JsonCommandRepository;
 import com.jgl.bovinishell.repository.impl.JsonHistoryRepository;
 import com.jgl.bovinishell.repository.impl.JsonKeyRepository;
@@ -189,36 +190,45 @@ class HybridRagEngineAndSyncBoundaryTest {
     }
 
     @Test
-    @DisplayName("4. 验证运维知识库 (RAG) 与自动化运维剧本 (Playbook) 完全隔离，互不干涉")
-    void testRagCompletelyIsolatedFromPlaybooks() {
-        Path isolatedDir = tempDir.resolve("rag-playbook-isolation");
-        JsonPlaybookRepository playbookRepo = new JsonPlaybookRepository(isolatedDir.toString());
-        Playbook customPlaybook = new Playbook("UNIQUE_PLAYBOOK_CANARY_9981", "仅属于自动化运维剧本的独占测试项");
-        customPlaybook.getSteps().add(new PlaybookStep("独占步骤", "echo PLAYBOOK_ONLY_TOKEN_7741", "", ""));
+    @DisplayName("4. 验证运维知识库 (RAG) 统一索引自动化运维剧本 (PLAYBOOK) 且保持 playbooks.json 持久化边界独立")
+    void testRagUnifiesPlaybookIndexingAndPreservesStorageBoundary() {
+        Path unifiedDir = tempDir.resolve("rag-playbook-unified");
+        JsonPlaybookRepository playbookRepo = new JsonPlaybookRepository(unifiedDir.toString());
+        Playbook customPlaybook = new Playbook("UNIQUE_PLAYBOOK_CANARY_9981", "统一工作台自动化剧本索引验证");
+        customPlaybook.getSteps().add(new PlaybookStep("巡检步骤", "echo PLAYBOOK_ONLY_TOKEN_7741", "", ""));
         playbookRepo.save(customPlaybook);
         assertTrue(playbookRepo.getAll().size() >= 4, "Playbook 仓储应独立正常保存内置与自定义剧本");
 
-        try (HybridRagQueryEngine engine = new HybridRagQueryEngine(isolatedDir)) {
+        try (HybridRagQueryEngine engine = new HybridRagQueryEngine(unifiedDir, playbookRepo)) {
             int chunks = engine.rebuildIndex();
-            assertTrue(chunks > 0, "运维知识库应正常索引内置 SRE Runbook");
+            assertTrue(chunks > 0, "运维知识库应正常索引内置 SRE Runbook 与自动化剧本");
 
-            List<RagSearchHit> canaryHits = engine.search("UNIQUE_PLAYBOOK_CANARY_9981 PLAYBOOK_ONLY_TOKEN_7741", 10);
-            assertTrue(canaryHits.stream().noneMatch(h ->
-                            h.chunk().title().contains("UNIQUE_PLAYBOOK_CANARY_9981")
-                                    || h.chunk().content().contains("PLAYBOOK_ONLY_TOKEN_7741")),
-                    "运维知识库绝不能摄取或召回自定义自动化运维剧本");
+            List<RagSearchHit> canaryHits = engine.search(
+                    "UNIQUE_PLAYBOOK_CANARY_9981 PLAYBOOK_ONLY_TOKEN_7741",
+                    Set.of(),
+                    Set.of(RagSourceType.PLAYBOOK),
+                    10
+            );
+            assertFalse(canaryHits.isEmpty(), "统一检索应能命中自定义自动化运维剧本");
+            RagSearchHit hit = canaryHits.get(0);
+            assertEquals(RagSourceType.PLAYBOOK, hit.chunk().sourceType());
+            assertEquals("playbook:" + customPlaybook.getId(), hit.chunk().docId());
+            assertEquals(customPlaybook.getId(), hit.chunk().sourcePath());
 
-            List<RagSearchHit> builtInPlaybookHits = engine.search("自动化运维剧本 Linux 服务器基准健康巡检 TOP_PROC_COUNT", 15);
-            assertTrue(builtInPlaybookHits.stream().noneMatch(h ->
-                            h.chunk().title().contains("自动化运维剧本")
-                                    || h.chunk().headingPath().contains("自动化运维剧本")
-                                    || h.chunk().docId().startsWith("playbook:")),
-                    "运维知识库绝不能包含任何自动化运维剧本条目");
+            // 按 RUNBOOK 类型过滤时不应混入 PLAYBOOK 条目
+            List<RagSearchHit> runbookOnly = engine.search(
+                    "UNIQUE_PLAYBOOK_CANARY_9981 PLAYBOOK_ONLY_TOKEN_7741",
+                    Set.of(),
+                    Set.of(RagSourceType.RUNBOOK),
+                    10
+            );
+            assertTrue(runbookOnly.stream().noneMatch(h -> h.chunk().sourceType() == RagSourceType.PLAYBOOK),
+                    "按 RUNBOOK 过滤时不应返回 PLAYBOOK 类型命中");
         }
 
-        // 验证 RAG 操作未影响 Playbook 仓储数据
+        // 验证 RAG 重建索引绝不篡改 playbooks.json 源数据
         assertTrue(playbookRepo.getAll().stream().anyMatch(pb -> "UNIQUE_PLAYBOOK_CANARY_9981".equals(pb.getName())),
-                "运维知识库重建索引不得影响自动化运维剧本数据");
+                "运维知识库重建索引不得破坏自动化运维剧本持久化数据");
     }
 
     private static SyncSnapshotAssembler createAssembler(Path dir) {

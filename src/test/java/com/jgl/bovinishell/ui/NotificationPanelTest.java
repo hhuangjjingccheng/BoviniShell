@@ -19,12 +19,15 @@ import org.junit.jupiter.api.io.TempDir;
 import com.jgl.bovinishell.utils.ThemeUtils;
 
 import javax.swing.*;
+import javax.swing.text.DefaultCaret;
 import java.awt.*;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class NotificationPanelTest {
 
@@ -200,6 +203,45 @@ public class NotificationPanelTest {
         Graphics2D g2 = img.createGraphics();
         panel.paint(g2);
         g2.dispose();
+    }
+
+    @Test
+    void testNotificationContentIsSelectableAndCopyable() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            NotificationPanel panel = new NotificationPanel();
+            NotificationItem item = new NotificationItem(
+                    "Git 推送失败",
+                    "Git Commit 失败: On branch main",
+                    "2026/12/25 16:07",
+                    null, null,
+                    NotificationItem.NotificationType.ERROR
+            );
+            panel.addNotification(item);
+
+            JScrollPane scroll = (JScrollPane) panel.getComponent(1);
+            JPanel listPanel = (JPanel) scroll.getViewport().getView();
+            JPanel card = (JPanel) listPanel.getComponent(0);
+            JPanel content = (JPanel) ((BorderLayout) card.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            JPanel titleRow = (JPanel) content.getComponent(0);
+            JTextArea titleArea = (JTextArea) ((BorderLayout) titleRow.getLayout()).getLayoutComponent(BorderLayout.CENTER);
+            JTextArea subArea = (JTextArea) content.getComponent(2);
+
+            for (JTextArea area : new JTextArea[]{titleArea, subArea}) {
+                assertFalse(area.isEditable(), "通知文本必须保持只读");
+                assertTrue(area.isFocusable(), "通知文本必须可聚焦以支持划词选中与 Cmd+C / Ctrl+C 复制");
+                assertNotNull(area.getComponentPopupMenu(), "通知文本应挂载右键复制/全选菜单");
+                assertTrue(area.getComponentPopupMenu().getComponentCount() >= 2, "右键菜单应包含复制与全选操作");
+                if (area.getCaret() instanceof DefaultCaret caret) {
+                    assertEquals(DefaultCaret.NEVER_UPDATE, caret.getUpdatePolicy(),
+                            "只读通知文本应关闭自动滚底策略，避免长内容导致列表跳转");
+                }
+            }
+
+            subArea.select(0, 10);
+            assertEquals("Git Commit", subArea.getSelectedText(), "通知正文应支持精确划词选中");
+            assertEquals("Git 推送失败\nGit Commit 失败: On branch main",
+                    NotificationPanel.formatNotificationCopyText(item));
+        });
     }
 
     private void dump(Component c, int indent) {

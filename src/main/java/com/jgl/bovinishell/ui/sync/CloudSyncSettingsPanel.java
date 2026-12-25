@@ -1493,18 +1493,19 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
             }
 
             setButtonsBusy(true);
+            String commitSummary = decision.commitMessage();
             if (decision.action() == GitCommitDialog.Action.COMMIT_ONLY) {
-                service.commitLocallyAsync(decision.commitMessage())
+                service.commitLocallyAsync(commitSummary)
                         .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
                             setButtonsBusy(false);
-                            handleSyncResultToast(res, ex);
+                            handleSyncResultToast(withCommitSummaryIfSuccess(res, false, commitSummary), ex);
                         }));
             } else {
-                service.pushNowAsync(true, decision.commitMessage())
+                service.pushNowAsync(true, commitSummary)
                         .whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
                             setButtonsBusy(false);
                             reloadGistIdFromConfig();
-                            handleSyncResultToast(res, ex);
+                            handleSyncResultToast(withCommitSummaryIfSuccess(res, true, commitSummary), ex);
                         }));
             }
             return;
@@ -1567,6 +1568,14 @@ public class CloudSyncSettingsPanel extends JPanel implements Scrollable {
                 }
             }
         });
+    }
+
+    private static SyncResult withCommitSummaryIfSuccess(SyncResult res, boolean pushed, String commitMessage) {
+        if (res == null || !res.success()) {
+            return res;
+        }
+        String formatted = CloudSyncSidePanel.formatCommitSuccessMessage(pushed, commitMessage);
+        return SyncResult.ok(res.actionType(), res.revision(), res.updatedCategories(), res.recordCounts(), formatted);
     }
 
     private void handleSyncResultToast(SyncResult res, Throwable ex) {

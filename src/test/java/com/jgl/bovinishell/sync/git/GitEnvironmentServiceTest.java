@@ -159,4 +159,55 @@ public class GitEnvironmentServiceTest {
         assertTrue(coAligned.isSuccess(), "存在 origin/main 时检出 main 应自动对齐远端分支: " + coAligned.getMergedOutput());
         assertTrue(gitService.hasLocalBranchRef(gitPath, freshLocal, "main"), "对齐后本地 refs/heads/main 必须真实存在");
     }
+
+    @Test
+    @DisplayName("回归测试：中文文件名（如 runbooks/linux-服务器基准健康巡检.md）在全平台扫描与 commitSelectedFiles 不得出现八进制转义或提交失败")
+    void testUnicodeChineseFilePathsScanAndCommitSelectedFiles() throws Exception {
+        String quotedEscaped = "\"runbooks/linux-\\346\\234\\215\\345\\212\\241\\345\\231\\250\\345\\237\\272\\345\\207\\206\\345\\201\\245\\345\\272\\267\\345\\267\\241\\346\\243\\200.md\"";
+        assertEquals("runbooks/linux-服务器基准健康巡检.md",
+                GitEnvironmentService.unescapeGitQuotedPath(quotedEscaped),
+                "必须正确解码 Git 八进制 UTF-8 路径转义");
+
+        String gitPath = gitService.detectGitExecutable(null);
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        File repoDir = tempDir.resolve("unicode-commit-repo").toFile();
+        gitService.ensureRepository(gitPath, repoDir, null, "main");
+
+        // 首次提交基础配置文件
+        Files.writeString(repoDir.toPath().resolve("sessions.json"), "[]\n");
+        Files.writeString(repoDir.toPath().resolve("playbooks.json"), "[]\n");
+        gitService.commitSelectedFiles(gitPath, repoDir, List.of("sessions.json", "playbooks.json"),
+                "chore(sync): init", "Tester", "tester@example.com", false);
+
+        // 修改已有 JSON 并新增中文 Runbook 文件
+        Files.writeString(repoDir.toPath().resolve("sessions.json"), "[{\"name\":\"prod\"}]\n");
+        Files.writeString(repoDir.toPath().resolve("playbooks.json"), "[{\"name\":\"巡检\"}]\n");
+        Path runbooksDir = repoDir.toPath().resolve("runbooks");
+        Files.createDirectories(runbooksDir);
+        String chineseRelPath = "runbooks/linux-服务器基准健康巡检.md";
+        Files.writeString(repoDir.toPath().resolve(chineseRelPath), "# Linux 服务器基准健康巡检\n\nuptime\n");
+
+        List<GitEnvironmentService.GitFileChange> changes = gitService.getWorkingTreeChanges(gitPath, repoDir);
+        List<String> paths = changes.stream().map(GitEnvironmentService.GitFileChange::relativePath).toList();
+        assertTrue(paths.contains("sessions.json"), "应扫描到 sessions.json");
+        assertTrue(paths.contains("playbooks.json"), "应扫描到 playbooks.json");
+        assertTrue(paths.contains(chineseRelPath), "应直接扫描出真实中文路径而非八进制转义串，实际: " + paths);
+
+        // 勾选全部变更文件执行精准提交（复现原报错场景）
+        String sha = gitService.commitSelectedFiles(
+                gitPath, repoDir, paths,
+                "feat(runbooks): export chinese runbook",
+                "Tester", "tester@example.com", false);
+        assertNotNull(sha);
+        assertEquals(40, sha.length(), "含中文路径的精准提交应成功生成 40 位 SHA");
+        assertTrue(gitService.getWorkingTreeChanges(gitPath, repoDir).isEmpty(), "提交后工作区应完全干净");
+
+        // 验证提交详情文件列表同样能正确解析中文路径
+        List<GitEnvironmentService.GitFileChange> committedFiles = gitService.getCommitChangedFiles(gitPath, repoDir, sha);
+        assertTrue(committedFiles.stream().anyMatch(f -> chineseRelPath.equals(f.relativePath())),
+                "Commit 详情中的中文文件名不应被八进制转义");
+    }
 }

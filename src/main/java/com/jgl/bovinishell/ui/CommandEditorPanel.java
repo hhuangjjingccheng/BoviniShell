@@ -21,6 +21,7 @@ import com.jgl.bovinishell.repository.CommandRepository;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.components.BroadcastTargetMenuFactory;
 import com.jgl.bovinishell.ui.components.DropdownSelectButton;
+import com.jgl.bovinishell.ui.dialog.QuickPromptDialog;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.ui.components.WrapLayout;
@@ -907,8 +908,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
         JMenuItem renameItem = new JMenuItem(I18nUtils.getString(I18nKeys.COMMON_RENAME) + "...");
         renameItem.setIcon(AppIcons.EDIT.get(AppIcons.SIZE_SMALL));
         renameItem.addActionListener(e -> {
-            String newName = JOptionPane.showInputDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME), item.getName());
+            String newName = QuickPromptDialog.showTextInput(mainWindow,
+                    I18nUtils.getString(I18nKeys.COMMON_RENAME),
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+                    item.getName());
             if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(item.getName())) {
                 CommandRepository repo = getRepository();
                 if (repo != null) {
@@ -928,10 +931,11 @@ public class CommandEditorPanel extends RoundedCardPanel {
             CommandRepository repo = getRepository();
             if (repo == null) return;
             List<String> categories = repo.getCategoryNames();
-            String chosen = (String) JOptionPane.showInputDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.CMDEDITOR_TOOLTIP_SWITCH_CATEGORY),
+            String chosen = QuickPromptDialog.showSelection(mainWindow,
                     I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY_TITLE),
-                    JOptionPane.QUESTION_MESSAGE, null, categories.toArray(), currentCategory);
+                    null,
+                    categories,
+                    currentCategory);
             if (chosen != null && !chosen.trim().isEmpty() && !chosen.trim().equals(currentCategory)) {
                 repo.deleteCommand(currentCategory, item.getName());
                 repo.saveOrUpdateCommand(chosen.trim(), item);
@@ -1017,10 +1021,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
      * 新建命令对话框
      */
     private void createNewCommandDialog() {
-        String name = JOptionPane.showInputDialog(mainWindow,
-                I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+        String name = QuickPromptDialog.showTextInput(mainWindow,
                 I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
-                JOptionPane.PLAIN_MESSAGE);
+                I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+                "");
         if (name != null && !name.trim().isEmpty()) {
             CommandItem newItem = new CommandItem(name.trim(), "", true);
             CommandRepository repo = getRepository();
@@ -1037,10 +1041,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
      * 新建分类对话框
      */
     private void createNewCategoryDialog() {
-        String name = JOptionPane.showInputDialog(mainWindow,
-                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+        String name = QuickPromptDialog.showTextInput(mainWindow,
                 I18nUtils.getString(I18nKeys.TOPBAR_TITLE_NEW_CATEGORY),
-                JOptionPane.PLAIN_MESSAGE);
+                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+                "");
         if (name != null && !name.trim().isEmpty()) {
             CommandRepository repo = getRepository();
             if (repo != null) {
@@ -1057,8 +1061,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
      * 重命名分类对话框
      */
     private void renameCurrentCategoryDialog() {
-        String newName = JOptionPane.showInputDialog(mainWindow,
-                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY), currentCategory);
+        String newName = QuickPromptDialog.showTextInput(mainWindow,
+                I18nUtils.getString(I18nKeys.CMDEDITOR_RENAME_CATEGORY_TITLE),
+                I18nUtils.getString(I18nKeys.TOPBAR_PROMPT_NEW_CATEGORY),
+                currentCategory);
         if (newName != null && !newName.trim().isEmpty() && !newName.trim().equals(currentCategory)) {
             CommandRepository repo = getRepository();
             if (repo != null) {
@@ -1105,10 +1111,10 @@ public class CommandEditorPanel extends RoundedCardPanel {
             ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_SAVE));
             renderBadges();
         } else {
-            String name = JOptionPane.showInputDialog(mainWindow,
-                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+            String name = QuickPromptDialog.showTextInput(mainWindow,
                     I18nUtils.getString(I18nKeys.CMDEDITOR_NEW_SCRIPT_TITLE),
-                    JOptionPane.PLAIN_MESSAGE);
+                    I18nUtils.getString(I18nKeys.CMDEDITOR_PROMPT_SCRIPT_NAME),
+                    "");
             if (name != null && !name.trim().isEmpty()) {
                 CommandItem newItem = new CommandItem(name.trim(), content, appendCR);
                 if (repo != null) {

@@ -12,6 +12,10 @@ import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
 import com.jgl.bovinishell.model.CommandCategory;
 import com.jgl.bovinishell.model.CommandItem;
 import com.jgl.bovinishell.model.ScriptItem;
+import com.jgl.bovinishell.playbook.JsonPlaybookRepository;
+import com.jgl.bovinishell.playbook.Playbook;
+import com.jgl.bovinishell.playbook.PlaybookRepository;
+import com.jgl.bovinishell.playbook.PlaybookStep;
 import com.jgl.bovinishell.rag.embedding.EmbeddingProvider;
 import com.jgl.bovinishell.rag.embedding.HttpApiEmbeddingProvider;
 import com.jgl.bovinishell.rag.ingest.DefaultRunbookSeeder;
@@ -64,6 +68,7 @@ public class HybridRagQueryEngine implements AutoCloseable {
     private final ConfigRepository configRepository;
     private final ScriptRepository scriptRepository;
     private final CommandRepository commandRepository;
+    private final PlaybookRepository playbookRepository;
 
     private final ReentrantReadWriteLock indexLock = new ReentrantReadWriteLock();
     private final SreBm25InvertedIndex bm25Index = new SreBm25InvertedIndex();
@@ -80,7 +85,8 @@ public class HybridRagQueryEngine implements AutoCloseable {
             @Named("app.data.dir") String baseDir,
             ConfigRepository configRepository,
             ScriptRepository scriptRepository,
-            CommandRepository commandRepository
+            CommandRepository commandRepository,
+            PlaybookRepository playbookRepository
     ) {
         String effectiveBase = (baseDir != null && !baseDir.isBlank()) ? baseDir : AppConstants.APP_DATA_DIR;
         this.baseDirPath = Path.of(effectiveBase).toAbsolutePath().normalize();
@@ -89,12 +95,18 @@ public class HybridRagQueryEngine implements AutoCloseable {
         this.configRepository = configRepository;
         this.scriptRepository = scriptRepository;
         this.commandRepository = commandRepository;
+        this.playbookRepository = playbookRepository;
         this.embeddingProvider = new HttpApiEmbeddingProvider(this::resolveRagConfig);
     }
 
     public HybridRagQueryEngine(Path customBaseDir) {
         this(customBaseDir != null ? customBaseDir.toString() : AppConstants.APP_DATA_DIR,
-                null, null, null);
+                null, null, null, null);
+    }
+
+    public HybridRagQueryEngine(Path customBaseDir, PlaybookRepository playbookRepository) {
+        this(customBaseDir != null ? customBaseDir.toString() : AppConstants.APP_DATA_DIR,
+                null, null, null, playbookRepository);
     }
 
     public void setEmbeddingProviderForTesting(EmbeddingProvider customProvider) {
@@ -213,8 +225,11 @@ public class HybridRagQueryEngine implements AutoCloseable {
                 }
             }
 
-            // 2. 摄取运维脚本库与快捷命令库（与自动化运维剧本 Playbook 完全隔离，互不干涉）
+            // 2. 摄取运维脚本库与快捷命令库
             docCounter += ingestSavedScriptsAndCommands();
+
+            // 3. 摄取自动化运维剧本 (Playbook)，打通「查知识 -> 跑剧本」统一检索与 AI 诊断推荐闭环
+            docCounter += ingestPlaybooks();
 
             this.indexedDocCount = docCounter;
             log.info("Hybrid Local RAG index ready: {} chunks across {} sources (off-heap vectors.mmap={}KB)",
@@ -279,6 +294,89 @@ public class HybridRagQueryEngine implements AutoCloseable {
         return count;
     }
 
+    private int ingestPlaybooks() {
+        int count = 0;
+        PlaybookRepository repo = resolvePlaybookRepositoryForRead();
+        if (repo == null) {
+            return 0;
+        }
+        try {
+            List<Playbook> playbooks = repo.getAll();
+            if (playbooks == null || playbooks.isEmpty()) {
+                return 0;
+            }
+            for (Playbook pb : playbooks) {
+                if (pb == null || pb.getName().isBlank()) {
+                    continue;
+                }
+                String safeName = McpSecretRedactor.redact(pb.getName().strip());
+                String safeDesc = McpSecretRedactor.redact(pb.getDescription().strip());
+                StringBuilder body = new StringBuilder();
+                if (!safeDesc.isEmpty()) {
+                    body.append(safeDesc).append('\n');
+                }
+                String firstCmd = "";
+                List<PlaybookStep> steps = pb.getSteps();
+                for (int i = 0; i < steps.size(); i++) {
+                    PlaybookStep step = steps.get(i);
+                    if (step == null) {
+                        continue;
+                    }
+                    String stepName = McpSecretRedactor.redact(step.getName().strip());
+                    String stepCmd = McpSecretRedactor.redact(step.getCommand().strip());
+                    if (firstCmd.isEmpty() && !stepCmd.isEmpty()) {
+                        firstCmd = stepCmd;
+                    }
+                    body.append(i + 1).append(". ").append(stepName);
+                    if (!stepCmd.isEmpty()) {
+                        body.append(": `").append(stepCmd.replace('\n', ' ')).append('`');
+                    }
+                    body.append('\n');
+                }
+                if (!pb.getVariables().isEmpty()) {
+                    body.append("Variables: ").append(String.join(", ", pb.getVariables().keySet())).append('\n');
+                }
+
+                String content = body.toString().strip();
+                if (content.isEmpty()) {
+                    content = safeName;
+                }
+                String docId = "playbook:" + pb.getId();
+                String headingPath = safeName + " (" + steps.size() + " steps)";
+                KnowledgeChunk chunk = new KnowledgeChunk(
+                        docId + "#0",
+                        docId,
+                        RagSourceType.PLAYBOOK,
+                        safeName,
+                        headingPath,
+                        content,
+                        firstCmd,
+                        pb.getId(),
+                        1,
+                        Math.max(1, steps.size()),
+                        List.of("playbook", "automation"),
+                        pb.getUpdatedAt() > 0 ? pb.getUpdatedAt() : System.currentTimeMillis()
+                );
+                indexChunksInternal(List.of(chunk));
+                count++;
+            }
+        } catch (Exception e) {
+            log.trace("Skipped indexing PlaybookRepository: {}", e.getMessage());
+        }
+        return count;
+    }
+
+    private PlaybookRepository resolvePlaybookRepositoryForRead() {
+        if (playbookRepository != null) {
+            return playbookRepository;
+        }
+        Path playbooksFile = baseDirPath.resolve(AppConstants.PLAYBOOKS_FILENAME);
+        if (Files.isRegularFile(playbooksFile)) {
+            return new JsonPlaybookRepository(baseDirPath.toString());
+        }
+        return null;
+    }
+
     private void indexChunksInternal(List<KnowledgeChunk> chunks) throws IOException {
         for (KnowledgeChunk chunk : chunks) {
             int ordinal = chunkRegistry.size();
@@ -299,11 +397,25 @@ public class HybridRagQueryEngine implements AutoCloseable {
      * @return 按融合得分降序排列的命中列表
      */
     public List<RagSearchHit> search(String query, Set<String> contextTags, int topK) {
+        return search(query, contextTags, null, topK);
+    }
+
+    /**
+     * 支持按来源类型集合（{@link RagSourceType}）过滤的双路混合检索。
+     *
+     * @param query        自然语言提问或原始报错行
+     * @param contextTags  当前终端会话关联的环境/主机标签（可为空）
+     * @param allowedTypes 允许返回的来源类型集合（为空或 null 表示全部来源）
+     * @param topK         最大返回命中数
+     * @return 按融合得分降序排列的命中列表
+     */
+    public List<RagSearchHit> search(String query, Set<String> contextTags, Set<RagSourceType> allowedTypes, int topK) {
         if (query == null || query.isBlank() || closed.get()) {
             return List.of();
         }
         ensureInitialized();
         int limit = Math.clamp(topK > 0 ? topK : AppConstants.DEFAULT_RAG_TOP_K, 1, 20);
+        boolean filterByType = allowedTypes != null && !allowedTypes.isEmpty();
 
         indexLock.readLock().lock();
         try {
@@ -321,6 +433,10 @@ public class HybridRagQueryEngine implements AutoCloseable {
 
             List<RagSearchHit> candidates = new ArrayList<>();
             for (int i = 0; i < total; i++) {
+                KnowledgeChunk chunk = chunkRegistry.get(i);
+                if (filterByType && !allowedTypes.contains(chunk.sourceType())) {
+                    continue;
+                }
                 Integer rLex = bm25Rank.get(i);
                 Integer rVec = vecRank.get(i);
                 if (rLex == null && rVec == null) {
@@ -334,7 +450,6 @@ public class HybridRagQueryEngine implements AutoCloseable {
                     rrf += 0.95 / (RRF_K + rVec);
                 }
 
-                KnowledgeChunk chunk = chunkRegistry.get(i);
                 // 包含可执行排障命令的应急处置切片在同一手册内优先于纯现象描述段落
                 if (!chunk.suggestedCommand().isEmpty()) {
                     rrf += 0.0025;
@@ -355,6 +470,35 @@ public class HybridRagQueryEngine implements AutoCloseable {
 
             candidates.sort(Comparator.comparingDouble(RagSearchHit::finalScore).reversed());
             return candidates.size() <= limit ? candidates : new ArrayList<>(candidates.subList(0, limit));
+        } finally {
+            indexLock.readLock().unlock();
+        }
+    }
+
+    /**
+     * 按来源类型浏览已索引切片（用于搜索框为空时按「全部 / 知识 / 剧本 / 脚本」筛选快速展示）。
+     */
+    public List<RagSearchHit> listBySourceTypes(Set<RagSourceType> allowedTypes, int limit) {
+        if (closed.get()) {
+            return List.of();
+        }
+        ensureInitialized();
+        int max = Math.clamp(limit > 0 ? limit : 12, 1, 50);
+        boolean filterByType = allowedTypes != null && !allowedTypes.isEmpty();
+
+        indexLock.readLock().lock();
+        try {
+            List<RagSearchHit> out = new ArrayList<>();
+            for (KnowledgeChunk chunk : chunkRegistry) {
+                if (filterByType && !allowedTypes.contains(chunk.sourceType())) {
+                    continue;
+                }
+                out.add(new RagSearchHit(chunk, 1.0, 0.0, 0.0, buildCompactSnippet(chunk.content())));
+                if (out.size() >= max) {
+                    break;
+                }
+            }
+            return out;
         } finally {
             indexLock.readLock().unlock();
         }

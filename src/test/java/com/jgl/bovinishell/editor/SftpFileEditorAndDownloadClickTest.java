@@ -1,14 +1,24 @@
 package com.jgl.bovinishell.editor;
 
 import com.formdev.flatlaf.themes.FlatMacDarkLaf;
+import com.google.inject.AbstractModule;
+import com.google.inject.Guice;
+import com.google.inject.Injector;
+import com.google.inject.name.Names;
 import com.jgl.bovinishell.config.SessionConfig;
+import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
 import com.jgl.bovinishell.core.event.OpenRemoteFileEvent;
 import com.jgl.bovinishell.core.transfer.TransferTask;
 import com.jgl.bovinishell.model.TerminalModel;
 import com.jgl.bovinishell.model.TerminalTab;
 import com.jgl.bovinishell.ssh.SftpBrowserWidget;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService;
+import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.ui.TerminalAreaController;
 import com.jgl.bovinishell.ui.TerminalSessionManager;
+import com.jgl.bovinishell.ui.editor.GutterChangeChunk;
 import com.jgl.bovinishell.ui.editor.SftpFileEditorPanel;
 import com.jgl.bovinishell.ui.transfer.TransferTaskRowPanel;
 import com.jgl.bovinishell.utils.FileUtils;
@@ -16,14 +26,19 @@ import com.jgl.bovinishell.utils.ThemeUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -467,5 +482,118 @@ public class SftpFileEditorAndDownloadClickTest {
         terminalTab.setSshService(mockSsh);
         terminalTab.close();
         assertEquals(1, disconnectCount.get(), "关闭普通 SSH 终端标签页时应正常调用 disconnect()");
+    }
+
+    @Test
+    @DisplayName("回归验证：提交 Git 变更或外部回滚后，已打开的本地文件编辑器自动刷新 Git HEAD 基准、清空 Gutter Diff 并同步最新磁盘内容")
+    void testOpenLocalFileEditorAutoRefreshesAfterGitCommitAndDiskUpdate(@TempDir Path tempDir) throws Exception {
+        GitEnvironmentService gitService = new GitEnvironmentService();
+        String gitPath = gitService.detectGitExecutable(null);
+        if (gitPath.isBlank()) {
+            return;
+        }
+
+        Injector testInjector = Guice.createInjector(new AbstractModule() {
+            @Override
+            protected void configure() {
+                bindConstant().annotatedWith(Names.named("app.data.dir")).to(tempDir.toString());
+                bind(EventBusManager.class).asEagerSingleton();
+                bind(GitEnvironmentService.class).toInstance(gitService);
+            }
+        });
+        AppContext.setInjectorForTesting(testInjector);
+
+        SftpFileEditorPanel editor = null;
+        try {
+            File repoDir = tempDir.resolve("editor-sync-repo").toFile();
+            gitService.ensureRepository(gitPath, repoDir, null, "main");
+
+            Path targetFile = repoDir.toPath().resolve("command_management.json");
+            String v1 = "[\n  {\n    \"commandText\": \"clear\"\n  }\n]";
+            Files.writeString(targetFile, v1, StandardCharsets.UTF_8);
+            gitService.commitSelectedFiles(gitPath, repoDir, List.of("command_management.json"),
+                    "init", "Tester", "tester@example.com", false);
+
+            // 修改工作区文件并打开编辑器：此时应出现 Gutter Diff 蓝色修改条
+            String v2 = "[\n  {\n    \"commandText\": \"#清除\\nclear\"\n  }\n]";
+            Files.writeString(targetFile, v2, StandardCharsets.UTF_8);
+
+            SftpFileEditorPanel[] holder = new SftpFileEditorPanel[1];
+            SwingUtilities.invokeAndWait(() -> holder[0] = new SftpFileEditorPanel(targetFile.toFile(), null));
+            editor = holder[0];
+
+            SftpFileEditorPanel finalEditor = editor;
+            waitUntil(() -> !getGutterChunks(finalEditor).isEmpty(), 3000);
+            assertEquals(v1, editor.getBaseContent(), "提交前基准内容应为旧 HEAD (v1)");
+            assertFalse(getGutterChunks(editor).isEmpty(), "提交前应显示修改差异条");
+
+            // 执行 Commit 并广播 CloudSyncStateEvent（与左侧 Commit 面板行为一致）
+            gitService.commitSelectedFiles(gitPath, repoDir, List.of("command_management.json"),
+                    "update cmd", "Tester", "tester@example.com", false);
+            EventBusManager.post(new CloudSyncStateEvent(SyncStatus.UP_TO_DATE, 2L, "提交成功：update..."));
+
+            // 断言：已打开的文件编辑器自动刷新 baseContent 为新 HEAD (v2) 且清空 Gutter Diff 差异条
+            waitUntil(() -> v2.equals(finalEditor.getBaseContent()) && getGutterChunks(finalEditor).isEmpty(), 3000);
+            assertEquals(v2, editor.getBaseContent(), "提交后基准内容必须同步刷新为最新 HEAD (v2)");
+            assertTrue(getGutterChunks(editor).isEmpty(), "提交后 Gutter Diff 蓝色差异条必须自动清空");
+
+            // 外部磁盘回滚/更新（例如 Rollback / Pull）并广播事件：未脏编辑器应自动热刷新最新内容
+            String v3 = "[\n  {\n    \"commandText\": \"reset\"\n  }\n]";
+            Files.writeString(targetFile, v3, StandardCharsets.UTF_8);
+            EventBusManager.post(new CloudSyncStateEvent(SyncStatus.IDLE, 2L, "Rollback"));
+
+            waitUntil(() -> v3.equals(getEditorText(finalEditor)), 3000);
+            assertEquals(v3, getEditorText(editor), "外部磁盘更新后，无未保存修改的已打开编辑器应自动同步最新内容");
+        } finally {
+            if (editor != null) {
+                SftpFileEditorPanel toDispose = editor;
+                SwingUtilities.invokeAndWait(toDispose::dispose);
+            }
+            AppContext.shutdown();
+        }
+    }
+
+    private static List<GutterChangeChunk> getGutterChunks(SftpFileEditorPanel editor) {
+        if (editor == null || editor.getGutter() == null) {
+            return List.of();
+        }
+        return editor.getGutter().getChangeChunks();
+    }
+
+    private static String getEditorText(SftpFileEditorPanel editor) {
+        String[] result = new String[]{""};
+        try {
+            SwingUtilities.invokeAndWait(() -> {
+                for (Component c : findAllComponents(editor)) {
+                    if (c instanceof JTextArea ta) {
+                        result[0] = ta.getText();
+                        break;
+                    }
+                }
+            });
+        } catch (Exception ignored) {
+        }
+        return result[0];
+    }
+
+    private static List<Component> findAllComponents(Container root) {
+        List<Component> all = new ArrayList<>();
+        for (Component c : root.getComponents()) {
+            all.add(c);
+            if (c instanceof Container sub) {
+                all.addAll(findAllComponents(sub));
+            }
+        }
+        return all;
+    }
+
+    private static void waitUntil(BooleanSupplier condition, long timeoutMs) throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        while (System.currentTimeMillis() < deadline) {
+            if (condition.getAsBoolean()) {
+                return;
+            }
+            Thread.sleep(30);
+        }
     }
 }

@@ -8,6 +8,9 @@ import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.CloudSyncStateEvent;
+import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
 import com.jgl.bovinishell.mcp.logging.McpLogAnalyzer;
 import com.jgl.bovinishell.mcp.logging.McpOperationFileLogger;
 import com.jgl.bovinishell.model.AreaType;
@@ -16,6 +19,7 @@ import com.jgl.bovinishell.ssh.SftpService;
 import com.jgl.bovinishell.ssh.SftpServiceImpl;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
+import com.jgl.bovinishell.sync.model.SyncStatus;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
 import com.jgl.bovinishell.ui.ShortcutManager;
@@ -107,8 +111,11 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
 
     private boolean dirty = false;
     private boolean isLoading = false;
+    private volatile boolean disposed = false;
     private Consumer<Boolean> onDirtyStateChanged;
     private Runnable onRequestClose;
+    private EventBusManager.Subscription cloudSyncSubscription;
+    private EventBusManager.Subscription localDataSavedSubscription;
 
     private String baseContent = "";
     private boolean isGitTracked = false;
@@ -175,7 +182,32 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
             repaint();
         };
         AreaWallpaperRenderer.forArea(AreaType.TERMINAL).addWeakChangeListener(this, wallpaperChangeListener);
+        initLocalFileSyncSubscriptions();
         loadFile();
+    }
+
+    private void initLocalFileSyncSubscriptions() {
+        if (localFile == null) {
+            return;
+        }
+        try {
+            this.cloudSyncSubscription = EventBusManager.subscribeWeak(
+                    this, CloudSyncStateEvent.class, SftpFileEditorPanel::onCloudSyncStateChanged);
+            this.localDataSavedSubscription = EventBusManager.subscribeWeak(
+                    this, LocalDataSavedEvent.class, SftpFileEditorPanel::onLocalDataSaved);
+        } catch (Exception ex) {
+            log.trace("订阅本地文件同步事件失败: {}", ex.getMessage());
+        }
+    }
+
+    private void onCloudSyncStateChanged(CloudSyncStateEvent event) {
+        if (event != null && event.getStatus() != SyncStatus.SYNCING) {
+            refreshLocalFileAndGitDiffAsync();
+        }
+    }
+
+    private void onLocalDataSaved(LocalDataSavedEvent event) {
+        refreshLocalFileAndGitDiffAsync();
     }
 
     private boolean isLogFile() {
@@ -954,6 +986,15 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
      * 释放编辑器持有的全局监听器与定时器资源，杜绝内存泄漏。
      */
     public void dispose() {
+        disposed = true;
+        if (cloudSyncSubscription != null) {
+            cloudSyncSubscription.unsubscribe();
+            cloudSyncSubscription = null;
+        }
+        if (localDataSavedSubscription != null) {
+            localDataSavedSubscription.unsubscribe();
+            localDataSavedSubscription = null;
+        }
         if (wallpaperChangeListener != null) {
             AreaWallpaperRenderer.forArea(AreaType.TERMINAL).removeChangeListener(wallpaperChangeListener);
             wallpaperChangeListener = null;
@@ -1419,16 +1460,28 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         }
     }
 
+    private String resolveGitExecutablePath(GitEnvironmentService gitService) {
+        String configuredPath = null;
+        try {
+            ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
+            AppConfig appCfg = configRepo != null ? configRepo.loadConfig() : null;
+            CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : null;
+            if (syncCfg != null) {
+                configuredPath = syncCfg.getGitExecutablePath();
+            }
+        } catch (Exception ex) {
+            log.trace("读取 ConfigRepository 失败: {}", ex.getMessage());
+        }
+        return gitService.detectGitExecutable(configuredPath);
+    }
+
     private void findAndInitGitTracking(String loadedContent) {
         if (localFile != null) {
             File repo = findGitRepo(localFile);
             if (repo != null) {
                 try {
                     GitEnvironmentService gitService = getGitServiceSafely();
-                    ConfigRepository configRepo = AppContext.getService(ConfigRepository.class);
-                    AppConfig appCfg = configRepo != null ? configRepo.loadConfig() : null;
-                    CloudSyncConfig syncCfg = appCfg != null ? appCfg.getCloudSync() : new CloudSyncConfig();
-                    String gitPath = gitService.detectGitExecutable(syncCfg != null ? syncCfg.getGitExecutablePath() : null);
+                    String gitPath = resolveGitExecutablePath(gitService);
                     if (gitPath != null && !gitPath.isBlank()) {
                         String relPath = repo.toPath().relativize(localFile.toPath()).toString().replace('\\', '/');
                         String headContent = gitService.getFileContentAtRevision(gitPath, repo, "HEAD", relPath);
@@ -1449,6 +1502,105 @@ public class SftpFileEditorPanel extends JPanel implements ThemeRefreshable {
         this.gitRelativePath = null;
         this.baseContent = (loadedContent != null) ? loadedContent : "";
         triggerRecomputeDiff();
+    }
+
+    /**
+     * 后台异步同步本地文件最新磁盘内容与 Git HEAD 基准版本：
+     * <ul>
+     *   <li>编辑器无未保存修改且磁盘内容发生变化时，保留光标与滚动位置热刷新正文；</li>
+     *   <li>无论正文是否变化，只要 Git HEAD 基准版本更新（如 Commit / Commit and Push / Rollback / Pull），
+     *       均立即更新 {@code baseContent}、重算左侧 Gutter Diff 标记并刷新状态栏时间。</li>
+     * </ul>
+     */
+    public void refreshLocalFileAndGitDiffAsync() {
+        if (disposed || localFile == null) {
+            return;
+        }
+        AppExecutors.io().execute(() -> {
+            if (disposed) {
+                return;
+            }
+            try {
+                if (localFile.isFile() && localFile.length() > SftpServiceImpl.MAX_READ_TEXT_FILE_BYTES) {
+                    return;
+                }
+                String diskContent = localFile.isFile()
+                        ? Files.readString(localFile.toPath(), StandardCharsets.UTF_8)
+                        : "";
+
+                File repo = findGitRepo(localFile);
+                boolean tracked = false;
+                String relPath = null;
+                String headContent = diskContent;
+                if (repo != null) {
+                    GitEnvironmentService gitService = getGitServiceSafely();
+                    String gitPath = resolveGitExecutablePath(gitService);
+                    if (gitPath != null && !gitPath.isBlank()) {
+                        relPath = repo.toPath().relativize(localFile.toPath()).toString().replace('\\', '/');
+                        String fetchedHead = gitService.getFileContentAtRevision(gitPath, repo, "HEAD", relPath);
+                        tracked = true;
+                        headContent = (fetchedHead != null) ? fetchedHead : "";
+                    }
+                }
+
+                final boolean resolvedTracked = tracked;
+                final File resolvedRepo = repo;
+                final String resolvedRelPath = relPath;
+                final String resolvedHead = headContent;
+                final String resolvedDisk = diskContent;
+
+                SwingUtilities.invokeLater(() -> {
+                    if (disposed || textArea == null) {
+                        return;
+                    }
+                    boolean baseChanged = !resolvedHead.equals(this.baseContent) || (this.isGitTracked != resolvedTracked);
+                    this.isGitTracked = resolvedTracked;
+                    this.gitRepoDir = resolvedTracked ? resolvedRepo : null;
+                    this.gitRelativePath = resolvedTracked ? resolvedRelPath : null;
+                    this.baseContent = resolvedHead;
+
+                    boolean contentUpdated = false;
+                    if (!dirty && !isLoading) {
+                        refreshLogSummary(resolvedDisk);
+                        String displayContent = (isLogFile() && activeLogFilter != McpLogAnalyzer.LogFilterMode.ALL)
+                                ? McpLogAnalyzer.filterContent(resolvedDisk, activeLogFilter)
+                                : resolvedDisk;
+                        if (!displayContent.equals(textArea.getText())) {
+                            int prevCaret = textArea.getCaretPosition();
+                            Point prevScrollPos = (scrollPane != null && scrollPane.getViewport() != null)
+                                    ? scrollPane.getViewport().getViewPosition()
+                                    : null;
+                            isLoading = true;
+                            try {
+                                textArea.setEditable(!isLogFile() || activeLogFilter == McpLogAnalyzer.LogFilterMode.ALL);
+                                textArea.setText(displayContent);
+                                textArea.setCaretPosition(Math.clamp(prevCaret, 0, displayContent.length()));
+                                undoManager.discardAllEdits();
+                                setDirty(false);
+                                if (prevScrollPos != null && scrollPane != null && scrollPane.getViewport() != null) {
+                                    SwingUtilities.invokeLater(() -> scrollPane.getViewport().setViewPosition(prevScrollPos));
+                                }
+                            } finally {
+                                isLoading = false;
+                            }
+                            contentUpdated = true;
+                        }
+                    }
+
+                    if (contentUpdated || baseChanged) {
+                        if (statusLabel != null && !dirty) {
+                            statusLabel.setText(I18nUtils.getString(I18nKeys.EDITOR_UI_STATUS_LOADED, LocalTime.now().format(TIME_FMT)));
+                        }
+                        if (gutter != null) {
+                            gutter.syncSize();
+                        }
+                        doRecomputeDiff();
+                    }
+                });
+            } catch (Exception ex) {
+                log.debug("异步刷新本地文件与 Git Diff 基准失败 [{}]: {}", localFile, ex.getMessage());
+            }
+        });
     }
 
     public void triggerRecomputeDiff() {

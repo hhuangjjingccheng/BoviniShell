@@ -1,10 +1,12 @@
 package com.jgl.bovinishell.ui;
 
 import com.formdev.flatlaf.FlatClientProperties;
+import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.config.SessionConfig;
 import com.jgl.bovinishell.core.AppContext;
+import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.AppConfigChangedEvent;
 import com.jgl.bovinishell.core.event.LocalDataSavedEvent;
@@ -15,6 +17,8 @@ import com.jgl.bovinishell.playbook.Playbook;
 import com.jgl.bovinishell.playbook.PlaybookExecutionEngine;
 import com.jgl.bovinishell.playbook.PlaybookRepository;
 import com.jgl.bovinishell.playbook.PlaybookStep;
+import com.jgl.bovinishell.playbook.RunbookPlaybookBridge;
+import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.ssh.SshService;
 import com.jgl.bovinishell.ui.components.FallbackTextAreaUI;
 import com.jgl.bovinishell.ui.components.RoundedCardPanel;
@@ -36,6 +40,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 import javax.swing.plaf.basic.BasicSplitPaneDivider;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
 import java.awt.*;
@@ -50,8 +55,10 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * 右侧抽屉式交互式自动化运维剧本工作台面板 (PlaybookPanel)。
@@ -68,13 +75,16 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
     private final PlaybookExecutionEngine executionEngine;
     private final MainWindow mainWindow;
 
+    private JPanel topHeader;
     private JLabel titleLabel;
     private JLabel countBadgeLabel;
 
     private JComboBox<PlaybookItemWrapper> playbookComboBox;
     private JButton newPlaybookBtn;
     private JButton deletePlaybookBtn;
+    private JButton exportRunbookBtn;
     private JButton savePlaybookBtn;
+    private Consumer<Path> onExportedRunbook;
 
     private JTable stepsTable;
     private DefaultTableModel stepsTableModel;
@@ -146,7 +156,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
      */
     private void initComponents() {
         // 1. 顶部主标题栏 ("可视化运维剧本编排引擎"，严格对标 NotificationPanel / McpMonitorPanel 标题条结构与分割线规范)
-        JPanel topHeader = new JPanel(new BorderLayout());
+        topHeader = new JPanel(new BorderLayout());
         topHeader.setOpaque(false);
         topHeader.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         topHeader.setMaximumSize(new Dimension(Integer.MAX_VALUE, ThemeUtils.getHeaderHeight()));
@@ -190,6 +200,11 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         deletePlaybookBtn.setToolTipText(I18nUtils.getString(I18nKeys.PLAYBOOK_BTN_DELETE));
         deletePlaybookBtn.putClientProperty("JButton.buttonType", "toolBarButton");
 
+        exportRunbookBtn = new JButton(AppIcons.FOLDER_SCRIPT.get(AppIcons.SIZE_SMALL));
+        exportRunbookBtn.setToolTipText(I18nUtils.getString(I18nKeys.OPS_HUB_BTN_EXPORT_RUNBOOK));
+        exportRunbookBtn.putClientProperty("JButton.buttonType", "toolBarButton");
+        exportRunbookBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
         savePlaybookBtn = new JButton(I18nUtils.getString(I18nKeys.COMMON_SAVE));
         savePlaybookBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
         savePlaybookBtn.putClientProperty("JButton.buttonType", "toolBarButton");
@@ -200,6 +215,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
 
         selectActions.add(newPlaybookBtn);
         selectActions.add(deletePlaybookBtn);
+        selectActions.add(exportRunbookBtn);
         selectActions.add(savePlaybookBtn);
         toolContainer.add(selectActions, BorderLayout.EAST);
 
@@ -339,6 +355,35 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         stepsTable.getColumnModel().getColumn(1).setCellRenderer(cellRenderer);
         stepsTable.getColumnModel().getColumn(2).setCellRenderer(cellRenderer);
 
+        // 自定义表头渲染器（对齐 KeyManagerPanel 规范）：
+        // 关闭 FlatLaf 内置表头边线，仅在列间绘制 1px 竖向分割线，末列（「命令」）右侧不画竖线；
+        // 表头底部通栏 1px 水平分割线统一由 stepsTableScrollPane.paintChildren 一次性跨全宽绘制，
+        // 从根本上杜绝表头与右上角滚动条占位区 (UPPER_RIGHT_CORNER) 之间在 Retina/HiDPI 下出现 1px 错位台阶
+        JTableHeader stepsHeaderComp = stepsTable.getTableHeader();
+        int standardHeaderHeight = Math.max(24, stepsHeaderComp.getPreferredSize().height);
+        stepsHeaderComp.setOpaque(false);
+        stepsHeaderComp.setReorderingAllowed(false);
+        stepsHeaderComp.putClientProperty(FlatClientProperties.STYLE,
+                "bottomSeparatorColor: #00000000; separatorColor: #00000000;");
+        stepsHeaderComp.setDefaultRenderer(new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected, boolean hasFocus, int row, int col) {
+                JLabel label = (JLabel) super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, col);
+                label.setOpaque(false);
+                label.setHorizontalAlignment(SwingConstants.CENTER);
+                label.setFont(FontUtils.getUIFont(Font.BOLD, 12f));
+                label.setForeground(UIManager.getColor("Label.foreground"));
+                boolean isLast = col >= table.getColumnCount() - 1;
+                Color sepColor = ThemeUtils.getTableHeaderSeparatorColor();
+                label.setBorder(BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(0, 0, 0, isLast ? 0 : 1, sepColor),
+                        new EmptyBorder(2, 6, 3, 6)
+                ));
+                label.setPreferredSize(new Dimension(label.getPreferredSize().width, standardHeaderHeight));
+                return label;
+            }
+        });
+
         EventBusManager.subscribeWeak(this, AppConfigChangedEvent.class, event -> {
             SwingUtilities.invokeLater(() -> {
                 if (stepsTable != null) {
@@ -399,6 +444,12 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                         int innerArc = Math.max(0, ThemeUtils.getCardArc() - 2);
                         g2.clip(new RoundRectangle2D.Float(1, 1, w - 2, h - 2, innerArc, innerArc));
                         super.paintChildren(g2);
+                        JViewport colHead = getColumnHeader();
+                        if (colHead != null && colHead.isVisible() && colHead.getHeight() > 0) {
+                            int lineY = colHead.getY() + colHead.getHeight() - 1;
+                            g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
+                            g2.fillRect(1, lineY, Math.max(0, w - 2), 1);
+                        }
                     } finally {
                         g2.dispose();
                     }
@@ -424,26 +475,7 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
                         ? ThemeUtils.getGlassBorderColor()
                         : ThemeUtils.getInputBorderColor()
         ));
-        JPanel stepsHeaderCorner = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    if (!AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO).hasWallpaper()) {
-                        Color headerBg = UIManager.getColor("TableHeader.background");
-                        if (headerBg != null) {
-                            g2.setColor(headerBg);
-                            g2.fillRect(0, 0, getWidth(), getHeight());
-                        }
-                    }
-                    g2.setColor(ThemeUtils.getTableHeaderSeparatorColor());
-                    g2.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1);
-                } finally {
-                    g2.dispose();
-                }
-            }
-        };
+        JPanel stepsHeaderCorner = new JPanel();
         stepsHeaderCorner.setOpaque(false);
         stepsTableScrollPane.setCorner(JScrollPane.UPPER_RIGHT_CORNER, stepsHeaderCorner);
         stepsPanel.add(stepsTableScrollPane, BorderLayout.CENTER);
@@ -621,6 +653,9 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         if (savePlaybookBtn != null) {
             savePlaybookBtn.setForeground(ThemeUtils.getInfoColor());
         }
+        if (exportRunbookBtn != null) {
+            exportRunbookBtn.setIcon(AppIcons.FOLDER_SCRIPT.get(AppIcons.SIZE_SMALL));
+        }
         if (clearConsoleBtn != null) {
             clearConsoleBtn.setForeground(ThemeUtils.getInfoColor());
         }
@@ -658,6 +693,10 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         renameItem.addActionListener(e -> renameCurrentPlaybook());
         playbookMenu.add(renameItem);
         playbookComboBox.setComponentPopupMenu(playbookMenu);
+
+        if (exportRunbookBtn != null) {
+            exportRunbookBtn.addActionListener(e -> exportCurrentPlaybookToRunbook());
+        }
 
         newPlaybookBtn.addActionListener(e -> {
             String name = JOptionPane.showInputDialog(
@@ -869,12 +908,138 @@ public class PlaybookPanel extends RoundedCardPanel implements ThemeRefreshable 
         if (playbookRepository != null) {
             playbookRepository.save(currentPlaybook);
         }
+        EventBusManager.post(new LocalDataSavedEvent(AppConstants.PLAYBOOKS_FILENAME));
         ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.PLAYBOOK_TOAST_SAVED));
         int selectedIndex = playbookComboBox.getSelectedIndex();
         loadData();
         if (selectedIndex >= 0 && selectedIndex < playbookComboBox.getItemCount()) {
             playbookComboBox.setSelectedIndex(selectedIndex);
         }
+    }
+
+    /**
+     * 控制内部标题栏显隐（嵌入统一 {@link OpsHubSidePanel} 时由外层统一标题栏接管）。
+     */
+    public void setHeaderVisible(boolean visible) {
+        if (topHeader != null) {
+            topHeader.setVisible(visible);
+        }
+    }
+
+    public void setOnExportedRunbook(Consumer<Path> onExportedRunbook) {
+        this.onExportedRunbook = onExportedRunbook;
+    }
+
+    public int getPlaybookCount() {
+        return playbookComboBox != null ? playbookComboBox.getItemCount() : 0;
+    }
+
+    public Playbook getCurrentPlaybook() {
+        return currentPlaybook;
+    }
+
+    public JButton getExportRunbookBtn() {
+        return exportRunbookBtn;
+    }
+
+    /**
+     * 按 ID 选中指定剧本（若当前下拉框尚未包含则自动重载仓储）。
+     */
+    public boolean selectPlaybookById(String playbookId) {
+        if (playbookId == null || playbookId.isBlank() || playbookComboBox == null) {
+            return false;
+        }
+        if (selectComboItemById(playbookId)) {
+            return true;
+        }
+        if (playbookRepository != null) {
+            playbookRepository.reload();
+        }
+        loadData();
+        return selectComboItemById(playbookId);
+    }
+
+    private boolean selectComboItemById(String playbookId) {
+        for (int i = 0; i < playbookComboBox.getItemCount(); i++) {
+            PlaybookItemWrapper wrapper = playbookComboBox.getItemAt(i);
+            if (wrapper != null && wrapper.playbook() != null && playbookId.equals(wrapper.playbook().getId())) {
+                playbookComboBox.setSelectedIndex(i);
+                displayPlaybook(wrapper.playbook());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 定位到指定剧本并直接发起执行。
+     */
+    public void openAndRunPlaybookById(String playbookId) {
+        if (selectPlaybookById(playbookId)) {
+            onRunButtonClicked();
+        }
+    }
+
+    /**
+     * 接收由知识手册转换生成的剧本草稿，持久化至仓储并立即选中呈现。
+     */
+    public void importDraftPlaybook(Playbook draft) {
+        if (draft == null) {
+            return;
+        }
+        if (playbookRepository != null) {
+            playbookRepository.save(draft);
+        }
+        loadData();
+        selectPlaybookById(draft.getId());
+        EventBusManager.post(new LocalDataSavedEvent(AppConstants.PLAYBOOKS_FILENAME));
+    }
+
+    /**
+     * 将当前选中的自动化剧本一键导出并沉淀为本地 Markdown 知识文档，自动触发混合 RAG 增量入库。
+     */
+    public void exportCurrentPlaybookToRunbook() {
+        if (currentPlaybook == null) {
+            return;
+        }
+        Playbook snapshot = currentPlaybook;
+        String title = !snapshot.getName().isBlank() ? snapshot.getName() : "Playbook Runbook";
+        String markdown = RunbookPlaybookBridge.toRunbookMarkdown(snapshot);
+        if (exportRunbookBtn != null) {
+            exportRunbookBtn.setEnabled(false);
+        }
+        AppExecutors.executeVirtual(() -> {
+            try {
+                HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
+                if (engine == null) {
+                    SwingUtilities.invokeLater(() -> {
+                        if (exportRunbookBtn != null) {
+                            exportRunbookBtn.setEnabled(true);
+                        }
+                    });
+                    return;
+                }
+                Path saved = engine.saveRunbook(title, markdown, List.of("playbook", "automation"));
+                SwingUtilities.invokeLater(() -> {
+                    if (exportRunbookBtn != null) {
+                        exportRunbookBtn.setEnabled(true);
+                    }
+                    ToastUtils.showToast(this, I18nUtils.getMessage(
+                            I18nKeys.OPS_HUB_TOAST_EXPORTED_RUNBOOK, saved.getFileName().toString()));
+                    if (onExportedRunbook != null) {
+                        onExportedRunbook.accept(saved);
+                    }
+                });
+            } catch (Exception ex) {
+                log.warn("Failed to export playbook [{}] to runbook: {}", title, ex.getMessage());
+                SwingUtilities.invokeLater(() -> {
+                    if (exportRunbookBtn != null) {
+                        exportRunbookBtn.setEnabled(true);
+                    }
+                    ToastUtils.showToast(this, I18nUtils.getMessage(I18nKeys.RAG_TOAST_CREATE_FAILED, ex.getMessage()));
+                });
+            }
+        });
     }
 
     private void renameCurrentPlaybook() {

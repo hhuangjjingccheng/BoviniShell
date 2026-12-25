@@ -16,6 +16,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -422,8 +423,9 @@ public class GitEnvironmentService {
         List<String> command = new ArrayList<>();
         command.add(gitPath.trim());
         boolean isSubcommand = args != null && !args.isEmpty() && !args.getFirst().startsWith("-");
-        if (isSubcommand && IS_WINDOWS) {
-            // Windows 端强制 Git 禁用八进制中文路径转义并输出 UTF-8 日志，防止中文文件名与提交信息乱码
+        if (isSubcommand) {
+            // 全平台（macOS / Linux / Windows）强制 Git 禁用八进制中文/Unicode 路径转义并输出 UTF-8 日志，
+            // 避免中文文件名（如 runbooks/linux-服务器基准健康巡检.md）被转义为 \346\234\215... 导致 git add/commit 失败
             command.add("-c");
             command.add("core.quotepath=false");
             command.add("-c");
@@ -1286,9 +1288,7 @@ public class GitEnvironmentService {
             if (pathPart.contains(" -> ")) {
                 pathPart = pathPart.substring(pathPart.indexOf(" -> ") + 4).trim();
             }
-            if (pathPart.startsWith("\"") && pathPart.endsWith("\"") && pathPart.length() > 2) {
-                pathPart = pathPart.substring(1, pathPart.length() - 1);
-            }
+            pathPart = unescapeGitQuotedPath(pathPart);
             if (pathPart.startsWith(".vault.tmp")) {
                 continue;
             }
@@ -1330,10 +1330,58 @@ public class GitEnvironmentService {
             if (parts.length >= 3) {
                 int add = parsePositiveInt(parts[0]);
                 int del = parsePositiveInt(parts[1]);
-                String path = parts[2].trim();
+                String path = unescapeGitQuotedPath(parts[2].trim());
                 map.put(path, new int[]{add, del});
             }
         }
+    }
+
+    /**
+     * 解码 Git C-style 引号包裹路径（含 UTF-8 八进制转义序列如 {@code \346\234\215} 及 {@code \"}、{@code \\} 等）。
+     */
+    static String unescapeGitQuotedPath(String rawPath) {
+        if (rawPath == null) {
+            return "";
+        }
+        String trimmed = rawPath.trim();
+        if (trimmed.length() < 2 || !trimmed.startsWith("\"") || !trimmed.endsWith("\"")) {
+            return trimmed;
+        }
+        String inner = trimmed.substring(1, trimmed.length() - 1);
+        ByteArrayOutputStream out = new ByteArrayOutputStream(inner.length());
+        int len = inner.length();
+        for (int i = 0; i < len; i++) {
+            char ch = inner.charAt(i);
+            if (ch == '\\' && i + 1 < len) {
+                char next = inner.charAt(i + 1);
+                if (next >= '0' && next <= '7' && i + 3 < len
+                        && inner.charAt(i + 2) >= '0' && inner.charAt(i + 2) <= '7'
+                        && inner.charAt(i + 3) >= '0' && inner.charAt(i + 3) <= '7') {
+                    int oct = ((next - '0') << 6)
+                            | ((inner.charAt(i + 2) - '0') << 3)
+                            | (inner.charAt(i + 3) - '0');
+                    out.write(oct);
+                    i += 3;
+                } else {
+                    switch (next) {
+                        case 'a' -> out.write(0x07);
+                        case 'b' -> out.write('\b');
+                        case 'f' -> out.write('\f');
+                        case 'n' -> out.write('\n');
+                        case 'r' -> out.write('\r');
+                        case 't' -> out.write('\t');
+                        case 'v' -> out.write(0x0B);
+                        case '\\' -> out.write('\\');
+                        case '"' -> out.write('"');
+                        default -> out.writeBytes(String.valueOf(next).getBytes(StandardCharsets.UTF_8));
+                    }
+                    i++;
+                }
+            } else {
+                out.writeBytes(String.valueOf(ch).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return out.toString(StandardCharsets.UTF_8);
     }
 
     private static int parsePositiveInt(String s) {
@@ -1370,9 +1418,20 @@ public class GitEnvironmentService {
         if (selectedFiles != null && !selectedFiles.isEmpty()) {
             List<String> addArgs = new ArrayList<>();
             addArgs.add("add");
+            addArgs.add("-A");
             addArgs.add("--");
-            addArgs.addAll(selectedFiles);
-            execGit(gitPath, repoDir, addArgs, 6);
+            for (String filePath : selectedFiles) {
+                if (filePath != null && !filePath.isBlank()) {
+                    addArgs.add(unescapeGitQuotedPath(filePath));
+                }
+            }
+            if (addArgs.size() > 3) {
+                GitExecResult addRes = execGit(gitPath, repoDir, addArgs, 6);
+                if (!addRes.isSuccess()) {
+                    throw new ServerException(ErrorCode.SERVER_CLOUD_SYNC_ERROR,
+                            "Git 暂存失败: " + addRes.getMergedOutput());
+                }
+            }
         }
 
         List<String> commitArgs = buildCommitArgs(
@@ -1593,7 +1652,7 @@ public class GitEnvironmentService {
                 String[] parts = trimmed.split("\\t+");
                 if (parts.length < 2) continue;
                 String code = parts[0].trim();
-                String path = parts[parts.length - 1].trim();
+                String path = unescapeGitQuotedPath(parts[parts.length - 1].trim());
                 GitChangeStatus status;
                 if (code.startsWith("A")) {
                     status = GitChangeStatus.ADDED;
@@ -1939,7 +1998,7 @@ public class GitEnvironmentService {
         List<String> files = new ArrayList<>();
         if (res.isSuccess() && !res.stdout().isBlank()) {
             for (String line : res.stdout().split("\r?\n")) {
-                String trimmed = line.trim();
+                String trimmed = unescapeGitQuotedPath(line.trim());
                 if (!trimmed.isEmpty()) {
                     files.add(trimmed);
                 }

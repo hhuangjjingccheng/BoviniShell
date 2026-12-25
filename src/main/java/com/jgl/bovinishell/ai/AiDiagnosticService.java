@@ -14,6 +14,7 @@ import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.mcp.security.McpSecretRedactor;
 import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
+import com.jgl.bovinishell.rag.model.RagSourceType;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -112,7 +113,8 @@ public class AiDiagnosticService {
             sb.append("\n### 📚 本地私有知识库 (Local RAG) 相似命中:\n");
             for (int i = 0; i < ragHits.size(); i++) {
                 RagSearchHit hit = ragHits.get(i);
-                sb.append(i + 1).append(". **").append(hit.chunk().headingPath()).append("**\n   ")
+                String prefix = hit.chunk().sourceType() == RagSourceType.PLAYBOOK ? "[自动化剧本] " : "";
+                sb.append(i + 1).append(". **").append(prefix).append(hit.chunk().headingPath()).append("**\n   ")
                   .append(hit.snippet()).append('\n');
             }
         }

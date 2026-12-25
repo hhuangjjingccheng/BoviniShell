@@ -16,6 +16,7 @@ import com.jgl.bovinishell.rag.index.HybridRagQueryEngine;
 import com.jgl.bovinishell.rag.ingest.MarkdownRunbookChunker;
 import com.jgl.bovinishell.rag.model.KnowledgeChunk;
 import com.jgl.bovinishell.rag.model.RagSearchHit;
+import com.jgl.bovinishell.rag.model.RagSourceType;
 import com.jgl.bovinishell.ui.AreaWallpaperRenderer;
 import com.jgl.bovinishell.ui.MainWindow;
 import com.jgl.bovinishell.ui.ThemeRefreshable;
@@ -52,6 +53,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Desktop;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -70,8 +72,14 @@ import java.beans.Beans;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * 本地轻量混合检索运维知识库侧边抽屉面板 (KnowledgeBaseSidePanel)。
@@ -83,12 +91,45 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBaseSidePanel.class);
 
+    /**
+     * 运维知识与剧本统一检索的来源筛选维度。
+     */
+    public enum FilterScope {
+        ALL(null, I18nKeys.OPS_HUB_FILTER_ALL),
+        RUNBOOK(EnumSet.of(RagSourceType.RUNBOOK, RagSourceType.INCIDENT_LOG), I18nKeys.OPS_HUB_FILTER_RUNBOOK),
+        PLAYBOOK(EnumSet.of(RagSourceType.PLAYBOOK), I18nKeys.OPS_HUB_FILTER_PLAYBOOK),
+        SCRIPT(EnumSet.of(RagSourceType.SAVED_SCRIPT, RagSourceType.SAVED_COMMAND), I18nKeys.OPS_HUB_FILTER_SCRIPT);
+
+        private final Set<RagSourceType> allowedTypes;
+        private final String labelKey;
+
+        FilterScope(Set<RagSourceType> allowedTypes, String labelKey) {
+            this.allowedTypes = allowedTypes;
+            this.labelKey = labelKey;
+        }
+
+        public Set<RagSourceType> getAllowedTypes() {
+            return allowedTypes;
+        }
+
+        public String getLabelKey() {
+            return labelKey;
+        }
+    }
+
+    private JPanel headerPanel;
     private JLabel headerTitleLabel;
     private JButton reindexBtn;
     private JButton newRunbookBtn;
     private JButton openFolderBtn;
     private JTextField searchField;
     private JButton searchBtn;
+    private JPanel filterBar;
+    private final Map<FilterScope, JButton> filterButtons = new EnumMap<>(FilterScope.class);
+    private FilterScope activeFilterScope = FilterScope.ALL;
+    private boolean opsHubMode = false;
+    private BiConsumer<String, Boolean> onOpenPlaybook;
+    private Consumer<KnowledgeChunk> onConvertToPlaybook;
     private ScrollableListPanel resultsListPanel;
     private JScrollPane scrollPane;
     private WrappingTextArea statusFooterArea;
@@ -119,7 +160,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         setPreferredSize(new Dimension(AppConstants.DEFAULT_RIGHT_PANEL_WIDTH, 0));
 
         // 1. 顶部对称对齐 Header（严格对齐 NotificationPanel / McpMonitorPanel 标题条规范，无左侧标题图标，右侧操作按钮严格垂直居中）
-        JPanel headerPanel = new JPanel(new BorderLayout(6, 0));
+        headerPanel = new JPanel(new BorderLayout(6, 0));
         headerPanel.setOpaque(false);
         headerPanel.setPreferredSize(new Dimension(-1, ThemeUtils.getHeaderHeight()));
         headerPanel.setBorder(ThemeUtils.createHeaderBorder());
@@ -163,7 +204,25 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         searchBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         searchBar.add(searchField, BorderLayout.CENTER);
         searchBar.add(searchBtn, BorderLayout.EAST);
-        centerContainer.add(searchBar, BorderLayout.NORTH);
+
+        // 统一工作台模式下的轻量来源筛选胶囊条（全部 / 知识 / 剧本 / 脚本）
+        filterBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        filterBar.setOpaque(false);
+        filterBar.setBorder(new EmptyBorder(0, 10, 6, 10));
+        for (FilterScope scope : FilterScope.values()) {
+            JButton pill = createFilterPillButton(scope);
+            filterButtons.put(scope, pill);
+            filterBar.add(pill);
+        }
+        filterBar.setVisible(false);
+        updateFilterPillStyles();
+
+        JPanel searchHeaderBox = new JPanel();
+        searchHeaderBox.setLayout(new BoxLayout(searchHeaderBox, BoxLayout.Y_AXIS));
+        searchHeaderBox.setOpaque(false);
+        searchHeaderBox.add(searchBar);
+        searchHeaderBox.add(filterBar);
+        centerContainer.add(searchHeaderBox, BorderLayout.NORTH);
 
         resultsListPanel = new ScrollableListPanel();
         resultsListPanel.setLayout(new BoxLayout(resultsListPanel, BoxLayout.Y_AXIS));
@@ -271,16 +330,104 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         });
 
         EventBusManager.subscribeWeak(this, LocalDataSavedEvent.class, event -> {
-            if (event != null && AppConstants.PLAYBOOKS_FILENAME.equalsIgnoreCase(event.getFileName())) {
-                return;
-            }
             HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
             if (engine != null) {
-                engine.rebuildIndexAsync().thenAccept(chunks -> SwingUtilities.invokeLater(() ->
-                        updateFooterStatusText(I18nUtils.getMessage(
-                                I18nKeys.RAG_STATUS_READY, chunks, engine.getIndexedDocCount()))));
+                engine.rebuildIndexAsync().thenAccept(chunks -> SwingUtilities.invokeLater(() -> {
+                    updateFooterStatusText(I18nUtils.getMessage(
+                            I18nKeys.RAG_STATUS_READY, chunks, engine.getIndexedDocCount()));
+                    if (opsHubMode) {
+                        triggerSearch();
+                    }
+                }));
             }
         });
+    }
+
+    /**
+     * 控制内部标题栏显隐（嵌入统一 {@code OpsHubSidePanel} 时由外层统一标题栏接管）。
+     */
+    public void setHeaderVisible(boolean visible) {
+        if (headerPanel != null) {
+            headerPanel.setVisible(visible);
+        }
+    }
+
+    /**
+     * 启用「运维知识与剧本统一工作台」联动模式：展示来源筛选胶囊，并为剧本/文档卡片注入双向联动动作。
+     *
+     * @param onOpenPlaybook      打开或执行指定剧本回调 {@code (playbookId, autoRun)}
+     * @param onConvertToPlaybook 将知识片段/文档一键转为自动化剧本草稿回调
+     */
+    public void configureOpsHubMode(BiConsumer<String, Boolean> onOpenPlaybook,
+                                    Consumer<KnowledgeChunk> onConvertToPlaybook) {
+        this.opsHubMode = true;
+        this.onOpenPlaybook = onOpenPlaybook;
+        this.onConvertToPlaybook = onConvertToPlaybook;
+        if (filterBar != null) {
+            filterBar.setVisible(true);
+        }
+        updateFilterPillStyles();
+        triggerSearch();
+    }
+
+    public FilterScope getActiveFilterScope() {
+        return activeFilterScope;
+    }
+
+    public void setActiveFilterScope(FilterScope scope) {
+        FilterScope next = scope != null ? scope : FilterScope.ALL;
+        this.activeFilterScope = next;
+        updateFilterPillStyles();
+        triggerSearch();
+    }
+
+    public void triggerReindex() {
+        if (reindexBtn != null) {
+            reindexBtn.doClick();
+        }
+    }
+
+    public void triggerNewRunbook() {
+        handleCreateNewRunbook();
+    }
+
+    public void triggerOpenFolder() {
+        if (openFolderBtn != null) {
+            openFolderBtn.doClick();
+        }
+    }
+
+    public void refreshSearch() {
+        triggerSearch();
+    }
+
+    private JButton createFilterPillButton(FilterScope scope) {
+        JButton btn = new JButton(I18nUtils.getString(scope.getLabelKey()));
+        btn.putClientProperty("JButton.buttonType", "toolBarButton");
+        btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; margin: 2,8,2,8;");
+        btn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
+        btn.setFocusable(false);
+        btn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        btn.addActionListener(e -> setActiveFilterScope(scope));
+        return btn;
+    }
+
+    private void updateFilterPillStyles() {
+        boolean dark = ThemeUtils.isDark();
+        Color accent = ThemeUtils.getInfoColor();
+        for (Map.Entry<FilterScope, JButton> entry : filterButtons.entrySet()) {
+            boolean selected = entry.getKey() == activeFilterScope;
+            JButton btn = entry.getValue();
+            btn.setFont(FontUtils.getUIFont(selected ? Font.BOLD : Font.PLAIN, 11f));
+            btn.setForeground(selected ? accent : resolveSecondaryTextColor());
+            if (selected) {
+                String bgHex = dark ? "#3574F02E" : "#3574F022";
+                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; margin: 2,8,2,8; background: " + bgHex + ";");
+            } else {
+                btn.putClientProperty(FlatClientProperties.STYLE, "arc: 10; margin: 2,8,2,8;");
+            }
+            btn.repaint();
+        }
     }
 
     private void updateFooterStatusText(String text) {
@@ -292,14 +439,27 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
 
     private void triggerSearch() {
         String q = searchField.getText().strip();
-        String effectiveQuery = q.isEmpty() ? "linux jvm k8s switch" : q;
+        FilterScope scope = this.activeFilterScope;
         AppExecutors.executeVirtual(() -> {
             HybridRagQueryEngine engine = AppContext.getService(HybridRagQueryEngine.class);
             if (engine == null) {
                 return;
             }
-            List<RagSearchHit> hits = engine.search(effectiveQuery, 8);
-            SwingUtilities.invokeLater(() -> renderHits(hits));
+            List<RagSearchHit> hits;
+            if (q.isEmpty()) {
+                if (scope == FilterScope.ALL) {
+                    hits = engine.search("linux jvm k8s switch playbook", Set.of(), null, 8);
+                    if (hits.isEmpty()) {
+                        hits = engine.listBySourceTypes(null, 8);
+                    }
+                } else {
+                    hits = engine.listBySourceTypes(scope.getAllowedTypes(), 12);
+                }
+            } else {
+                hits = engine.search(q, Set.of(), scope.getAllowedTypes(), 8);
+            }
+            final List<RagSearchHit> resolvedHits = hits;
+            SwingUtilities.invokeLater(() -> renderHits(resolvedHits));
         });
     }
 
@@ -379,7 +539,8 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         card.setOpaque(false);
         card.setBorder(new EmptyBorder(8, 10, 8, 10));
 
-        String headingText = chunk.headingPath().isEmpty() ? chunk.title() : chunk.headingPath();
+        String rawHeading = chunk.headingPath().isEmpty() ? chunk.title() : chunk.headingPath();
+        String headingText = opsHubMode ? ("[" + resolveSourceBadgeLabel(chunk.sourceType()) + "] " + rawHeading) : rawHeading;
         WrappingTextArea titleArea = new WrappingTextArea(headingText);
         titleArea.setFont(FontUtils.getUIFont(Font.BOLD, 11.5f));
         titleArea.setForeground(resolvePrimaryTextColor());
@@ -395,67 +556,106 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         JPanel actionsRow = new JPanel(new RightAlignedWrapLayout(6, 4));
         actionsRow.setOpaque(false);
 
-        if (!chunk.suggestedCommand().isEmpty()) {
-            String rawCmd = chunk.suggestedCommand();
-            boolean isMultiline = MarkdownRunbookChunker.isMultilineCommand(rawCmd);
-            int lineCount = rawCmd.split("\r?\n", -1).length;
-            JButton draftBtn = createCardActionButton(
-                    I18nUtils.getString(isMultiline ? I18nKeys.RAG_BTN_LOAD_EDITOR : I18nKeys.RAG_BTN_DRAFT_CMD),
-                    isMultiline ? AppIcons.EDIT : AppIcons.SHELL_SOLID
+        boolean isPlaybookChunk = chunk.sourceType() == RagSourceType.PLAYBOOK;
+        if (isPlaybookChunk && onOpenPlaybook != null && !chunk.sourcePath().isBlank()) {
+            String playbookId = chunk.sourcePath();
+            JButton runPbBtn = createCardActionButton(
+                    I18nUtils.getString(I18nKeys.OPS_HUB_BTN_RUN_PLAYBOOK),
+                    AppIcons.PLAY
             );
-            if (isMultiline) {
-                draftBtn.setToolTipText(I18nUtils.getString(I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(lineCount)));
-            }
-            draftBtn.addActionListener(e -> {
-                Optional<String> resolvedOpt = CommandPlaceholderResolver.promptAndResolve(
-                        this, headingText, rawCmd);
-                if (resolvedOpt.isEmpty()) {
-                    return;
-                }
-                String resolvedCmd = resolvedOpt.get();
-                if (MarkdownRunbookChunker.isMultilineCommand(resolvedCmd)) {
-                    boolean loaded = loadIntoCommandEditor(chunk.title(), resolvedCmd);
-                    if (loaded) {
-                        int resolvedLines = resolvedCmd.split("\r?\n", -1).length;
-                        ToastUtils.showToast(this, I18nUtils.getString(
-                                I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(resolvedLines)));
-                    } else {
-                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
-                    }
-                    return;
-                }
-                // 单行命令：仅填入焦点终端草稿区（pressEnter=false 不自动回车），确保人工核对安全执行
-                McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
-                TerminalTab activeTab = bridge != null ? bridge.resolveTab(null) : null;
-                if (activeTab != null && bridge.sendCommandToTab(activeTab, resolvedCmd, false)) {
-                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.RAG_TOAST_DRAFTED));
-                } else {
-                    ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
-                }
-            });
-            actionsRow.add(draftBtn);
-        }
+            runPbBtn.addActionListener(e -> onOpenPlaybook.accept(playbookId, true));
+            actionsRow.add(runPbBtn);
 
-        boolean hasSourceFile = !chunk.sourcePath().isEmpty() && new File(chunk.sourcePath()).isFile();
-        if (hasSourceFile) {
-            JButton openSrcBtn = createCardActionButton(
-                    I18nUtils.getString(I18nKeys.RAG_BTN_OPEN_SOURCE),
-                    AppIcons.FILE_OUTLINE
+            JButton editPbBtn = createCardActionButton(
+                    I18nUtils.getString(I18nKeys.OPS_HUB_BTN_EDIT_PLAYBOOK),
+                    AppIcons.EDIT
             );
-            openSrcBtn.addActionListener(e -> openSourceInEditor(chunk));
-            actionsRow.add(openSrcBtn);
+            editPbBtn.addActionListener(e -> onOpenPlaybook.accept(playbookId, false));
+            actionsRow.add(editPbBtn);
 
             MouseAdapter dblClick = new MouseAdapter() {
                 @Override
                 public void mouseClicked(MouseEvent e) {
                     if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
-                        openSourceInEditor(chunk);
+                        onOpenPlaybook.accept(playbookId, false);
                     }
                 }
             };
             card.addMouseListener(dblClick);
             titleArea.addMouseListener(dblClick);
             snippetArea.addMouseListener(dblClick);
+        } else {
+            if (!chunk.suggestedCommand().isEmpty()) {
+                String rawCmd = chunk.suggestedCommand();
+                boolean isMultiline = MarkdownRunbookChunker.isMultilineCommand(rawCmd);
+                int lineCount = rawCmd.split("\r?\n", -1).length;
+                JButton draftBtn = createCardActionButton(
+                        I18nUtils.getString(isMultiline ? I18nKeys.RAG_BTN_LOAD_EDITOR : I18nKeys.RAG_BTN_DRAFT_CMD),
+                        isMultiline ? AppIcons.EDIT : AppIcons.SHELL_SOLID
+                );
+                if (isMultiline) {
+                    draftBtn.setToolTipText(I18nUtils.getString(I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(lineCount)));
+                }
+                draftBtn.addActionListener(e -> {
+                    Optional<String> resolvedOpt = CommandPlaceholderResolver.promptAndResolve(
+                            this, rawHeading, rawCmd);
+                    if (resolvedOpt.isEmpty()) {
+                        return;
+                    }
+                    String resolvedCmd = resolvedOpt.get();
+                    if (MarkdownRunbookChunker.isMultilineCommand(resolvedCmd)) {
+                        boolean loaded = loadIntoCommandEditor(chunk.title(), resolvedCmd);
+                        if (loaded) {
+                            int resolvedLines = resolvedCmd.split("\r?\n", -1).length;
+                            ToastUtils.showToast(this, I18nUtils.getString(
+                                    I18nKeys.RAG_TOAST_LOADED_EDITOR, String.valueOf(resolvedLines)));
+                        } else {
+                            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+                        }
+                        return;
+                    }
+                    // 单行命令：仅填入焦点终端草稿区（pressEnter=false 不自动回车），确保人工核对安全执行
+                    McpSessionBridge bridge = AppContext.getService(McpSessionBridge.class);
+                    TerminalTab activeTab = bridge != null ? bridge.resolveTab(null) : null;
+                    if (activeTab != null && bridge.sendCommandToTab(activeTab, resolvedCmd, false)) {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.RAG_TOAST_DRAFTED));
+                    } else {
+                        ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.COMMON_NO_ACTIVE_SESSION));
+                    }
+                });
+                actionsRow.add(draftBtn);
+            }
+
+            boolean hasSourceFile = !chunk.sourcePath().isEmpty() && new File(chunk.sourcePath()).isFile();
+            if (onConvertToPlaybook != null && (!chunk.suggestedCommand().isEmpty() || hasSourceFile)) {
+                JButton toPlaybookBtn = createCardActionButton(
+                        I18nUtils.getString(I18nKeys.OPS_HUB_BTN_CONVERT_TO_PLAYBOOK),
+                        AppIcons.PLAYBOOK
+                );
+                toPlaybookBtn.addActionListener(e -> onConvertToPlaybook.accept(chunk));
+                actionsRow.add(toPlaybookBtn);
+            }
+
+            if (hasSourceFile) {
+                JButton openSrcBtn = createCardActionButton(
+                        I18nUtils.getString(I18nKeys.RAG_BTN_OPEN_SOURCE),
+                        AppIcons.FILE_OUTLINE
+                );
+                openSrcBtn.addActionListener(e -> openSourceInEditor(chunk));
+                actionsRow.add(openSrcBtn);
+
+                MouseAdapter dblClick = new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 2) {
+                            openSourceInEditor(chunk);
+                        }
+                    }
+                };
+                card.addMouseListener(dblClick);
+                titleArea.addMouseListener(dblClick);
+                snippetArea.addMouseListener(dblClick);
+            }
         }
 
         if (actionsRow.getComponentCount() > 0) {
@@ -584,8 +784,21 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         return resultsListPanel;
     }
 
+    private static String resolveSourceBadgeLabel(RagSourceType type) {
+        if (type == RagSourceType.PLAYBOOK) {
+            return I18nUtils.getString(I18nKeys.OPS_HUB_BADGE_PLAYBOOK);
+        }
+        if (type == RagSourceType.SAVED_SCRIPT || type == RagSourceType.SAVED_COMMAND) {
+            return I18nUtils.getString(I18nKeys.OPS_HUB_BADGE_SCRIPT);
+        }
+        return I18nUtils.getString(I18nKeys.OPS_HUB_BADGE_RUNBOOK);
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
+        if (!isCardChromeEnabled()) {
+            return;
+        }
         super.paintComponent(g);
         AreaWallpaperRenderer.forArea(AreaType.SYSTEM_INFO)
                 .paintWallpaper(g, getWidth(), getHeight(), getArc(), ThemeUtils.isDark());
@@ -600,6 +813,7 @@ public class KnowledgeBaseSidePanel extends RoundedCardPanel implements ThemeRef
         openFolderBtn.setIcon(AppIcons.FOLDER.get(AppIcons.SIZE_SMALL));
         searchBtn.setIcon(AppIcons.SEARCH.get(AppIcons.SIZE_SMALL));
         statusFooterArea.setForeground(resolveSecondaryTextColor());
+        updateFilterPillStyles();
         triggerSearch();
         revalidate();
         repaint();

@@ -14,6 +14,7 @@ import com.jgl.bovinishell.ui.components.RoundedCardPanel;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
 import com.jgl.bovinishell.utils.ThemeUtils;
+import com.jgl.bovinishell.utils.ToastUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,7 +24,9 @@ import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.ScrollPaneLayout;
@@ -32,6 +35,7 @@ import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.border.EmptyBorder;
+import javax.swing.text.DefaultCaret;
 import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -46,6 +50,12 @@ import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.RoundRectangle2D;
@@ -56,8 +66,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.awt.event.ComponentAdapter;
-import java.awt.event.ComponentEvent;
 
 /**
  * 左侧通知面板 (NotificationPanel) - 采用纯正 IntelliJ IDEA 卡片流设计规范。
@@ -311,56 +319,32 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
      * 构建单条现代 IDEA 风格独立圆角浮动卡片
      */
     private JPanel buildCard(NotificationItem item) {
-        JPanel card = new JPanel(new BorderLayout(8, 0)) {
-            private boolean hovered = false;
-            {
-                addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseEntered(MouseEvent e) {
-                        hovered = true;
-                        repaint();
-                    }
-
-                    @Override
-                    public void mouseExited(MouseEvent e) {
-                        hovered = false;
-                        repaint();
-                    }
-                });
-            }
-
-            @Override
-            public Dimension getMaximumSize() {
-                Dimension pref = getPreferredSize();
-                return new Dimension(Integer.MAX_VALUE, pref.height);
-            }
-
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                try {
-                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    // 绘制 IDEA 风格半透明卡片圆角背景
-                    Color bg = hovered
-                            ? (ThemeUtils.isDark() ? new Color(255, 255, 255, 26) : new Color(0, 0, 0, 16))
-                            : (ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 8));
-                    g2.setColor(bg);
-                    g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 8, 8));
-                } finally {
-                    g2.dispose();
-                }
-                super.paintComponent(g);
-            }
-        };
+        NotificationCardPanel card = new NotificationCardPanel();
         card.setOpaque(false);
         card.setAlignmentX(Component.LEFT_ALIGNMENT);
         card.setBorder(new EmptyBorder(9, 10, 9, 10));
+
+        MouseAdapter hoverSyncListener = new MouseAdapter() {
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                card.setHovered(true);
+            }
+
+            @Override
+            public void mouseExited(MouseEvent e) {
+                if (card.getMousePosition(true) == null) {
+                    card.setHovered(false);
+                }
+            }
+        };
+        card.addMouseListener(hoverSyncListener);
 
         // 1. 左侧：IDEA 风格实心圆形语义状态图标 (16x16)
         Icon statusIcon = createStatusIcon(item);
         JLabel iconLabel = new JLabel(statusIcon);
         iconLabel.setVerticalAlignment(SwingConstants.TOP);
         iconLabel.setBorder(new EmptyBorder(2, 0, 0, 0));
+        iconLabel.addMouseListener(hoverSyncListener);
         card.add(iconLabel, BorderLayout.WEST);
 
         // 2. 中间：通知主体内容 (占据卡片右侧全部可用宽度)
@@ -380,12 +364,14 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
         titleRow.setOpaque(false);
         titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        // 主信息标题 (IDEA 采用蓝色强调色显示通知操作与核心状态)
+        // 主信息标题 (IDEA 采用蓝色强调色显示通知操作与核心状态，支持划词选中与复制)
         String mainText = item.getTitle() != null ? item.getTitle() : "";
         WrappingTextArea titleArea = new WrappingTextArea(mainText);
         titleArea.setAlignmentX(Component.LEFT_ALIGNMENT);
         titleArea.setForeground(ThemeUtils.getInfoColor());
         titleArea.setFont(FontUtils.getUIFont(Font.PLAIN, 12f));
+        titleArea.addMouseListener(hoverSyncListener);
+        installCopyContextMenu(titleArea, item);
         titleRow.add(titleArea, BorderLayout.CENTER);
 
         // 时间戳 (HH:mm) - 仅在标题行靠右展示
@@ -395,11 +381,12 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
             timeLbl.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
             timeLbl.setVerticalAlignment(SwingConstants.TOP);
             timeLbl.setBorder(new EmptyBorder(1, 4, 0, 0));
+            timeLbl.addMouseListener(hoverSyncListener);
             titleRow.add(timeLbl, BorderLayout.EAST);
         }
         content.add(titleRow);
 
-        // 详细描述内容 (次级文本颜色，自适应卡片右侧全宽自动换行，不再被时间戳挤压)
+        // 详细描述内容 (次级文本颜色，自适应卡片右侧全宽自动换行，支持划词选中与复制)
         if (item.getSubtitle() != null && !item.getSubtitle().isEmpty()) {
             content.add(Box.createVerticalStrut(3));
             WrappingTextArea subArea = new WrappingTextArea(item.getSubtitle());
@@ -407,6 +394,8 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
             Color subColor = ThemeUtils.isDark() ? new Color(0xAA, 0xAC, 0xB3) : new Color(0x60, 0x63, 0x68);
             subArea.setForeground(subColor);
             subArea.setFont(FontUtils.getUIFont(Font.PLAIN, 11.5f));
+            subArea.addMouseListener(hoverSyncListener);
+            installCopyContextMenu(subArea, item);
             content.add(subArea);
         }
 
@@ -419,14 +408,108 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
             actionBtn.setFont(FontUtils.getUIFont(Font.PLAIN, 11f));
             actionBtn.setForeground(ThemeUtils.getInfoColor());
             actionBtn.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            actionBtn.addMouseListener(hoverSyncListener);
             if (item.getAction() != null) {
                 actionBtn.addActionListener(e -> item.getAction().run());
             }
             content.add(actionBtn);
         }
 
+        installCardCopyContextMenu(card, item);
         card.add(content, BorderLayout.CENTER);
         return card;
+    }
+
+    private void installCopyContextMenu(WrappingTextArea textArea, NotificationItem item) {
+        JPopupMenu popup = new JPopupMenu();
+
+        JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.SYSINFO_COPY));
+        copyItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        copyItem.addActionListener(e -> {
+            String selected = textArea.getSelectedText();
+            String toCopy = (selected != null && !selected.isEmpty()) ? selected : formatNotificationCopyText(item);
+            copyTextToClipboard(toCopy);
+        });
+        popup.add(copyItem);
+
+        JMenuItem selectAllItem = new JMenuItem(I18nUtils.getString(I18nKeys.IMPORT_EXPORT_BTN_SELECT_ALL));
+        selectAllItem.addActionListener(e -> {
+            textArea.requestFocusInWindow();
+            textArea.selectAll();
+        });
+        popup.add(selectAllItem);
+
+        textArea.setComponentPopupMenu(popup);
+    }
+
+    private void installCardCopyContextMenu(JPanel card, NotificationItem item) {
+        JPopupMenu popup = new JPopupMenu();
+        JMenuItem copyItem = new JMenuItem(I18nUtils.getString(I18nKeys.SYSINFO_COPY));
+        copyItem.setIcon(AppIcons.FILE.get(AppIcons.SIZE_SMALL));
+        copyItem.addActionListener(e -> copyTextToClipboard(formatNotificationCopyText(item)));
+        popup.add(copyItem);
+        card.setComponentPopupMenu(popup);
+    }
+
+    static String formatNotificationCopyText(NotificationItem item) {
+        if (item == null) {
+            return "";
+        }
+        String title = item.getTitle() != null ? item.getTitle().trim() : "";
+        String subtitle = item.getSubtitle() != null ? item.getSubtitle().trim() : "";
+        if (!title.isEmpty() && !subtitle.isEmpty()) {
+            return title + "\n" + subtitle;
+        }
+        return !subtitle.isEmpty() ? subtitle : title;
+    }
+
+    private void copyTextToClipboard(String text) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        try {
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(text), null);
+            ToastUtils.showToast(this, I18nUtils.getString(I18nKeys.KEYMANAGER_MSG_COPIED));
+        } catch (Exception ex) {
+            log.warn("复制通知内容到剪贴板失败: {}", ex.getMessage());
+        }
+    }
+
+    private static final class NotificationCardPanel extends JPanel {
+        private boolean hovered;
+
+        private NotificationCardPanel() {
+            super(new BorderLayout(8, 0));
+        }
+
+        private void setHovered(boolean hovered) {
+            if (this.hovered != hovered) {
+                this.hovered = hovered;
+                repaint();
+            }
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            Dimension pref = getPreferredSize();
+            return new Dimension(Integer.MAX_VALUE, pref.height);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Graphics2D g2 = (Graphics2D) g.create();
+            try {
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                Color bg = hovered
+                        ? (ThemeUtils.isDark() ? new Color(255, 255, 255, 26) : new Color(0, 0, 0, 16))
+                        : (ThemeUtils.isDark() ? new Color(255, 255, 255, 14) : new Color(0, 0, 0, 8));
+                g2.setColor(bg);
+                g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 8, 8));
+            } finally {
+                g2.dispose();
+            }
+            super.paintComponent(g);
+        }
     }
 
     /**
@@ -473,10 +556,30 @@ public class NotificationPanel extends RoundedCardPanel implements ThemeRefresha
             setLineWrap(true);
             setWrapStyleWord(true);
             setEditable(false);
-            setFocusable(false);
+            setFocusable(true);
             setOpaque(false);
             setMargin(new Insets(0, 0, 0, 0));
             setBorder(BorderFactory.createEmptyBorder());
+            setCursor(Cursor.getPredefinedCursor(Cursor.TEXT_CURSOR));
+            setCaretColor(new Color(0, 0, 0, 0));
+            if (getCaret() instanceof DefaultCaret caret) {
+                caret.setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
+            }
+            addFocusListener(new FocusAdapter() {
+                @Override
+                public void focusLost(FocusEvent e) {
+                    if (e.isTemporary()) {
+                        return;
+                    }
+                    Component opposite = e.getOppositeComponent();
+                    if (opposite != null && SwingUtilities.getAncestorOfClass(JPopupMenu.class, opposite) != null) {
+                        return;
+                    }
+                    if (getSelectionStart() != getSelectionEnd()) {
+                        setCaretPosition(getCaretPosition());
+                    }
+                }
+            });
         }
 
         @Override

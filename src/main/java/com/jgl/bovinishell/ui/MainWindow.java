@@ -63,6 +63,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
     private McpMonitorPanel mcpMonitorPanel;
     private PlaybookPanel playbookPanel;
     private KnowledgeBaseSidePanel knowledgeBaseSidePanel;
+    private OpsHubSidePanel opsHubSidePanel;
     private SftpPanelWrapper sftpPanelWrapper;
     private TerminalAreaController terminalAreaController;
     private ToolWindowManager toolWindowManager;
@@ -233,6 +234,7 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         mcpMonitorPanel = new McpMonitorPanel();
         playbookPanel = new PlaybookPanel(this, null, null);
         knowledgeBaseSidePanel = new KnowledgeBaseSidePanel();
+        opsHubSidePanel = new OpsHubSidePanel(this, playbookPanel, knowledgeBaseSidePanel);
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -298,8 +300,11 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
         toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
         toolWindowManager.registerToolWindow("McpMonitor", "right", mcpMonitorPanel);
-        toolWindowManager.registerToolWindow("Playbook", "right", playbookPanel);
-        toolWindowManager.registerToolWindow("KnowledgeBase", "right", knowledgeBaseSidePanel);
+        toolWindowManager.registerToolWindow("OpsHub", "right", opsHubSidePanel);
+        toolWindowManager.registerToolWindowAlias("KnowledgeBase", "OpsHub",
+                opsHubSidePanel::showKnowledgeTab, opsHubSidePanel::isKnowledgeTabActive);
+        toolWindowManager.registerToolWindowAlias("Playbook", "OpsHub",
+                opsHubSidePanel::showPlaybookTab, opsHubSidePanel::isPlaybookTabActive);
         toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
@@ -367,6 +372,10 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
 
     public McpMonitorPanel getMcpMonitorPanel() {
         return mcpMonitorPanel;
+    }
+
+    public OpsHubSidePanel getOpsHubSidePanel() {
+        return opsHubSidePanel;
     }
 
     private void bindMcpSessionBridge() {

@@ -1210,7 +1210,10 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
             mainWindow.refreshData();
         }
         ToastUtils.showSuccess(resolveOwnerWindow(), I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_ROLLED_BACK, relativePaths.size()));
-        syncWorkingTreeAndReloadChangesAsync();
+        EventBusManager.post(new CloudSyncStateEvent(
+                SyncStatus.IDLE,
+                syncCfg.getLastSyncedRevision(),
+                I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_ROLLED_BACK, relativePaths.size())));
     }
 
     private void populateLastCommitMessage() {
@@ -1326,9 +1329,16 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
             String commitSha = gitService.commitSelectedFiles(
                     gitPath, repoDir, filesToCommit, finalCommitMsg, authorName, authorEmail, amend);
 
+            String commitMsgPreview = formatCommitSuccessMessage(pushAfterCommit, finalCommitMsg);
             if (pushAfterCommit) {
                 if (!syncCfg.getGitRemoteUrl().isBlank()) {
-                    GitEnvironmentService.GitExecResult pushRes = gitService.push(gitPath, repoDir, branch);
+                    GitEnvironmentService.GitExecResult pushRes;
+                    EventBusManager.post(GitTaskProgressEvent.start("Pushing...", null));
+                    try {
+                        pushRes = gitService.push(gitPath, repoDir, branch);
+                    } finally {
+                        EventBusManager.post(GitTaskProgressEvent.finish());
+                    }
                     if (!pushRes.isSuccess() && pushRes.getMergedOutput().contains("non-fast-forward")) {
                         log.info("Push rejected due to remote updates, attempting automatic pull --rebase...");
                         EventBusManager.post(GitTaskProgressEvent.start("Updating branches...", null));
@@ -1340,7 +1350,12 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                         }
                         gitService.resolveVaultFileConflictIfNeeded(gitPath, repoDir);
                         if (pullRes.isSuccess()) {
-                            pushRes = gitService.push(gitPath, repoDir, branch);
+                            EventBusManager.post(GitTaskProgressEvent.start("Pushing...", null));
+                            try {
+                                pushRes = gitService.push(gitPath, repoDir, branch);
+                            } finally {
+                                EventBusManager.post(GitTaskProgressEvent.finish());
+                            }
                         } else if (gitService.isRebaseInProgress(repoDir)) {
                             gitService.abortRebase(gitPath, repoDir);
                         }
@@ -1352,39 +1367,79 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
                     CloudSyncService syncService = getSyncServiceSafely();
                     if (syncService != null && syncCfg.isConfigured()
                             && (syncCfg.getProviderTypeEnum().isGitRepositoryMode() || !syncCfg.getMasterPasswordPlain().isBlank())) {
-                        return syncService.pushNow(false, finalCommitMsg);
+                        SyncResult pushed = syncService.pushNow(false, finalCommitMsg);
+                        if (pushed != null && pushed.success()) {
+                            return SyncResult.ok(pushed.actionType(), pushed.revision(),
+                                    pushed.updatedCategories(), pushed.recordCounts(), commitMsgPreview);
+                        }
+                        return pushed;
                     }
                 }
             }
 
-            String shortSha = commitSha != null && commitSha.length() > 8 ? commitSha.substring(0, 8) : commitSha;
-            String msg = pushAfterCommit
-                    ? "Committed & Pushed (" + shortSha + ")"
-                    : "Committed " + filesToCommit.size() + " files (" + shortSha + ")";
             long nextRev = syncCfg.getLastSyncedRevision() + 1L;
-            EventBusManager.post(new CloudSyncStateEvent(SyncStatus.UP_TO_DATE, nextRev, msg));
-            return SyncResult.ok(ActionType.PUSHED, nextRev, filesToCommit.size(), Map.of(), msg);
+            EventBusManager.post(new CloudSyncStateEvent(SyncStatus.UP_TO_DATE, nextRev, commitMsgPreview));
+            return SyncResult.ok(ActionType.PUSHED, nextRev, filesToCommit.size(), Map.of(), commitMsgPreview);
         }, AppExecutors.virtualExecutor()).whenComplete((res, ex) -> SwingUtilities.invokeLater(() -> {
             pullBtn.setEnabled(true);
             pushBtn.setEnabled(true);
+            Component toastTarget = owner != null ? owner : this;
             if (ex != null) {
                 Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-                ToastUtils.showError(owner, cause.getMessage());
+                ToastUtils.showError(toastTarget, cause.getMessage());
                 CloudSyncNotificationHelper.postError(pushAfterCommit ? "Git 推送失败" : "Git 提交失败", cause.getMessage());
                 syncWorkingTreeAndReloadChangesAsync();
                 return;
             }
             commitMessageArea.setText("");
             amendCheckBox.setSelected(false);
-            handleSyncCompletion(owner, res, null);
+            handleSyncCompletion(toastTarget, res, null, pushAfterCommit);
             syncWorkingTreeAndReloadChangesAsync();
         }));
     }
 
-    private void handleSyncCompletion(Window owner, SyncResult res, Throwable ex) {
+    /**
+     * 截取 Commit 首行前 6 个字符作为成功提示摘要，超过 6 个字符使用 {@code ...} 替代。
+     */
+    public static String formatCommitMessagePreview(String commitMessage) {
+        if (commitMessage == null) {
+            return "";
+        }
+        String firstLine = "";
+        for (String line : commitMessage.split("\r?\n")) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                firstLine = trimmed;
+                break;
+            }
+        }
+        if (firstLine.isEmpty()) {
+            return "";
+        }
+        int maxCodePoints = 6;
+        int totalCodePoints = firstLine.codePointCount(0, firstLine.length());
+        if (totalCodePoints <= maxCodePoints) {
+            return firstLine;
+        }
+        int endIndex = firstLine.offsetByCodePoints(0, maxCodePoints);
+        return firstLine.substring(0, endIndex) + "...";
+    }
+
+    /**
+     * 组装 Commit / Commit and Push 成功提示文案（展示 commit 信息前 6 字 + {@code ...}）。
+     */
+    public static String formatCommitSuccessMessage(boolean pushAfterCommit, String commitMessage) {
+        String preview = formatCommitMessagePreview(commitMessage);
+        String key = pushAfterCommit
+                ? I18nKeys.CLOUD_SYNC_UI_TOAST_COMMIT_PUSH_SUCCESS
+                : I18nKeys.CLOUD_SYNC_UI_TOAST_COMMIT_SUCCESS;
+        return I18nUtils.getString(key, preview);
+    }
+
+    private void handleSyncCompletion(Component toastTarget, SyncResult res, Throwable ex, boolean pushAfterCommit) {
         if (ex != null) {
             Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
-            ToastUtils.showError(owner, cause.getMessage());
+            ToastUtils.showError(toastTarget, cause.getMessage());
             CloudSyncNotificationHelper.postError("云端同步失败", cause.getMessage());
             return;
         }
@@ -1395,18 +1450,19 @@ public class CloudSyncSidePanel extends RoundedCardPanel implements ThemeRefresh
             if (mainWindow != null && (res.actionType() == ActionType.PULLED || res.actionType() == ActionType.MERGED)) {
                 mainWindow.refreshData();
             }
-            if (res.message() != null && !res.message().isBlank()) {
-                ToastUtils.showSuccess(owner, res.message());
-                String title = switch (res.actionType()) {
-                    case PULLED -> "云端拉取成功";
-                    case PUSHED -> "Git 提交与推送成功";
-                    case MERGED -> "云端合并同步成功";
-                    default -> "云端同步成功";
-                };
-                CloudSyncNotificationHelper.postSuccess(title, res.message());
-            }
+            String title = switch (res.actionType()) {
+                case PULLED -> I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_PULL_SUCCESS);
+                case PUSHED -> I18nUtils.getString(pushAfterCommit
+                        ? I18nKeys.CLOUD_SYNC_NOTIFY_COMMIT_PUSH_SUCCESS
+                        : I18nKeys.CLOUD_SYNC_NOTIFY_COMMIT_SUCCESS);
+                case MERGED -> I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_MERGE_SUCCESS);
+                default -> I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_SYNC_SUCCESS);
+            };
+            String displayMsg = (res.message() != null && !res.message().isBlank()) ? res.message() : title;
+            ToastUtils.showSuccess(toastTarget, displayMsg);
+            CloudSyncNotificationHelper.postSuccess(title, displayMsg);
         } else if (res.errorMessage() != null && !res.errorMessage().isBlank()) {
-            ToastUtils.showError(owner, res.errorMessage());
+            ToastUtils.showError(toastTarget, res.errorMessage());
             CloudSyncNotificationHelper.postError("云端同步失败", res.errorMessage());
         }
     }

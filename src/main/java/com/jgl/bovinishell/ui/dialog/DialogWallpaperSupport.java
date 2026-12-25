@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import javax.swing.*;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.ComponentUI;
+import javax.swing.plaf.basic.BasicComboPopup;
 import javax.swing.table.JTableHeader;
 import java.awt.*;
 import java.awt.event.*;
@@ -154,6 +155,7 @@ public final class DialogWallpaperSupport {
             new DialogCatalogEntry(PopupCategory.CONTEXT_MENU, "TransferTaskContextMenu", "com.jgl.bovinishell.ui.transfer.TransferTaskRowPanel", "传输任务条目右键菜单与详情表右键菜单"),
 
             // 四类：轻量级确认与输入提示框 (QUICK_PROMPT)
+            new DialogCatalogEntry(PopupCategory.QUICK_PROMPT, "QuickPromptDialog", "com.jgl.bovinishell.ui.dialog.QuickPromptDialog", "无图标居中对齐的轻量下拉选择与单行文本输入对话框"),
             new DialogCatalogEntry(PopupCategory.QUICK_PROMPT, "JOptionPaneConfirmAndInput", "javax.swing.JOptionPane", "全应用轻量级确认框（退出/删除/重启/导入确认）与单行输入框（新建/重命名文件夹、文件、分类、密钥）"),
 
             // 五类：文件与颜色选择器 (SYSTEM_CHOOSER)
@@ -702,16 +704,26 @@ public final class DialogWallpaperSupport {
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static void applyListGlassStyle(JList list, boolean hasWallpaper) {
         saveOriginalComponentState(list);
+        boolean inComboPopup = SwingUtilities.getAncestorOfClass(BasicComboPopup.class, list) != null;
         ListCellRenderer currentRenderer = list.getCellRenderer();
         if (!(currentRenderer instanceof GlassListCellRendererWrapper) && currentRenderer != null) {
             list.setCellRenderer(new GlassListCellRendererWrapper(currentRenderer));
         }
         if (list.getCellRenderer() instanceof GlassListCellRendererWrapper wrapper) {
-            wrapper.setGlassActive(hasWallpaper);
+            wrapper.setTransparentUnselected(hasWallpaper || inComboPopup);
         }
         if (hasWallpaper) {
             list.setOpaque(false);
             list.setBackground(new Color(0, 0, 0, 0));
+        } else if (inComboPopup) {
+            // JComboBox 下拉弹层内部列表保持透明并与外层 PopupMenu/ComboBox.popupBackground 统一，
+            // 严禁回写为更浅的 List.background，杜绝深色圆角下拉框内出现多余的方形浅灰底块
+            list.setOpaque(false);
+            Color popupBg = UIManager.getColor("ComboBox.popupBackground");
+            if (popupBg == null) {
+                popupBg = ThemeUtils.getCardBackgroundColor();
+            }
+            list.setBackground(popupBg);
         } else {
             Boolean origOpaque = (Boolean) list.getClientProperty(CLIENT_PROP_ORIG_OPAQUE);
             list.setOpaque(origOpaque != null ? origOpaque : true);
@@ -720,22 +732,35 @@ public final class DialogWallpaperSupport {
     }
 
     private static final class GlassListCellRendererWrapper<E> implements ListCellRenderer<E> {
+        private static final String CLIENT_PROP_FORCED_TRANSPARENT = "bovini.glass.cellForcedTransparent";
+
         private final ListCellRenderer<E> delegate;
-        private boolean glassActive;
+        private boolean transparentUnselected;
 
         private GlassListCellRendererWrapper(ListCellRenderer<E> delegate) {
             this.delegate = delegate;
         }
 
-        private void setGlassActive(boolean glassActive) {
-            this.glassActive = glassActive;
+        private void setTransparentUnselected(boolean transparentUnselected) {
+            this.transparentUnselected = transparentUnselected;
         }
 
         @Override
         public Component getListCellRendererComponent(JList<? extends E> list, E value, int index, boolean isSelected, boolean cellHasFocus) {
             Component c = delegate.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-            if (glassActive && !isSelected && c instanceof JComponent jc) {
-                jc.setOpaque(false);
+            if (c instanceof JComponent jc) {
+                if (transparentUnselected && !isSelected) {
+                    if (jc.isOpaque()) {
+                        jc.setOpaque(false);
+                        jc.putClientProperty(CLIENT_PROP_FORCED_TRANSPARENT, Boolean.TRUE);
+                    }
+                } else if (Boolean.TRUE.equals(jc.getClientProperty(CLIENT_PROP_FORCED_TRANSPARENT))) {
+                    // DefaultListCellRenderer / BasicComboBoxRenderer 复用了单个 JLabel 实例：
+                    // 未选中行将其置为透明后，在选中/悬停行或关闭透明模式时必须恢复 opaque=true，
+                    // 否则 FlatListUI 的 RoundedSelectionGraphics 无法拦截背景 fillRect，导致圆角灰色悬停背景丢失
+                    jc.setOpaque(true);
+                    jc.putClientProperty(CLIENT_PROP_FORCED_TRANSPARENT, null);
+                }
             }
             return c;
         }

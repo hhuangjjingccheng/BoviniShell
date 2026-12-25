@@ -9,6 +9,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 
 public class ToolWindowManager {
     private final JSplitPane mainSplit;
@@ -20,7 +21,11 @@ public class ToolWindowManager {
     private MainWindow mainWindow;
     private final Map<String, JComponent> registeredWindows = new HashMap<>();
     private final Map<String, String> windowPositions = new HashMap<>();
+    private final Map<String, ToolWindowAlias> windowAliases = new HashMap<>();
     private final Map<String, Integer> lastLeftPanelWidths = new HashMap<>();
+
+    private record ToolWindowAlias(String targetId, Runnable onSelect, BooleanSupplier isSelected) {
+    }
     private final Map<String, Integer> lastRightPanelWidths = new HashMap<>();
     private final Map<String, Integer> lastBottomPanelHeights = new HashMap<>();
     private String activeLeftWindow = null;
@@ -64,7 +69,32 @@ public class ToolWindowManager {
         windowPositions.put(id, position);
     }
 
+    /**
+     * 为融合型多标签工具窗口注册向后兼容的旧 ID 别名路由（如 {@code Playbook} / {@code KnowledgeBase} -> {@code OpsHub}）。
+     */
+    public void registerToolWindowAlias(String aliasId, String targetId, Runnable onSelect, BooleanSupplier isSelected) {
+        if (aliasId != null && targetId != null) {
+            windowAliases.put(aliasId, new ToolWindowAlias(targetId, onSelect, isSelected));
+        }
+    }
+
     public void toggleToolWindow(String id) {
+        ToolWindowAlias alias = windowAliases.get(id);
+        if (alias != null) {
+            String targetId = alias.targetId();
+            String pos = windowPositions.get(targetId);
+            boolean alreadyOpenOnSameTab = isToolWindowVisible(targetId, pos)
+                    && (alias.isSelected() == null || alias.isSelected().getAsBoolean());
+            if (alreadyOpenOnSameTab) {
+                toggleToolWindow(targetId);
+            } else {
+                if (alias.onSelect() != null) {
+                    alias.onSelect().run();
+                }
+                showByPosition(targetId, pos);
+            }
+            return;
+        }
         String pos = windowPositions.get(id);
         if (pos == null) return;
         if ("left".equalsIgnoreCase(pos)) {
@@ -85,6 +115,29 @@ public class ToolWindowManager {
             } else {
                 showBottom(id);
             }
+        }
+    }
+
+    private boolean isToolWindowVisible(String targetId, String pos) {
+        if ("left".equalsIgnoreCase(pos)) {
+            return targetId.equals(activeLeftWindow) && leftAnchor.isVisible();
+        }
+        if ("right".equalsIgnoreCase(pos)) {
+            return targetId.equals(activeRightWindow) && rightAnchor.isVisible();
+        }
+        if ("bottom".equalsIgnoreCase(pos)) {
+            return targetId.equals(activeBottomWindow) && bottomAnchor.isVisible();
+        }
+        return false;
+    }
+
+    private void showByPosition(String targetId, String pos) {
+        if ("left".equalsIgnoreCase(pos)) {
+            showLeft(targetId);
+        } else if ("right".equalsIgnoreCase(pos)) {
+            showRight(targetId);
+        } else if ("bottom".equalsIgnoreCase(pos)) {
+            showBottom(targetId);
         }
     }
 
@@ -127,6 +180,13 @@ public class ToolWindowManager {
     }
 
     public void showRight(String id) {
+        ToolWindowAlias alias = windowAliases.get(id);
+        if (alias != null) {
+            if (alias.onSelect() != null) {
+                alias.onSelect().run();
+            }
+            id = alias.targetId();
+        }
         JComponent comp = registeredWindows.get(id);
         if (comp == null) return;
         if (activeRightWindow != null && !activeRightWindow.equals(id)) {

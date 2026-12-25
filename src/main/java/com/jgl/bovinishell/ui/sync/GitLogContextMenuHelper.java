@@ -2,14 +2,18 @@ package com.jgl.bovinishell.ui.sync;
 
 import com.jgl.bovinishell.config.AppIcons;
 import com.jgl.bovinishell.config.CloudSyncConfig;
+import com.jgl.bovinishell.config.I18nKeys;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
+import com.jgl.bovinishell.core.event.GitTaskProgressEvent;
 import com.jgl.bovinishell.core.event.OpenLocalFileEvent;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitBranchInfo;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitCommitRecord;
+import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitExecResult;
 import com.jgl.bovinishell.sync.git.GitEnvironmentService.GitFileChange;
 import com.jgl.bovinishell.utils.FontUtils;
+import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.ToastUtils;
 
 import javax.swing.Icon;
@@ -127,8 +131,28 @@ public final class GitLogContextMenuHelper {
                             CloudSyncConfig c = GitLogPresenter.loadSyncConfig();
                             String gp = gitService.detectGitExecutable(c.getGitExecutablePath());
                             File rd = GitLogPresenter.resolveRepoDir(c);
-                            gitService.push(gp, rd, branch);
-                            SwingUtilities.invokeLater(() -> ToastUtils.showToast(invoker, "Pushed branch " + branch));
+                            EventBusManager.post(GitTaskProgressEvent.start("Pushing...", null));
+                            GitExecResult pushRes;
+                            try {
+                                pushRes = gitService.push(gp, rd, branch);
+                            } finally {
+                                EventBusManager.post(GitTaskProgressEvent.finish());
+                            }
+                            SwingUtilities.invokeLater(() -> {
+                                if (pushRes.isSuccess()) {
+                                    String okMsg = I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_BRANCH_PUSHED, branch);
+                                    ToastUtils.showSuccess(invoker, okMsg);
+                                    CloudSyncNotificationHelper.postSuccess(
+                                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_PUSH_SUCCESS), okMsg);
+                                    presenter.refreshAllAsync();
+                                } else {
+                                    String errDetail = pushRes.getMergedOutput();
+                                    ToastUtils.showError(invoker,
+                                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_UI_TOAST_PUSH_FAILED, errDetail));
+                                    CloudSyncNotificationHelper.postError(
+                                            I18nUtils.getString(I18nKeys.CLOUD_SYNC_NOTIFY_PUSH_FAILED), errDetail);
+                                }
+                            });
                         }, AppExecutors.virtualExecutor());
                     }));
             menu.addSeparator();

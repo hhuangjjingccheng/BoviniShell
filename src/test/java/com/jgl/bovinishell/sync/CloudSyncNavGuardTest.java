@@ -15,6 +15,8 @@ import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.repository.impl.JsonConfigRepository;
 import com.jgl.bovinishell.sync.model.CloudSyncProviderType;
 import com.jgl.bovinishell.ui.FarLeftBarPanel;
+import com.jgl.bovinishell.ui.sync.CloudSyncSidePanel;
+import com.jgl.bovinishell.utils.I18nUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,6 +60,7 @@ public class CloudSyncNavGuardTest {
     @AfterEach
     void tearDown() {
         FarLeftBarPanel.setPromptDialogEnabled(true);
+        I18nUtils.setLocale(Locale.of("zh", "CN"));
         AppContext.shutdown();
     }
 
@@ -223,5 +227,29 @@ public class CloudSyncNavGuardTest {
                 "CloudSync 图标 ToolTip 必须提示未配置: " + cloudSyncTip);
         assertTrue(gitLogTip.contains("未配置") || gitLogTip.contains("Not Configured"),
                 "GitLog 图标 ToolTip 必须提示未配置: " + gitLogTip);
+    }
+
+    @Test
+    @DisplayName("验证 Commit / Commit and Push 成功提示仅截取提交信息前 6 字并以 ... 替代超出部分")
+    void testCommitSuccessPreviewTruncatesAfterSixChars() {
+        assertEquals("更新配置", CloudSyncSidePanel.formatCommitMessagePreview("更新配置"));
+        assertEquals("修复中文同步", CloudSyncSidePanel.formatCommitMessagePreview("修复中文同步"));
+        assertEquals("修复中文文件...", CloudSyncSidePanel.formatCommitMessagePreview("修复中文文件名同步问题\n补充细节说明"));
+        assertEquals("chore(...", CloudSyncSidePanel.formatCommitMessagePreview("  chore(sync): update sessions.json  "));
+        assertEquals("", CloudSyncSidePanel.formatCommitMessagePreview("   \n  "));
+
+        I18nUtils.setLocale(Locale.of("zh", "CN"));
+        assertEquals("提交成功：修复中文文件...",
+                CloudSyncSidePanel.formatCommitSuccessMessage(false, "修复中文文件名同步问题"));
+        assertEquals("提交并推送成功：修复中文文件...",
+                CloudSyncSidePanel.formatCommitSuccessMessage(true, "修复中文文件名同步问题"));
+        assertEquals("提交成功：更新配置",
+                CloudSyncSidePanel.formatCommitSuccessMessage(false, "更新配置"));
+
+        I18nUtils.setLocale(Locale.ENGLISH);
+        assertEquals("Committed: chore(...",
+                CloudSyncSidePanel.formatCommitSuccessMessage(false, "chore(sync): update config"));
+        assertEquals("Committed & Pushed: chore(...",
+                CloudSyncSidePanel.formatCommitSuccessMessage(true, "chore(sync): update config"));
     }
 }
