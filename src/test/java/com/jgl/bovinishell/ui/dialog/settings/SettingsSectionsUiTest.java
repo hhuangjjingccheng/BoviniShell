@@ -13,22 +13,20 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SettingsSectionsUiTest {
 
     @Test
-    @DisplayName("验证 SystemGeneral / Keymap / JavaRuntime / ImportExport / About 面板的加载与回写契约")
+    @DisplayName("验证 SystemGeneral / Keymap / ImportExport / About 面板的加载与回写契约")
     void testAllSettingsSectionPanelsContract() throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             AppConfig config = new AppConfig();
             config.setConfirmExit(false);
             config.setRestoreActiveSessions(false);
-            config.setJavaHome("/opt/test/jdk21");
 
             SystemGeneralSettingsPanel generalPanel = new SystemGeneralSettingsPanel();
             KeymapSettingsPanel keymapPanel = new KeymapSettingsPanel();
-            JavaRuntimeSettingsPanel javaPanel = new JavaRuntimeSettingsPanel(null);
             ImportExportSettingsPanel importExportPanel = new ImportExportSettingsPanel(null);
             AboutSettingsPanel aboutPanel = new AboutSettingsPanel(null);
 
             List<SettingsSection> sections = List.of(
-                    generalPanel, keymapPanel, javaPanel, importExportPanel, aboutPanel
+                    generalPanel, keymapPanel, importExportPanel, aboutPanel
             );
 
             for (SettingsSection section : sections) {

@@ -68,7 +68,6 @@ class RepositoryTest {
 
         config.setTheme("Light");
         config.setUiFontSize(15);
-        config.setJavaHome("/test/path/java21");
         config.setTerminalFontFamily("Menlo");
         config.setTerminalFontSize(14);
         config.setTerminalCursorShape("BLOCK");
@@ -82,7 +81,6 @@ class RepositoryTest {
         assertSame(config, reloaded, "连续 loadConfig 应直接命中内存缓存");
         assertEquals("Light", reloaded.getTheme());
         assertEquals(15, reloaded.getUiFontSize());
-        assertEquals("/test/path/java21", reloaded.getJavaHome());
         assertEquals("Menlo", reloaded.getTerminalFontFamily());
         assertEquals(14, reloaded.getTerminalFontSize());
         assertEquals("BLOCK", reloaded.getTerminalCursorShape());
@@ -96,7 +94,6 @@ class RepositoryTest {
         assertNotNull(reloadedFromDisk);
         assertEquals("Light", reloadedFromDisk.getTheme());
         assertEquals(15, reloadedFromDisk.getUiFontSize());
-        assertEquals("/test/path/java21", reloadedFromDisk.getJavaHome());
         assertEquals("Menlo", reloadedFromDisk.getTerminalFontFamily());
         assertEquals(14, reloadedFromDisk.getTerminalFontSize());
         assertEquals("BLOCK", reloadedFromDisk.getTerminalCursorShape());
@@ -105,11 +102,11 @@ class RepositoryTest {
         assertEquals(20, reloadedFromDisk.getSshTimeoutSeconds());
         assertEquals(45, reloadedFromDisk.getSshKeepAliveInterval());
 
-        // 验证持久化 JSON 文件精炼纯净，使用 javaHome 且包含结构化 terminal，不包含冗余/旧版字段
+        // 验证持久化 JSON 文件精炼纯净，包含结构化 terminal，不包含已退役的 javaHome 或旧版扁平字段
         File configFile = new File(tempDir.toFile(), "app_config.json");
         assertTrue(configFile.exists());
         String content = java.nio.file.Files.readString(configFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
-        assertTrue(content.contains("\"javaHome\""), "持久化 JSON 应包含 javaHome 字段");
+        assertFalse(content.contains("\"javaHome\""), "持久化 JSON 不应再包含已退役的 javaHome 字段");
         assertTrue(content.contains("\"terminal\""), "持久化 JSON 应包含结构化 terminal 对象");
         assertTrue(content.contains("\"fontFamily\": \"Menlo\""), "terminal 应包含 fontFamily");
         assertTrue(content.contains("\"defaultPort\": 2222"), "terminal 应包含 defaultPort");
@@ -138,7 +135,7 @@ class RepositoryTest {
             String devContent = java.nio.file.Files.readString(mockDevFile.toPath(), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(devContent.contains("\"theme\": \"Dark\""));
             assertTrue(devContent.contains("\"uiFontSize\": 16"));
-            assertTrue(devContent.contains("\"javaHome\": \"/test/path/java21\""));
+            assertFalse(devContent.contains("\"javaHome\""));
             assertTrue(devContent.contains("\"terminal\""));
             assertTrue(devContent.contains("\"defaultPort\": 22"));
             assertFalse(devContent.contains("\"terminalFontFamily\""));

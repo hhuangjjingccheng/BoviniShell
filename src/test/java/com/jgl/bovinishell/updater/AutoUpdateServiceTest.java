@@ -183,16 +183,19 @@ public class AutoUpdateServiceTest {
     void testGenerateUpdateScriptContent(@TempDir Path tempDir) {
         Path newJar = tempDir.resolve("updates/BoviniShell-1.2.0-fat.jar");
         Path curJar = tempDir.resolve("app/BoviniShell.jar");
+        Path aotDir = tempDir.resolve("cache");
 
-        String shScript = AutoUpdateService.generateUpdateScriptContent(newJar, curJar, "/usr/bin/java", false);
+        String shScript = AutoUpdateService.generateUpdateScriptContent(newJar, curJar, "/usr/bin/java", null, aotDir, false);
         assertTrue(shScript.contains("#!/bin/sh"));
         assertTrue(shScript.contains("mv -f"));
         assertTrue(shScript.contains("nohup \"/usr/bin/java\" -jar"));
+        assertTrue(shScript.contains("bovinishell.aot"), "macOS/Linux 自替换脚本应在覆盖成功后清理旧 Leyden AOT 缓存");
 
-        String batScript = AutoUpdateService.generateUpdateScriptContent(newJar, curJar, "C:\\Program Files\\Java\\bin\\javaw.exe", true);
+        String batScript = AutoUpdateService.generateUpdateScriptContent(newJar, curJar, "C:\\Program Files\\Java\\bin\\javaw.exe", null, aotDir, true);
         assertTrue(batScript.contains("@echo off"));
         assertTrue(batScript.contains("move /Y"));
         assertTrue(batScript.contains("start \"\" \"C:\\Program Files\\Java\\bin\\javaw.exe\" -jar"));
+        assertTrue(batScript.contains("bovinishell.aot"), "Windows 自替换脚本应在覆盖成功后清理旧 Leyden AOT 缓存");
 
         // 验证 jpackage 原生打包结构 (macOS .app/Contents/app/BoviniShell-fat.jar) 下的原生启动器探测与重启指令
         Path macBundleJar = tempDir.resolve("BoviniShell.app/Contents/app/BoviniShell-fat.jar");
@@ -209,17 +212,16 @@ public class AutoUpdateServiceTest {
         String expectedShLauncher = macNativeBin.toAbsolutePath().toString().replace("\\", "\\\\");
         assertTrue(macBundleScript.contains(expectedShLauncher), "jpackage 环境下应直接拉起原生启动器");
 
-        // 验证 macOS 不含 JRE 极简包结构 (BoviniShell.app/Contents/Resources/BoviniShell-fat.jar) 下的原生启动器探测
-        Path localJreJar = tempDir.resolve("LocalJre/BoviniShell.app/Contents/Resources/BoviniShell-fat.jar");
-        Path localJreLauncher = tempDir.resolve("LocalJre/BoviniShell.app/Contents/MacOS/BoviniShell");
+        // 验证 Windows jpackage 自包含原生打包结构 (BoviniShell/app/BoviniShell-fat.jar) 下的原生启动器探测
+        Path winBundleJar = tempDir.resolve("WinApp/BoviniShell/app/BoviniShell-fat.jar");
+        Path winNativeBin = tempDir.resolve("WinApp/BoviniShell/BoviniShell.exe");
         assertDoesNotThrow(() -> {
-            Files.createDirectories(localJreJar.getParent());
-            Files.createDirectories(localJreLauncher.getParent());
-            Files.writeString(localJreJar, "jar");
-            Files.writeString(localJreLauncher, "launcher");
+            Files.createDirectories(winBundleJar.getParent());
+            Files.writeString(winBundleJar, "jar");
+            Files.writeString(winNativeBin, "exe");
         });
-        assertEquals(localJreLauncher.toAbsolutePath(), AutoUpdateService.resolveNativeAppLauncher(localJreJar),
-                "应自动识别 macOS 不含 JRE 极简 .app 内的原生启动脚本");
+        assertEquals(winNativeBin.toAbsolutePath(), AutoUpdateService.resolveNativeAppLauncher(winBundleJar),
+                "应自动识别 Windows jpackage 自包含安装包内的原生启动器");
     }
 
     @Test

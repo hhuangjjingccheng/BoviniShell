@@ -4,11 +4,14 @@ import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import com.jgl.bovinishell.ui.MainWindow;
+import com.jgl.bovinishell.updater.AutoUpdateService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.awt.Window;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -75,20 +78,38 @@ public class AppLifecycleManager {
                     System.getProperty("java.home") + File.separator + "bin" + File.separator + "java"
             );
 
-            List<String> command = new ArrayList<>();
-            command.add(javaBin);
-
             File codeLocation = new File(
                     BoviniShellLauncher.class.getProtectionDomain().getCodeSource().getLocation().toURI()
             );
 
-            if (codeLocation.isFile() && codeLocation.getName().endsWith(".jar")) {
-                command.add("-jar");
-                command.add(codeLocation.getAbsolutePath());
+            Path nativeLauncher = (codeLocation.isFile() && codeLocation.getName().endsWith(".jar"))
+                    ? AutoUpdateService.resolveNativeAppLauncher(codeLocation.toPath())
+                    : null;
+
+            List<String> command = new ArrayList<>();
+            if (nativeLauncher != null) {
+                command.add(nativeLauncher.toAbsolutePath().toString());
             } else {
-                command.add("-cp");
-                command.add(System.getProperty("java.class.path"));
-                command.add(BoviniShellLauncher.class.getName());
+                command.add(javaBin);
+                if (AotCacheManager.isJdk25OrHigher()) {
+                    command.add("--enable-native-access=ALL-UNNAMED");
+                    command.add("--sun-misc-unsafe-memory-access=allow");
+                    command.add("-XX:+UseG1GC");
+                    command.add("-XX:+UseCompactObjectHeaders");
+                    Path aotFile = AotCacheManager.resolveCacheFile();
+                    if (Files.isRegularFile(aotFile)) {
+                        command.add("-XX:AOTMode=auto");
+                        command.add("-XX:AOTCache=" + aotFile.toAbsolutePath());
+                    }
+                }
+                if (codeLocation.isFile() && codeLocation.getName().endsWith(".jar")) {
+                    command.add("-jar");
+                    command.add(codeLocation.getAbsolutePath());
+                } else {
+                    command.add("-cp");
+                    command.add(System.getProperty("java.class.path"));
+                    command.add(BoviniShellLauncher.class.getName());
+                }
             }
 
             if (!exitOnRestart) {

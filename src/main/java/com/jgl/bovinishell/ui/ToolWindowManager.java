@@ -10,6 +10,7 @@ import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 public class ToolWindowManager {
     private final JSplitPane mainSplit;
@@ -20,6 +21,7 @@ public class ToolWindowManager {
     private final JPanel bottomAnchor;
     private MainWindow mainWindow;
     private final Map<String, JComponent> registeredWindows = new HashMap<>();
+    private final Map<String, Supplier<JComponent>> lazyWindowSuppliers = new HashMap<>();
     private final Map<String, String> windowPositions = new HashMap<>();
     private final Map<String, ToolWindowAlias> windowAliases = new HashMap<>();
     private final Map<String, Integer> lastLeftPanelWidths = new HashMap<>();
@@ -65,8 +67,36 @@ public class ToolWindowManager {
     }
 
     public void registerToolWindow(String id, String position, JComponent component) {
+        lazyWindowSuppliers.remove(id);
         registeredWindows.put(id, component);
         windowPositions.put(id, position);
+    }
+
+    /**
+     * 按需懒加载注册工具窗口，首次展开时才在 EDT 构造重量级侧边面板，显著压缩首屏冷启动耗时。
+     */
+    public void registerLazyToolWindow(String id, String position, Supplier<JComponent> factory) {
+        if (id == null || position == null || factory == null) {
+            return;
+        }
+        registeredWindows.remove(id);
+        lazyWindowSuppliers.put(id, factory);
+        windowPositions.put(id, position);
+    }
+
+    private JComponent resolveToolWindow(String id) {
+        JComponent comp = registeredWindows.get(id);
+        if (comp != null) {
+            return comp;
+        }
+        Supplier<JComponent> factory = lazyWindowSuppliers.remove(id);
+        if (factory != null) {
+            comp = factory.get();
+            if (comp != null) {
+                registeredWindows.put(id, comp);
+            }
+        }
+        return comp;
     }
 
     /**
@@ -142,7 +172,7 @@ public class ToolWindowManager {
     }
 
     public void showLeft(String id) {
-        JComponent comp = registeredWindows.get(id);
+        JComponent comp = resolveToolWindow(id);
         if (comp == null) return;
         if (activeLeftWindow != null && !activeLeftWindow.equals(id) && mainSplit.getDividerLocation() > 0) {
             lastLeftPanelWidths.put(activeLeftWindow, mainSplit.getDividerLocation());
@@ -187,7 +217,7 @@ public class ToolWindowManager {
             }
             id = alias.targetId();
         }
-        JComponent comp = registeredWindows.get(id);
+        JComponent comp = resolveToolWindow(id);
         if (comp == null) return;
         if (activeRightWindow != null && !activeRightWindow.equals(id)) {
             rememberRightPanelWidth(activeRightWindow);
@@ -233,7 +263,7 @@ public class ToolWindowManager {
     }
 
     public void showBottom(String id) {
-        JComponent comp = registeredWindows.get(id);
+        JComponent comp = resolveToolWindow(id);
         if (comp == null) return;
         if (activeBottomWindow != null && !activeBottomWindow.equals(id)) {
             rememberBottomPanelHeight(activeBottomWindow);

@@ -5,9 +5,9 @@
 ; 下载 Inno Setup: https://jrsoftware.org/isdl.php
 ; ============================================================
 #define AppName       "BoviniShell"
-#define AppVersion    "1.0.0"
+#define AppVersion    "1.0.1"
 #define AppPublisher  "JGL"
-#define AppURL        "https://github.com/your-org/BoviniShell"
+#define AppURL        "https://github.com/hhuangjjingccheng/BoviniShell"
 #define AppExeName    "BoviniShell.exe"
 #define AppSourceDir  "..\target\pkg\BoviniShell"
 [Setup]

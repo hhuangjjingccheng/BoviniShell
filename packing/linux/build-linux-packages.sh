@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 # BoviniShell Linux 原生安装包构建脚本 (.deb, .rpm, .tar.gz)
-# 采用 JDK 21 原生 jpackage 工具链，支持 XDG Desktop 与 Flatpak 标准
+# 采用 JDK 25 LTS 原生 jlink + Leyden AOT + jpackage 工具链，支持 XDG Desktop 与 Flatpak 标准
 # ==============================================================================
 set -euo pipefail
 
@@ -25,7 +25,8 @@ echo "============================================================"
 echo "[1/4] 构建 Maven 统一依赖包..."
 ./mvnw clean package -DskipTests -B
 
-# 2. 准备打包输入目录
+# 2. 准备打包输入目录、精简运行时与 JDK 25 Leyden AOT 缓存
+rm -rf target/runtime target/jpackage-input
 mkdir -p target/jpackage-input target/pkg
 FAT_JAR=$(ls target/BoviniShell-*-fat.jar | head -n 1)
 cp "${FAT_JAR}" target/jpackage-input/BoviniShell-fat.jar
@@ -36,7 +37,27 @@ if [[ -f "src/main/resources/icon/app/bovinishell.png" ]]; then
 fi
 
 APP_MODULES="java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
-JLINK_OPTS="--strip-debug --no-header-files --no-man-pages --compress=zip-6"
+
+jlink \
+    --add-modules "${APP_MODULES}" \
+    --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
+    --output target/runtime
+
+target/runtime/bin/java \
+    -XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot \
+    -XX:+UseG1GC \
+    -XX:+UseCompactObjectHeaders \
+    -XX:+UseStringDeduplication \
+    --enable-native-access=ALL-UNNAMED \
+    --sun-misc-unsafe-memory-access=allow \
+    -Dfile.encoding=UTF-8 \
+    -Djava.awt.headless=true \
+    -Dbovinishell.aot.train=true \
+    -jar target/jpackage-input/BoviniShell-fat.jar || {
+        echo "警告: Linux Leyden AOT 预训练跳过"
+        rm -f target/jpackage-input/bovinishell.aot target/jpackage-input/*.aot.config
+    }
+rm -f target/jpackage-input/*.aot.config
 
 # 3. 构建 Debian/Ubuntu 软件包 (.deb)
 if command -v dpkg-deb >/dev/null 2>&1; then
@@ -45,6 +66,7 @@ if command -v dpkg-deb >/dev/null 2>&1; then
         --type deb \
         --dest target/pkg \
         --input target/jpackage-input \
+        --runtime-image target/runtime \
         --name "BoviniShell" \
         --main-jar BoviniShell-fat.jar \
         --main-class com.jgl.bovinishell.BoviniShellLauncher \
@@ -56,9 +78,15 @@ if command -v dpkg-deb >/dev/null 2>&1; then
         --linux-app-release "1" \
         --linux-app-category "Development" \
         --description "BoviniShell - Modern High-Performance SSH/SFTP & Terminal Client" \
-        --add-modules "${APP_MODULES}" \
-        --jlink-options "${JLINK_OPTS}" \
-        --java-options "-Dfile.encoding=UTF-8 -Dsun.java2d.opengl=true" \
+        --java-options "-Dfile.encoding=UTF-8" \
+        --java-options "-Dsun.java2d.opengl=true" \
+        --java-options "--enable-native-access=ALL-UNNAMED" \
+        --java-options "--sun-misc-unsafe-memory-access=allow" \
+        --java-options "-XX:+UseG1GC" \
+        --java-options "-XX:+UseCompactObjectHeaders" \
+        --java-options "-XX:+UseStringDeduplication" \
+        --java-options "-XX:AOTMode=auto" \
+        --java-options '-XX:AOTCache=$APPDIR/bovinishell.aot' \
         "${ICON_ARG[@]}" || echo "警告: .deb 构建跳过"
 fi
 
@@ -69,6 +97,7 @@ if command -v rpmbuild >/dev/null 2>&1; then
         --type rpm \
         --dest target/pkg \
         --input target/jpackage-input \
+        --runtime-image target/runtime \
         --name "BoviniShell" \
         --main-jar BoviniShell-fat.jar \
         --main-class com.jgl.bovinishell.BoviniShellLauncher \
@@ -80,9 +109,15 @@ if command -v rpmbuild >/dev/null 2>&1; then
         --linux-app-release "1" \
         --linux-app-category "Development" \
         --description "BoviniShell - Modern High-Performance SSH/SFTP & Terminal Client" \
-        --add-modules "${APP_MODULES}" \
-        --jlink-options "${JLINK_OPTS}" \
-        --java-options "-Dfile.encoding=UTF-8 -Dsun.java2d.opengl=true" \
+        --java-options "-Dfile.encoding=UTF-8" \
+        --java-options "-Dsun.java2d.opengl=true" \
+        --java-options "--enable-native-access=ALL-UNNAMED" \
+        --java-options "--sun-misc-unsafe-memory-access=allow" \
+        --java-options "-XX:+UseG1GC" \
+        --java-options "-XX:+UseCompactObjectHeaders" \
+        --java-options "-XX:+UseStringDeduplication" \
+        --java-options "-XX:AOTMode=auto" \
+        --java-options '-XX:AOTCache=$APPDIR/bovinishell.aot' \
         "${ICON_ARG[@]}" || echo "警告: .rpm 构建跳过"
 fi
 

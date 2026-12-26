@@ -92,21 +92,6 @@ public class ShellSyntaxAndFormatterTest {
     }
 
     @Test
-    @DisplayName("验证 JavaEnvUtils 版本号解析与当前 JVM 环境探测")
-    void testJavaEnvUtilsParsingAndCurrentJvm() {
-        assertEquals(21, JavaEnvUtils.parseMajorVersion("21.0.10"));
-        assertEquals(17, JavaEnvUtils.parseMajorVersion("17.0.8+7"));
-        assertEquals(8, JavaEnvUtils.parseMajorVersion("1.8.0_392"));
-        assertEquals(0, JavaEnvUtils.parseMajorVersion(""));
-        assertEquals(0, JavaEnvUtils.parseMajorVersion(null));
-
-        JavaEnvUtils.JavaEnvInfo current = JavaEnvUtils.getCurrentJvmInfo();
-        assertNotNull(current);
-        assertTrue(current.getMajorVersion() >= 21, "当前运行环境应为 Java 21+");
-        assertTrue(current.isValid());
-    }
-
-    @Test
     @DisplayName("验证 MergedResourceBundle 代理查询与缺失键异常契约")
     void testMergedResourceBundle() {
         ResourceBundle base = new ListResourceBundle() {

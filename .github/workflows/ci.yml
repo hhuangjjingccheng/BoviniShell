@@ -6,11 +6,13 @@ on:
       - main
       - master
       - Swing-JediTerm
+      - Swing-JediTerm-jdk25
   pull_request:
     branches:
       - main
       - master
       - Swing-JediTerm
+      - Swing-JediTerm-jdk25
   workflow_dispatch:
 
 concurrency:
@@ -19,7 +21,7 @@ concurrency:
 
 jobs:
   test:
-    name: Verify on ${{ matrix.os }} (Java 21)
+    name: Verify on ${{ matrix.os }} (Java 25)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -30,10 +32,10 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v5
 
-      - name: Set up Java 21 (Temurin)
+      - name: Set up Java 25 (Temurin)
         uses: actions/setup-java@v5
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
 

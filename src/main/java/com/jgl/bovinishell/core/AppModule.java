@@ -1,6 +1,7 @@
 package com.jgl.bovinishell.core;
 
 import com.google.inject.AbstractModule;
+import com.google.inject.Singleton;
 import com.google.inject.multibindings.Multibinder;
 import com.google.inject.name.Names;
 import com.jgl.bovinishell.ai.AiDiagnosticService;
@@ -100,32 +101,32 @@ public class AppModule extends AbstractModule {
         // 常量绑定
         bindConstant().annotatedWith(Names.named("app.data.dir")).to(AppConstants.APP_DATA_DIR);
 
-        // 基础设施层：事件总线与存储服务
+        // 基础设施层：事件总线与存储服务（首屏必需，急切初始化）
         bind(EventBusManager.class).asEagerSingleton();
         bind(DataStorageService.class).to(JsonFileDataStorageService.class).asEagerSingleton();
 
-        // 仓储层接口绑定
+        // 仓储层接口绑定：首屏必需仓储保持急切单例，其余重型/按需仓储降级为懒加载单例以压缩冷启动耗时
         bind(ConfigRepository.class).to(JsonConfigRepository.class).asEagerSingleton();
         bind(SessionRepository.class).to(JsonSessionRepository.class).asEagerSingleton();
-        bind(ScriptRepository.class).to(JsonScriptRepository.class).asEagerSingleton();
-        bind(HistoryRepository.class).to(JsonHistoryRepository.class).asEagerSingleton();
-        bind(KeyRepository.class).to(JsonKeyRepository.class).asEagerSingleton();
-        bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
-        bind(McpAuditRepository.class).to(JsonMcpAuditRepository.class).asEagerSingleton();
-        bind(CommandRepository.class).to(JsonCommandRepository.class).asEagerSingleton();
         bind(ProjectRepository.class).to(JsonProjectRepository.class).asEagerSingleton();
-        bind(PlaybookRepository.class).to(JsonPlaybookRepository.class).asEagerSingleton();
-        bind(PlaybookExecutionEngine.class).asEagerSingleton();
+        bind(NotificationRepository.class).to(JsonNotificationRepository.class).asEagerSingleton();
+        bind(ScriptRepository.class).to(JsonScriptRepository.class).in(Singleton.class);
+        bind(HistoryRepository.class).to(JsonHistoryRepository.class).in(Singleton.class);
+        bind(KeyRepository.class).to(JsonKeyRepository.class).in(Singleton.class);
+        bind(McpAuditRepository.class).to(JsonMcpAuditRepository.class).in(Singleton.class);
+        bind(CommandRepository.class).to(JsonCommandRepository.class).in(Singleton.class);
+        bind(PlaybookRepository.class).to(JsonPlaybookRepository.class).in(Singleton.class);
+        bind(PlaybookExecutionEngine.class).in(Singleton.class);
 
-        // 连接引擎策略多重绑定 (Strategy SPI)
-        bind(SerialPortDiscoveryService.class).asEagerSingleton();
+        // 连接引擎策略多重绑定 (Strategy SPI，首次发起连接或扫描时按需初始化)
+        bind(SerialPortDiscoveryService.class).in(Singleton.class);
         Multibinder<ConnectionProvider> providerBinder = Multibinder.newSetBinder(binder(), ConnectionProvider.class);
         providerBinder.addBinding().to(SshConnectionProvider.class);
         providerBinder.addBinding().to(LocalConnectionProvider.class);
         providerBinder.addBinding().to(ContainerConnectionProvider.class);
         providerBinder.addBinding().to(SerialConnectionProvider.class);
-        bind(ConnectionManager.class).asEagerSingleton();
-        bind(ContainerDiscoveryService.class).asEagerSingleton();
+        bind(ConnectionManager.class).in(Singleton.class);
+        bind(ContainerDiscoveryService.class).in(Singleton.class);
 
         // 领域服务绑定
         bind(SessionHierarchyService.class)
@@ -133,7 +134,7 @@ public class AppModule extends AbstractModule {
                 .asEagerSingleton();
         bind(ConfigImportExportService.class)
                 .to(ConfigImportExportServiceImpl.class)
-                .asEagerSingleton();
+                .in(Singleton.class);
 
         // 命令执行责任链管道与过滤器 (Pipeline / Chain of Responsibility)
         Multibinder<CommandFilter> filterBinder =
@@ -143,25 +144,25 @@ public class AppModule extends AbstractModule {
         filterBinder.addBinding().to(HistoryAuditFilter.class);
         bind(CommandPipeline.class)
                 .to(DefaultCommandPipeline.class)
-                .asEagerSingleton();
+                .in(Singleton.class);
 
         // 网络与 SSH 服务（SshService 内部持有会话连接状态，必须绑定为非单例原型作用域，严禁多终端串线共享）
         bind(SshService.class);
-        bind(SftpService.class).to(SftpServiceImpl.class).asEagerSingleton();
+        bind(SftpService.class).to(SftpServiceImpl.class).in(Singleton.class);
 
-        // QuickPing 局域网快速 Ping 扫描引擎与跨平台服务
-        bind(PingEngine.class).to(PlatformPingEngine.class).asEagerSingleton();
-        bind(SubnetDiscoveryService.class).asEagerSingleton();
-        bind(ArpTableResolver.class).asEagerSingleton();
-        bind(PortProbeService.class).asEagerSingleton();
-        bind(LanScanCoordinator.class).asEagerSingleton();
+        // QuickPing 局域网快速 Ping 扫描引擎与跨平台服务（按需懒加载）
+        bind(PingEngine.class).to(PlatformPingEngine.class).in(Singleton.class);
+        bind(SubnetDiscoveryService.class).in(Singleton.class);
+        bind(ArpTableResolver.class).in(Singleton.class);
+        bind(PortProbeService.class).in(Singleton.class);
+        bind(LanScanCoordinator.class).in(Singleton.class);
 
-        // In-App MCP 核心总线、全量按天操作日志引擎、有界输出缓存、后台作业管理器、安全网关、工具集与本地嵌入式 Server
-        bind(McpOperationFileLogger.class).asEagerSingleton();
-        bind(McpSessionBridge.class).asEagerSingleton();
-        bind(McpOutputStore.class).asEagerSingleton();
-        bind(McpSecurityGateway.class).asEagerSingleton();
-        bind(McpBackgroundJobManager.class).asEagerSingleton();
+        // In-App MCP 核心总线、全量按天操作日志引擎、有界输出缓存、后台作业管理器、安全网关、工具集与本地嵌入式 Server（按需懒加载）
+        bind(McpOperationFileLogger.class).in(Singleton.class);
+        bind(McpSessionBridge.class).in(Singleton.class);
+        bind(McpOutputStore.class).in(Singleton.class);
+        bind(McpSecurityGateway.class).in(Singleton.class);
+        bind(McpBackgroundJobManager.class).in(Singleton.class);
 
         Multibinder<McpToolHandler> mcpToolBinder = Multibinder.newSetBinder(binder(), McpToolHandler.class);
         mcpToolBinder.addBinding().to(SessionListTool.class);
@@ -189,7 +190,7 @@ public class AppModule extends AbstractModule {
         mcpToolBinder.addBinding().to(TerminalSendKeysTool.class);
         mcpToolBinder.addBinding().to(TerminalWaitTool.class);
 
-        bind(HybridRagQueryEngine.class).asEagerSingleton();
+        bind(HybridRagQueryEngine.class).in(Singleton.class);
 
         Multibinder<McpResourceProvider> mcpResourceBinder = Multibinder.newSetBinder(binder(), McpResourceProvider.class);
         mcpResourceBinder.addBinding().to(BoviniWorkspaceResourceProvider.class);
@@ -198,17 +199,17 @@ public class AppModule extends AbstractModule {
         mcpPromptBinder.addBinding().to(ServerDiagnosePromptProvider.class);
         mcpPromptBinder.addBinding().to(TerminalErrorExplainPromptProvider.class);
 
-        bind(McpCapabilityRegistry.class).asEagerSingleton();
-        bind(McpSessionRegistry.class).asEagerSingleton();
-        bind(McpExecutionGate.class).asEagerSingleton();
-        bind(McpJsonRpcDispatcher.class).asEagerSingleton();
-        bind(EmbeddedMcpHttpServer.class).asEagerSingleton();
+        bind(McpCapabilityRegistry.class).in(Singleton.class);
+        bind(McpSessionRegistry.class).in(Singleton.class);
+        bind(McpExecutionGate.class).in(Singleton.class);
+        bind(McpJsonRpcDispatcher.class).in(Singleton.class);
+        bind(EmbeddedMcpHttpServer.class).in(Singleton.class);
 
-        // 终端 AI 智能诊断双擎服务
-        bind(AiDiagnosticService.class).asEagerSingleton();
+        // 终端 AI 智能诊断双擎服务（按需懒加载）
+        bind(AiDiagnosticService.class).in(Singleton.class);
 
-        // 无服务器端到端加密云同步多后端驱动与核心服务
-        bind(GitEnvironmentService.class).asEagerSingleton();
+        // 无服务器端到端加密云同步多后端驱动与核心服务（按需懒加载）
+        bind(GitEnvironmentService.class).in(Singleton.class);
         Multibinder<CloudSyncProvider> cloudSyncProviderBinder =
                 Multibinder.newSetBinder(binder(), CloudSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(GistCloudSyncProvider.class);
@@ -216,7 +217,7 @@ public class AppModule extends AbstractModule {
         cloudSyncProviderBinder.addBinding().to(GitNativeSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(WebDavCloudSyncProvider.class);
         cloudSyncProviderBinder.addBinding().to(LocalFolderCloudSyncProvider.class);
-        bind(SyncSnapshotAssembler.class).asEagerSingleton();
-        bind(CloudSyncService.class).to(CloudSyncServiceImpl.class).asEagerSingleton();
+        bind(SyncSnapshotAssembler.class).in(Singleton.class);
+        bind(CloudSyncService.class).to(CloudSyncServiceImpl.class).in(Singleton.class);
     }
 }

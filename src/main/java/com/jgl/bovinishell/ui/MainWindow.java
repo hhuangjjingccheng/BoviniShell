@@ -220,21 +220,13 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         getContentPane().add(farRightBarPanel, BorderLayout.EAST);
         getContentPane().add(statusBarPanel, BorderLayout.SOUTH);
 
-        // 3. 中间工作区
+        // 3. 中间工作区（首屏骨架优先：仅立即构造默认可见的 Explorer 与低开销事件监听面板，其余重型抽屉延后到首次展开时懒创建）
         terminalAreaController = new TerminalAreaController(this);
         projectTabBarPanel = new ProjectTabBarPanel(this, terminalAreaController.getModel(), terminalAreaController.getTerminalTabbedPane());
 
         explorerPanel = new ExplorerPanel(this);
-        cloudSyncSidePanel = new CloudSyncSidePanel(this);
-        gitLogPanel = new GitLogPanel(this);
-        commandEditorPanel = new CommandEditorPanel(this);
         systemInfoPanel = new SystemInfoPanel();
         notificationPanel = new NotificationPanel();
-        keyManagerPanel = new KeyManagerPanel();
-        mcpMonitorPanel = new McpMonitorPanel();
-        playbookPanel = new PlaybookPanel(this, null, null);
-        knowledgeBaseSidePanel = new KnowledgeBaseSidePanel();
-        opsHubSidePanel = new OpsHubSidePanel(this, playbookPanel, knowledgeBaseSidePanel);
         sftpPanelWrapper = new SftpPanelWrapper(terminalAreaController);
 
         leftAnchor = new JPanel(new BorderLayout());
@@ -293,19 +285,21 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
         toolWindowManager = new ToolWindowManager(mainSplit, horizSplit, verticalSplit,
                 leftAnchor, rightAnchor, bottomAnchor, this);
         toolWindowManager.registerToolWindow("Explorer", "left", explorerPanel);
-        toolWindowManager.registerToolWindow("CloudSync", "left", cloudSyncSidePanel);
-        toolWindowManager.registerToolWindow("GitLog", "bottom", gitLogPanel);
+        toolWindowManager.registerLazyToolWindow("CloudSync", "left", this::getCloudSyncSidePanel);
+        toolWindowManager.registerLazyToolWindow("GitLog", "bottom", this::getGitLogPanel);
         toolWindowManager.registerToolWindow("Sftp", "bottom", sftpPanelWrapper);
         toolWindowManager.registerToolWindow("SystemInfo", "right", systemInfoPanel);
         toolWindowManager.registerToolWindow("Notification", "right", notificationPanel);
-        toolWindowManager.registerToolWindow("KeyManager", "right", keyManagerPanel);
-        toolWindowManager.registerToolWindow("McpMonitor", "right", mcpMonitorPanel);
-        toolWindowManager.registerToolWindow("OpsHub", "right", opsHubSidePanel);
+        toolWindowManager.registerLazyToolWindow("KeyManager", "right", this::getKeyManagerPanel);
+        toolWindowManager.registerLazyToolWindow("McpMonitor", "right", this::getMcpMonitorPanel);
+        toolWindowManager.registerLazyToolWindow("OpsHub", "right", this::getOpsHubSidePanel);
         toolWindowManager.registerToolWindowAlias("KnowledgeBase", "OpsHub",
-                opsHubSidePanel::showKnowledgeTab, opsHubSidePanel::isKnowledgeTabActive);
+                () -> getOpsHubSidePanel().showKnowledgeTab(),
+                () -> opsHubSidePanel != null && opsHubSidePanel.isKnowledgeTabActive());
         toolWindowManager.registerToolWindowAlias("Playbook", "OpsHub",
-                opsHubSidePanel::showPlaybookTab, opsHubSidePanel::isPlaybookTabActive);
-        toolWindowManager.registerToolWindow("CommandEditor", "bottom", commandEditorPanel);
+                () -> getOpsHubSidePanel().showPlaybookTab(),
+                () -> opsHubSidePanel != null && opsHubSidePanel.isPlaybookTabActive());
+        toolWindowManager.registerLazyToolWindow("CommandEditor", "bottom", this::getCommandEditorPanel);
 
         // 默认显示左侧资源管理器，系统信息仅在有活动 SSH 会话时显示
         toolWindowManager.showLeft("Explorer");
@@ -367,15 +361,37 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
     }
 
     public KeyManagerPanel getKeyManagerPanel() {
+        if (keyManagerPanel == null) {
+            keyManagerPanel = new KeyManagerPanel();
+        }
         return keyManagerPanel;
     }
 
     public McpMonitorPanel getMcpMonitorPanel() {
+        if (mcpMonitorPanel == null) {
+            mcpMonitorPanel = new McpMonitorPanel();
+        }
         return mcpMonitorPanel;
     }
 
     public OpsHubSidePanel getOpsHubSidePanel() {
+        if (opsHubSidePanel == null) {
+            if (playbookPanel == null) {
+                playbookPanel = new PlaybookPanel(this, null, null);
+            }
+            if (knowledgeBaseSidePanel == null) {
+                knowledgeBaseSidePanel = new KnowledgeBaseSidePanel();
+            }
+            opsHubSidePanel = new OpsHubSidePanel(this, playbookPanel, knowledgeBaseSidePanel);
+        }
         return opsHubSidePanel;
+    }
+
+    public GitLogPanel getGitLogPanel() {
+        if (gitLogPanel == null) {
+            gitLogPanel = new GitLogPanel(this);
+        }
+        return gitLogPanel;
     }
 
     private void bindMcpSessionBridge() {
@@ -398,10 +414,16 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
     }
 
     public CloudSyncSidePanel getCloudSyncSidePanel() {
+        if (cloudSyncSidePanel == null) {
+            cloudSyncSidePanel = new CloudSyncSidePanel(this);
+        }
         return cloudSyncSidePanel;
     }
 
     public CommandEditorPanel getCommandEditorPanel() {
+        if (commandEditorPanel == null) {
+            commandEditorPanel = new CommandEditorPanel(this);
+        }
         return commandEditorPanel;
     }
 
@@ -413,13 +435,14 @@ public class MainWindow extends JFrame implements ThemeRefreshable {
      * @return 成功展开并载入返回 true
      */
     public boolean openCommandEditorWithDraft(String scriptTitle, String scriptContent) {
-        if (commandEditorPanel == null) {
+        CommandEditorPanel editor = getCommandEditorPanel();
+        if (editor == null) {
             return false;
         }
         if (toolWindowManager != null) {
             toolWindowManager.showBottom("CommandEditor");
         }
-        commandEditorPanel.loadDraftScript(scriptTitle, scriptContent);
+        editor.loadDraftScript(scriptTitle, scriptContent);
         return true;
     }
 

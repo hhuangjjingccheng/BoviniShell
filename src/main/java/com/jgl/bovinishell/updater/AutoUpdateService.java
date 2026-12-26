@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.jgl.bovinishell.BoviniShellLauncher;
 import com.jgl.bovinishell.config.AppConstants;
+import com.jgl.bovinishell.core.AotCacheManager;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
 import com.jgl.bovinishell.core.event.UpdateAvailableEvent;
@@ -534,7 +535,7 @@ public final class AutoUpdateService {
     }
 
     /**
-     * 探测当前 JAR 是否位于 jpackage 或 macOS Local-JRE 打包的原生应用目录内（macOS .app 或 Windows 安装目录），
+     * 探测当前 JAR 是否位于 jpackage 自包含原生应用目录内（macOS .app 或 Windows 安装目录），
      * 若存在原生启动器二进制文件则返回其绝对路径，否则返回 null。
      */
     public static Path resolveNativeAppLauncher(Path targetJar) {
@@ -549,24 +550,18 @@ public final class AutoUpdateService {
             return null;
         }
         Path appDir = targetJar.toAbsolutePath().getParent();
-        if (appDir != null) {
-            String dirName = appDir.getFileName().toString();
-            if ("app".equalsIgnoreCase(dirName) || "Resources".equalsIgnoreCase(dirName)) {
-                Path parentDir = appDir.getParent();
-                if (parentDir != null) {
-                    // macOS jpackage: BoviniShell.app/Contents/app/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
-                    // macOS Local-JRE: BoviniShell.app/Contents/Resources/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
-                    Path macLauncher = parentDir.resolve("MacOS").resolve("BoviniShell");
-                    if (Files.isRegularFile(macLauncher)) {
-                        return macLauncher.toAbsolutePath();
-                    }
-                    // Windows jpackage: BoviniShell/app/BoviniShell-fat.jar -> BoviniShell/BoviniShell.exe
-                    if ("app".equalsIgnoreCase(dirName)) {
-                        Path winLauncher = parentDir.resolve("BoviniShell.exe");
-                        if (Files.isRegularFile(winLauncher)) {
-                            return winLauncher.toAbsolutePath();
-                        }
-                    }
+        if (appDir != null && "app".equalsIgnoreCase(appDir.getFileName().toString())) {
+            Path parentDir = appDir.getParent();
+            if (parentDir != null) {
+                // macOS jpackage: BoviniShell.app/Contents/app/BoviniShell-fat.jar -> Contents/MacOS/BoviniShell
+                Path macLauncher = parentDir.resolve("MacOS").resolve("BoviniShell");
+                if (Files.isRegularFile(macLauncher)) {
+                    return macLauncher.toAbsolutePath();
+                }
+                // Windows jpackage: BoviniShell/app/BoviniShell-fat.jar -> BoviniShell/BoviniShell.exe
+                Path winLauncher = parentDir.resolve("BoviniShell.exe");
+                if (Files.isRegularFile(winLauncher)) {
+                    return winLauncher.toAbsolutePath();
                 }
             }
         }
@@ -586,6 +581,9 @@ public final class AutoUpdateService {
 
     /**
      * 生成跨平台外部自替换与重启脚本内容（支持指定 jpackage 原生启动器或回退至 java -jar）。
+     * <p>
+     * 方案 B 热更新闭环：覆盖 {@code BoviniShell-fat.jar} 成功后同步清理旧的 JDK 25 Leyden AOT 缓存文件，
+     * 使新版本首次启动通过 {@code -XX:AOTMode=auto} 平滑降级并在后台静默重建新版 AOT 缓存；若覆盖失败回滚，则保留旧缓存。
      */
     public static String generateUpdateScriptContent(
             Path downloadedJar,
@@ -593,9 +591,33 @@ public final class AutoUpdateService {
             String javaExec,
             Path nativeLauncher,
             boolean isWindows) {
+        return generateUpdateScriptContent(
+                downloadedJar,
+                targetJar,
+                javaExec,
+                nativeLauncher,
+                AotCacheManager.resolveCacheDir(),
+                isWindows
+        );
+    }
+
+    /**
+     * 生成跨平台外部自替换与重启脚本内容（允许显式指定 AOT 缓存目录以支持单元测试隔离）。
+     */
+    public static String generateUpdateScriptContent(
+            Path downloadedJar,
+            Path targetJar,
+            String javaExec,
+            Path nativeLauncher,
+            Path aotCacheDir,
+            boolean isWindows) {
         String newJarPath = downloadedJar.toAbsolutePath().toString();
         String curJarPath = targetJar.toAbsolutePath().toString();
         String bakJarPath = curJarPath + ".bak";
+        Path effectiveAotDir = aotCacheDir != null ? aotCacheDir.toAbsolutePath() : AotCacheManager.resolveCacheDir();
+        String aotFile = AotCacheManager.resolveCacheFile(effectiveAotDir).toString();
+        String aotMeta = AotCacheManager.resolveMetaFile(effectiveAotDir).toString();
+        String aotTmp = AotCacheManager.resolveTempCacheFile(effectiveAotDir).toString();
 
         if (isWindows) {
             String launchCmd = (nativeLauncher != null)
@@ -608,6 +630,10 @@ public final class AutoUpdateService {
                     + "move /Y \"" + newJarPath + "\" \"" + curJarPath + "\" >nul 2>&1\r\n"
                     + "if errorlevel 1 (\r\n"
                     + "    copy /Y \"" + bakJarPath + "\" \"" + curJarPath + "\" >nul 2>&1\r\n"
+                    + ") else (\r\n"
+                    + "    del /F /Q \"" + aotFile + "\" >nul 2>&1\r\n"
+                    + "    del /F /Q \"" + aotMeta + "\" >nul 2>&1\r\n"
+                    + "    del /F /Q \"" + aotTmp + "\" >nul 2>&1\r\n"
                     + ")\r\n"
                     + "del /F /Q \"" + bakJarPath + "\" >nul 2>&1\r\n"
                     + launchCmd;
@@ -620,6 +646,7 @@ public final class AutoUpdateService {
                     + "cp -f \"" + escapeShDoubleQuotes(curJarPath) + "\" \"" + escapeShDoubleQuotes(bakJarPath) + "\" 2>/dev/null\n"
                     + "if mv -f \"" + escapeShDoubleQuotes(newJarPath) + "\" \"" + escapeShDoubleQuotes(curJarPath) + "\"; then\n"
                     + "    rm -f \"" + escapeShDoubleQuotes(bakJarPath) + "\"\n"
+                    + "    rm -f \"" + escapeShDoubleQuotes(aotFile) + "\" \"" + escapeShDoubleQuotes(aotMeta) + "\" \"" + escapeShDoubleQuotes(aotTmp) + "\"\n"
                     + "else\n"
                     + "    cp -f \"" + escapeShDoubleQuotes(bakJarPath) + "\" \"" + escapeShDoubleQuotes(curJarPath) + "\" 2>/dev/null\n"
                     + "fi\n"

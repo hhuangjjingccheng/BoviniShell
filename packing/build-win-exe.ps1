@@ -1,14 +1,14 @@
 ﻿# ============================================================
-# BoviniShell Windows 打包脚本 - 生成独立 .exe 应用（自包含 JRE）
-# 使用 JDK 21 内置的 jpackage 工具 + Inno Setup
+# BoviniShell Windows 打包脚本 - 生成独立 .exe 应用（自包含 JDK 25 精简运行时 + Leyden AOT）
+# 使用 JDK 25 LTS 内置的 jlink + jpackage 工具 + Inno Setup
 # ============================================================
 $ErrorActionPreference = "Stop"
 # 自动检测 JAVA_HOME
 if (-not $env:JAVA_HOME) {
     $jdkCandidates = @(
-        "C:\Program Files\Java\jdk-21",
-        "C:\Program Files\Java\jdk-21.0.7",
-        "C:\Program Files\Eclipse Adoptium\jdk-21.0.7.7-hotspot"
+        "C:\Program Files\Java\jdk-25",
+        "C:\Program Files\Eclipse Adoptium\jdk-25.0.0.36-hotspot",
+        "C:\Program Files\Java\jdk-21"
     )
     foreach ($c in $jdkCandidates) {
         if (Test-Path "$c\bin\java.exe") {
@@ -18,8 +18,8 @@ if (-not $env:JAVA_HOME) {
         }
     }
     if (-not $env:JAVA_HOME) {
-        Write-Host "错误: 未找到 JDK，请设置 JAVA_HOME 环境变量" -ForegroundColor Red
-        Write-Host "  例如: `$env:JAVA_HOME='C:\Program Files\Java\jdk-21'" -ForegroundColor Yellow
+        Write-Host "错误: 未找到 JDK 25，请设置 JAVA_HOME 环境变量" -ForegroundColor Red
+        Write-Host "  例如: `$env:JAVA_HOME='C:\Program Files\Java\jdk-25'" -ForegroundColor Yellow
         exit 1
     }
 }
@@ -32,26 +32,53 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 # 验证 Fat JAR 是否生成
-$fatJarPath = "target\BoviniShell-1.0.0-fat.jar"
-if (-not (Test-Path $fatJarPath)) {
-    Write-Host "错误: 未找到 Fat JAR ($fatJarPath)，请检查 maven-shade-plugin 配置" -ForegroundColor Red
+$fatJarItem = Get-ChildItem -Path "target\BoviniShell-*-fat.jar" -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $fatJarItem) {
+    Write-Host "错误: 未找到 Fat JAR (target\BoviniShell-*-fat.jar)，请检查 maven-shade-plugin 配置" -ForegroundColor Red
     exit 1
 }
-$fatJarSize = [math]::Round((Get-Item $fatJarPath).Length / 1MB, 1)
+$fatJarPath = $fatJarItem.FullName
+$fatJarSize = [math]::Round($fatJarItem.Length / 1MB, 1)
 Write-Host "  Fat JAR 已生成: $fatJarPath ($fatJarSize MB)" -ForegroundColor Green
 Write-Host ""
-Write-Host "=== 2. 使用 jpackage 构建独立应用（含 .exe + 精简 JRE） ===" -ForegroundColor Cyan
+Write-Host "=== 2. 使用 jlink + Leyden AOT + jpackage 构建独立应用（含 .exe + 精简 JRE） ===" -ForegroundColor Cyan
 # 清理旧的打包目录
 if (Test-Path "target\pkg") {
     Remove-Item -Recurse -Force "target\pkg"
 }
+if (Test-Path "target\runtime") {
+    Remove-Item -Recurse -Force "target\runtime"
+}
 New-Item -ItemType Directory -Force -Path "target\pkg" | Out-Null
-# 准备 jpackage 输入：只放 Fat JAR（已包含所有依赖含 JavaFX 原生库）
+# 准备 jpackage 输入：固定命名为 BoviniShell-fat.jar 以对齐方案 B 热更新契约
 if (Test-Path "target\jpackage-input") {
     Remove-Item -Recurse -Force "target\jpackage-input"
 }
 New-Item -ItemType Directory -Force -Path "target\jpackage-input" | Out-Null
-Copy-Item $fatJarPath "target\jpackage-input\"
+Copy-Item $fatJarPath "target\jpackage-input\BoviniShell-fat.jar"
+
+$appModules = "java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
+& jlink --add-modules $appModules --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output "target/runtime"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "jlink 裁剪运行时失败！" -ForegroundColor Red
+    exit 1
+}
+
+& "target/runtime/bin/java.exe" `
+    "-XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot" `
+    "-XX:+UseG1GC" `
+    "-XX:+UseCompactObjectHeaders" `
+    "-XX:+UseStringDeduplication" `
+    "--enable-native-access=ALL-UNNAMED" `
+    "--sun-misc-unsafe-memory-access=allow" `
+    "-Dfile.encoding=UTF-8" `
+    "-Djava.awt.headless=true" `
+    "-Dbovinishell.aot.train=true" `
+    "-jar" "target/jpackage-input/BoviniShell-fat.jar"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  警告: Windows Leyden AOT 预训练跳过" -ForegroundColor Yellow
+    if (Test-Path "target/jpackage-input/bovinishell.aot") { Remove-Item -Force "target/jpackage-input/bovinishell.aot" }
+}
 # 图标
 $iconPath = "src\main\resources\icon\app\bovinishell.ico"
 $iconArg = @()
@@ -63,18 +90,25 @@ if (Test-Path $iconPath) {
     Write-Host "  提示: 可将 bovinishell.svg 转换为 .ico 格式" -ForegroundColor Gray
 }
 # jpackage 打包
-# 关键：不使用 --add-modules 限制，让 jpackage 通过 jdeps 自动检测所需 JDK 模块
-# Fat JAR 已包含 JavaFX 及其所有原生库，运行时从 JAR 中提取加载
 jpackage @iconArg `
     --type app-image `
     --dest target/pkg `
     --input target/jpackage-input `
+    --runtime-image target/runtime `
     --name "BoviniShell" `
-    --main-jar BoviniShell-1.0.0-fat.jar `
+    --main-jar BoviniShell-fat.jar `
     --main-class com.jgl.bovinishell.BoviniShellLauncher `
-    --app-version 1.0.0 `
+    --app-version 1.0.1 `
     --vendor "JGL" `
-    --description "BoviniShell - SSH/SFTP Terminal Client"
+    --description "BoviniShell - SSH/SFTP Terminal Client" `
+    --java-options "-Dfile.encoding=UTF-8" `
+    --java-options "--enable-native-access=ALL-UNNAMED" `
+    --java-options "--sun-misc-unsafe-memory-access=allow" `
+    --java-options "-XX:+UseG1GC" `
+    --java-options "-XX:+UseCompactObjectHeaders" `
+    --java-options "-XX:+UseStringDeduplication" `
+    --java-options "-XX:AOTMode=auto" `
+    --java-options '-XX:AOTCache=$APPDIR/bovinishell.aot'
 if ($LASTEXITCODE -ne 0) {
     Write-Host "jpackage 打包失败！" -ForegroundColor Red
     exit 1

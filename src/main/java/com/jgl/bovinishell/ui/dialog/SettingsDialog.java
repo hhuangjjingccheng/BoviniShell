@@ -28,7 +28,6 @@ import com.jgl.bovinishell.ui.dialog.settings.KeymapSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.AboutSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.IconColorSettingsSection;
 import com.jgl.bovinishell.ui.dialog.settings.ImportExportSettingsPanel;
-import com.jgl.bovinishell.ui.dialog.settings.JavaRuntimeSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.McpSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.ScriptEditorSettingsPanel;
 import com.jgl.bovinishell.ui.dialog.settings.SystemGeneralSettingsPanel;
@@ -37,7 +36,6 @@ import com.jgl.bovinishell.ui.dialog.settings.ThemePackageImporter;
 import com.jgl.bovinishell.utils.FontUtils;
 import com.jgl.bovinishell.utils.I18nUtils;
 import com.jgl.bovinishell.utils.IconUtils;
-import com.jgl.bovinishell.utils.JavaEnvUtils;
 import com.jgl.bovinishell.utils.MacWindowUtils;
 import com.jgl.bovinishell.utils.NativeFileChooser;
 import com.jgl.bovinishell.utils.ScrollBarUtils;
@@ -123,7 +121,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     private static final String CARD_KEYMAP = "card_keymap";
     private static final String CARD_TERMINAL_DISPLAY = "card_terminal_display";
     private static final String CARD_TERMINAL_CONN = "card_terminal_conn";
-    private static final String CARD_JAVA_ENV = "card_java_env";
     private static final String CARD_SCRIPT_EDITOR = "card_script_editor";
     private static final String CARD_MCP_SERVER = "card_mcp_server";
     private static final String CARD_IMPORT_EXPORT = "card_import_export";
@@ -266,17 +263,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
     private DropdownSelectButton<Integer> timeoutSelectBtn;
     private DropdownSelectButton<Integer> keepAliveSelectBtn;
 
-    // 5. Java 环境组件
-    private JavaRuntimeSettingsPanel javaRuntimeSettingsPanel;
-    private JTextField javaHomeField;
-    private DropdownSelectButton<JavaRuntimeSettingsPanel.JavaEnvItem> detectedJavaSelectBtn;
-    private JButton refreshBtn;
-    private JButton browseBtn;
-    private JLabel javaStatusLabel;
-    private JLabel jvmVersionLabel;
-    private JLabel jvmPathLabel;
-
-    // 6. 脚本编辑器组件
+    // 5. 脚本编辑器组件
     private ScriptEditorSettingsPanel scriptEditorSettingsPanel;
     private JCheckBox clearAfterSendCheckBox;
     private JCheckBox appendCRCheckBox;
@@ -380,15 +367,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         @Override
         public String toString() {
             return title;
-        }
-    }
-
-    /**
-     * Java 环境条目封装
-     */
-    public static class JavaEnvItem extends JavaRuntimeSettingsPanel.JavaEnvItem {
-        public JavaEnvItem(String title, JavaEnvUtils.JavaEnvInfo info) {
-            super(title, info);
         }
     }
 
@@ -619,16 +597,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         keepAliveSelectBtn = terminalConnectionSettingsPanel.getKeepAliveSelectBtn();
         cardsPanel.add(createScrollablePanel(terminalConnectionSettingsPanel), CARD_TERMINAL_CONN);
 
-        javaRuntimeSettingsPanel = new JavaRuntimeSettingsPanel(this);
-        javaHomeField = javaRuntimeSettingsPanel.getJavaHomeField();
-        browseBtn = javaRuntimeSettingsPanel.getBrowseBtn();
-        refreshBtn = javaRuntimeSettingsPanel.getRefreshBtn();
-        detectedJavaSelectBtn = javaRuntimeSettingsPanel.getDetectedJavaSelectBtn();
-        javaStatusLabel = javaRuntimeSettingsPanel.getJavaStatusLabel();
-        jvmVersionLabel = javaRuntimeSettingsPanel.getJvmVersionLabel();
-        jvmPathLabel = javaRuntimeSettingsPanel.getJvmPathLabel();
-        cardsPanel.add(createScrollablePanel(javaRuntimeSettingsPanel), CARD_JAVA_ENV);
-
         scriptEditorSettingsPanel = new ScriptEditorSettingsPanel(this);
         clearAfterSendCheckBox = scriptEditorSettingsPanel.getClearAfterSendCheckBox();
         appendCRCheckBox = scriptEditorSettingsPanel.getAppendCRCheckBox();
@@ -739,14 +707,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL_CONNECTION), I18nUtils.getString(I18nKeys.SETTINGS_TREE_TERMINAL), CARD_TERMINAL_CONN, "port timeout keepalive idle disconnect 空闲 超时 断连 心跳")));
         root.add(terminalCategory);
 
-        // 4. Java 运行环境
-        DefaultMutableTreeNode envCategory = new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), null, CARD_JAVA_ENV, "java jvm jre jdk java_home runtime"));
-        envCategory.add(new DefaultMutableTreeNode(
-                new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_JAVA_ENV), I18nUtils.getString(I18nKeys.SETTINGS_TREE_RUNTIME_ENV), CARD_JAVA_ENV, "java_home jdk jre version detect")));
-        root.add(envCategory);
-
-        // 5. 编辑器与脚本
+        // 4. 编辑器与脚本
         DefaultMutableTreeNode editorCategory = new DefaultMutableTreeNode(
                 new NavNodeUserObject(I18nUtils.getString(I18nKeys.SETTINGS_TREE_EDITOR_SCRIPT), null, CARD_SCRIPT_EDITOR, "script editor send cr clear shortcut format shfmt playbook 剧本 策略"));
         editorCategory.add(new DefaultMutableTreeNode(
@@ -3730,10 +3691,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         return terminalConnectionSettingsPanel;
     }
 
-    public JavaRuntimeSettingsPanel getJavaRuntimeSettingsPanel() {
-        return javaRuntimeSettingsPanel;
-    }
-
     public ScriptEditorSettingsPanel getScriptEditorSettingsPanel() {
         return scriptEditorSettingsPanel;
     }
@@ -4092,12 +4049,7 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
             terminalConnectionSettingsPanel.loadFromConfig(config);
         }
 
-        // 5. Java 环境
-        if (javaRuntimeSettingsPanel != null) {
-            javaRuntimeSettingsPanel.loadFromConfig(config);
-        }
-
-        // 6. 脚本编辑器与剧本策略
+        // 5. 脚本编辑器与剧本策略
         if (scriptEditorSettingsPanel != null) {
             scriptEditorSettingsPanel.loadFromConfig(config);
         }
@@ -4246,7 +4198,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
                     cfg.getSshKeepAliveInterval(), cfg.getSshIdleTimeoutMinutes(),
                     nonNull(cfg.getSshHostKeyPolicy())
             ));
-            case CARD_JAVA_ENV -> COMPARABLE_GSON.toJson(nonNull(cfg.getJavaHome()));
             case CARD_SCRIPT_EDITOR -> COMPARABLE_GSON.toJson(List.of(
                     cfg.isClearAfterSend(), cfg.isAppendCR(),
                     nonNull(cfg.getCustomShfmtPath()), nonNull(cfg.getPlaybookFailurePolicy())
@@ -4569,7 +4520,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         if (dialogWpOpacityValLabel != null) dialogWpOpacityValLabel.setText("25%");
         if (dialogWpPreviewCard != null) dialogWpPreviewCard.repaint();
         if (terminalConnectionSettingsPanel != null) terminalConnectionSettingsPanel.resetDefaults();
-        if (javaRuntimeSettingsPanel != null) javaRuntimeSettingsPanel.resetDefaults();
         if (scriptEditorSettingsPanel != null) scriptEditorSettingsPanel.resetDefaults();
         if (mcpSettingsPanel != null) mcpSettingsPanel.resetDefaults();
         if (cloudSyncSettingsPanel != null) cloudSyncSettingsPanel.resetDefaults();
@@ -4822,11 +4772,6 @@ public class SettingsDialog extends JDialog implements ThemeRefreshable {
         // 连接
         if (terminalConnectionSettingsPanel != null) {
             terminalConnectionSettingsPanel.applyToConfig(config);
-        }
-
-        // Java 路径
-        if (javaRuntimeSettingsPanel != null) {
-            javaRuntimeSettingsPanel.applyToConfig(config);
         }
 
         // 脚本与运维剧本

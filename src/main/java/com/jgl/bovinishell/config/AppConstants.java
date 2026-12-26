@@ -196,6 +196,30 @@ public class AppConstants {
      */
     public static final String UPDATES_DIR = APP_DATA_DIR + File.separator + "updates";
     /**
+     * JDK 25 Project Leyden AOT 缓存目录 (APP_DATA_DIR/cache，外置可写，不破坏 macOS 公证签名)
+     */
+    public static final String AOT_CACHE_DIR = APP_DATA_DIR + File.separator + "cache";
+    /**
+     * Project Leyden AOT 缓存主文件名
+     */
+    public static final String AOT_CACHE_FILENAME = "bovinishell.aot";
+    /**
+     * Project Leyden AOT 缓存指纹元数据文件名（记录关联版本、JDK 与 JAR SHA-256）
+     */
+    public static final String AOT_META_FILENAME = "bovinishell.aot.meta";
+    /**
+     * 启动 AOT 训练模式的 JVM 系统属性名
+     */
+    public static final String AOT_TRAIN_PROPERTY = "bovinishell.aot.train";
+    /**
+     * 显式禁用后台 AOT 缓存重建的 JVM 系统属性名
+     */
+    public static final String AOT_DISABLE_PROPERTY = "bovinishell.aot.disable";
+    /**
+     * 启动完成后延迟执行后台 AOT 缓存检查/重建的等待秒数（避开首屏与云同步/更新检测高峰）
+     */
+    public static final int AOT_REBUILD_DELAY_SECONDS = 15;
+    /**
      * 本地轻量混合检索 (Local RAG) 堆外向量与倒排索引目录（本机派生缓存，不纳入云同步）
      */
     public static final String RAG_INDEX_DIR = APP_DATA_DIR + File.separator + "rag";

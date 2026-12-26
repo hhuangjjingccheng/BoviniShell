@@ -29,10 +29,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Java 21 (Temurin)
+      - name: Set up Java 25 (Temurin)
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
+          java-version: '25'
           distribution: 'temurin'
           cache: 'maven'
 
@@ -94,10 +94,35 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
+          APP_MODULES="java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
+          rm -rf target/runtime
+          jlink \
+            --add-modules "${APP_MODULES}" \
+            --strip-debug --no-header-files --no-man-pages --compress=zip-6 \
+            --output target/runtime
+
+          # 使用与安装包 100% 一致的 jlink 运行时生成 JDK 25 Project Leyden AOT 缓存
+          target/runtime/bin/java \
+            -XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot \
+            -XX:+UseG1GC \
+            -XX:+UseCompactObjectHeaders \
+            -XX:+UseStringDeduplication \
+            --enable-native-access=ALL-UNNAMED \
+            --sun-misc-unsafe-memory-access=allow \
+            -Dfile.encoding=UTF-8 \
+            -Djava.awt.headless=true \
+            -Dbovinishell.aot.train=true \
+            -jar target/jpackage-input/BoviniShell-fat.jar || {
+              echo "警告: macOS Leyden AOT 预训练跳过"
+              rm -f target/jpackage-input/bovinishell.aot target/jpackage-input/*.aot.config
+            }
+          rm -f target/jpackage-input/*.aot.config
+
           jpackage \
             --type dmg \
             --dest target/pkg \
             --input target/jpackage-input \
+            --runtime-image target/runtime \
             --name "BoviniShell" \
             --main-jar BoviniShell-fat.jar \
             --main-class com.jgl.bovinishell.BoviniShellLauncher \
@@ -105,7 +130,14 @@ jobs:
             --mac-package-name "BoviniShell" \
             --app-version "${JPACKAGE_VERSION}" \
             --vendor "JGL" \
-            --java-options "-Dfile.encoding=UTF-8"
+            --java-options "-Dfile.encoding=UTF-8" \
+            --java-options "--enable-native-access=ALL-UNNAMED" \
+            --java-options "--sun-misc-unsafe-memory-access=allow" \
+            --java-options "-XX:+UseG1GC" \
+            --java-options "-XX:+UseCompactObjectHeaders" \
+            --java-options "-XX:+UseStringDeduplication" \
+            --java-options "-XX:AOTMode=auto" \
+            --java-options '-XX:AOTCache=$APPDIR/bovinishell.aot'
 
           for dmg in target/pkg/*.dmg; do
             if [[ -f "$dmg" ]]; then
@@ -113,23 +145,37 @@ jobs:
             fi
           done
 
-      - name: Package macOS Local-JRE Installer (.dmg, no bundled JRE)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          chmod +x packing/build-mac-local-jre.sh packing/mac/launcher.sh
-          ./packing/build-mac-local-jre.sh "${APP_VERSION}" --skip-build
-          cp "target/dist/mac/BoviniShell-${APP_VERSION}-mac-local-jre.dmg" target/pkg/
-          cp "target/dist/mac/BoviniShell-${APP_VERSION}-mac-local-jre.dmg.sha256" target/pkg/
-
       - name: Package Windows Native Installer (.exe)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $AppModules = "java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
+          if (Test-Path "target/runtime") { Remove-Item -Recurse -Force "target/runtime" }
+          & jlink --add-modules $AppModules --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output "target/runtime"
+
+          # 使用与安装包 100% 一致的 jlink 运行时生成 JDK 25 Project Leyden AOT 缓存
+          & "target/runtime/bin/java.exe" `
+            "-XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot" `
+            "-XX:+UseG1GC" `
+            "-XX:+UseCompactObjectHeaders" `
+            "-XX:+UseStringDeduplication" `
+            "--enable-native-access=ALL-UNNAMED" `
+            "--sun-misc-unsafe-memory-access=allow" `
+            "-Dfile.encoding=UTF-8" `
+            "-Djava.awt.headless=true" `
+            "-Dbovinishell.aot.train=true" `
+            "-jar" "target/jpackage-input/BoviniShell-fat.jar"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "警告: Windows Leyden AOT 预训练跳过" -ForegroundColor Yellow
+            Remove-Item -Force -ErrorAction SilentlyContinue "target/jpackage-input/bovinishell.aot", "target/jpackage-input/*.aot.config"
+          }
+          Remove-Item -Force -ErrorAction SilentlyContinue "target/jpackage-input/*.aot.config"
+
           $JPackageArgs = @(
             "--type", "exe",
             "--dest", "target/pkg",
             "--input", "target/jpackage-input",
+            "--runtime-image", "target/runtime",
             "--name", "BoviniShell",
             "--main-jar", "BoviniShell-fat.jar",
             "--main-class", "com.jgl.bovinishell.BoviniShellLauncher",
@@ -139,7 +185,14 @@ jobs:
             "--app-version", "${env:JPACKAGE_VERSION}",
             "--vendor", "JGL",
             "--description", "BoviniShell - Modern SSH/SFTP & Terminal Client",
-            "--java-options", "-Dfile.encoding=UTF-8"
+            "--java-options", "-Dfile.encoding=UTF-8",
+            "--java-options", "--enable-native-access=ALL-UNNAMED",
+            "--java-options", "--sun-misc-unsafe-memory-access=allow",
+            "--java-options", "-XX:+UseG1GC",
+            "--java-options", "-XX:+UseCompactObjectHeaders",
+            "--java-options", "-XX:+UseStringDeduplication",
+            "--java-options", "-XX:AOTMode=auto",
+            "--java-options", '-XX:AOTCache=$APPDIR/bovinishell.aot'
           )
           if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
             $JPackageArgs += "--icon"
@@ -184,11 +237,10 @@ jobs:
           name: "${{ github.ref_type == 'tag' && format('BoviniShell {0}', github.ref_name) || format('BoviniShell v{0} (Build #{1})', env.APP_VERSION, github.run_number) }}"
           generate_release_notes: true
           body: |
-            ### 安装包说明 (Installers)
-            - **macOS（含内置 JRE，开箱即用）**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.dmg`
-            - **macOS（不含 JRE 极简版，需本机 Java 21+）**：`BoviniShell-${{ env.APP_VERSION }}-mac-local-jre.dmg`
-            - **Windows**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.exe`
-            - **Linux**：`.deb` / `.rpm`
+            ### 安装包说明 (Installers — 全部内置精简 JDK 25 运行时，无需本机安装 JDK)
+            - **macOS（内置精简 JDK 25 运行时 + Leyden AOT，开箱即用）**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.dmg`
+            - **Windows（内置精简 JDK 25 运行时 + Leyden AOT，开箱即用）**：`BoviniShell-${{ env.JPACKAGE_VERSION }}.exe`
+            - **Linux（内置精简 JDK 25 运行时 + Leyden AOT，开箱即用）**：`.deb` / `.rpm`
 
             ### 自动更新校验信息 (Auto-Update Verification)
             - **Auto-Update Package**: `BoviniShell-${{ env.APP_VERSION }}-fat.jar`

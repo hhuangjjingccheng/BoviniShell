@@ -26,13 +26,19 @@ fi
 # Fat JAR 已包含 JavaFX 及其原生库
 powershell.exe -Command "
     if (Test-Path 'target\pkg') { Remove-Item -Recurse -Force 'target\pkg' }
+    if (Test-Path 'target\runtime') { Remove-Item -Recurse -Force 'target\runtime' }
     New-Item -ItemType Directory -Force -Path 'target\pkg' | Out-Null
 
     if (Test-Path 'target\jpackage-input') { Remove-Item -Recurse -Force 'target\jpackage-input' }
     New-Item -ItemType Directory -Force -Path 'target\jpackage-input' | Out-Null
-    Copy-Item 'target\BoviniShell-1.0.0-fat.jar' 'target\jpackage-input\'
+    \$fatJar = Get-ChildItem -Path 'target\BoviniShell-*-fat.jar' | Select-Object -First 1
+    Copy-Item \$fatJar.FullName 'target\jpackage-input\BoviniShell-fat.jar'
 
-    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --name BoviniShell --main-jar BoviniShell-1.0.0-fat.jar --main-class com.jgl.bovinishell.BoviniShellLauncher --app-version 1.0.0 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client' --add-modules java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported --jlink-options '--strip-debug --no-header-files --no-man-pages --compress=zip-6'
+    jlink --add-modules java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output target/runtime
+
+    & 'target\runtime\bin\java.exe' '-XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot' '-XX:+UseG1GC' '-XX:+UseCompactObjectHeaders' '-XX:+UseStringDeduplication' '--enable-native-access=ALL-UNNAMED' '--sun-misc-unsafe-memory-access=allow' '-Dfile.encoding=UTF-8' '-Djava.awt.headless=true' '-Dbovinishell.aot.train=true' '-jar' 'target/jpackage-input/BoviniShell-fat.jar'
+
+    jpackage $ICON_ARG --type app-image --dest target/pkg --input target/jpackage-input --runtime-image target/runtime --name BoviniShell --main-jar BoviniShell-fat.jar --main-class com.jgl.bovinishell.BoviniShellLauncher --app-version 1.0.1 --vendor JGL --description 'BoviniShell - SSH/SFTP Terminal Client' --java-options '-Dfile.encoding=UTF-8' --java-options '--enable-native-access=ALL-UNNAMED' --java-options '--sun-misc-unsafe-memory-access=allow' --java-options '-XX:+UseG1GC' --java-options '-XX:+UseCompactObjectHeaders' --java-options '-XX:+UseStringDeduplication' --java-options '-XX:AOTMode=auto' --java-options '-XX:AOTCache=\$APPDIR/bovinishell.aot'
 
     if (-not (Test-Path 'target\pkg\BoviniShell\runtime\bin\jli.dll')) {
         Write-Host 'ERROR: runtime missing jli.dll'

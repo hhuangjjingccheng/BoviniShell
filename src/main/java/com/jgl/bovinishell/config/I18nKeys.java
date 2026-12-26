@@ -1024,7 +1024,6 @@ public interface I18nKeys {
     String SETTINGS_DESC_HOST_KEY_POLICY = "settings.desc.host_key_policy";
     String SETTINGS_DESC_IDLE_TIMEOUT = "settings.desc.idle_timeout";
     String SETTINGS_DESC_INLINE_AUTOCOMPLETE = "settings.desc.inline_autocomplete";
-    String SETTINGS_DESC_JAVA_RESTART = "settings.desc.java_restart";
     String SETTINGS_DESC_KEEPALIVE = "settings.desc.keepalive";
     String SETTINGS_DESC_KEYWORD_HIGHLIGHT = "settings.desc.keyword_highlight";
     String SETTINGS_DESC_LANGUAGE_RESTART = "settings.desc.language_restart";
@@ -1054,11 +1053,6 @@ public interface I18nKeys {
     String SETTINGS_IDLE_TIMEOUT_MINUTES = "settings.idle_timeout.minutes";
     String SETTINGS_IDLE_TIMEOUT_NEVER = "settings.idle_timeout.never";
     String SETTINGS_IDLE_TIMEOUT_UNIT = "settings.idle_timeout.unit";
-    String SETTINGS_JAVA_CHOOSE_DIR_TITLE = "settings.java.choose_dir_title";
-    String SETTINGS_JAVA_EMPTY_HINT = "settings.java.empty_hint";
-    String SETTINGS_JAVA_HOME_HINT = "settings.java.home_hint";
-    String SETTINGS_JAVA_NOT_FOUND = "settings.java.not_found";
-    String SETTINGS_JAVA_QUICK_SELECT_PROMPT = "settings.java.quick_select_prompt";
     String SETTINGS_LABEL_COMPACT_MODE = "settings.label.compact_mode";
     String SETTINGS_LABEL_CONFIRM_EXIT = "settings.label.confirm_exit";
     String SETTINGS_LABEL_CONNECT_TIMEOUT = "settings.label.connect_timeout";
@@ -1115,8 +1109,6 @@ public interface I18nKeys {
     String SETTINGS_SECTION_FRAME_TRANSLUCENCY = "settings.section.frame_translucency";
     String SETTINGS_SECTION_GLOBAL_SELECTION = "settings.section.global_selection";
     String SETTINGS_SECTION_ICON_COLOR = "settings.section.icon_color";
-    String SETTINGS_SECTION_JAVA_HOME = "settings.section.java_home";
-    String SETTINGS_SECTION_JVM_RUNTIME = "settings.section.jvm_runtime";
     String SETTINGS_SECTION_SCRIPT_EXEC = "settings.section.script_exec";
     String SETTINGS_SECTION_SHORTCUTS = "settings.section.shortcuts";
     String SETTINGS_SECTION_SSH_CONNECTION = "settings.section.ssh_connection";
@@ -1164,9 +1156,7 @@ public interface I18nKeys {
     String SETTINGS_TREE_AREA_WALLPAPERS = "settings.tree.area_wallpapers";
     String SETTINGS_TREE_EDITOR_SCRIPT = "settings.tree.editor_script";
     String SETTINGS_TREE_IMPORT_EXPORT = "settings.tree.import_export";
-    String SETTINGS_TREE_JAVA_ENV = "settings.tree.java_env";
     String SETTINGS_TREE_KEYMAP = "settings.tree.keymap";
-    String SETTINGS_TREE_RUNTIME_ENV = "settings.tree.runtime_env";
     String SETTINGS_TREE_SCRIPT_OPTIONS = "settings.tree.script_options";
     String SETTINGS_TREE_SYSTEM = "settings.tree.system";
     String SETTINGS_TREE_TERMINAL = "settings.tree.terminal";

@@ -3,6 +3,7 @@ package com.jgl.bovinishell.ssh;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
+import com.jgl.bovinishell.keymanager.KeyManagerService;
 import com.jgl.bovinishell.repository.ConfigRepository;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
@@ -75,7 +76,9 @@ public final class SshClientManager {
     }
 
     private static SshClient createAndStartClient() {
-        log.info("正在初始化全局共享 SshClient 实例 (NIO2 poller={}, Resume=Java21 VirtualThreads)...", DEFAULT_NIO_WORKERS);
+        // 幂等守卫：确保在异步预热尚未完成前触发首次 SSH 连接时，Ed25519 / BouncyCastleProvider 已就绪
+        KeyManagerService.ensureEdDSASupport();
+        log.info("正在初始化全局共享 SshClient 实例 (NIO2 poller={}, Resume=Java25 VirtualThreads)...", DEFAULT_NIO_WORKERS);
         SshClient client = SshClient.setUpDefaultClient();
         CoreModuleProperties.NIO_WORKERS.set(client, DEFAULT_NIO_WORKERS);
         // 复用全局单线程定时调度器，消除独立 SessionTimeout 守护线程开销

@@ -15,6 +15,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Security;
 import java.util.Base64;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * 密钥管理核心服务类。
@@ -27,19 +28,31 @@ import java.util.Base64;
 
 public class KeyManagerService {
 
+    private static final ReentrantLock EDDSA_INIT_LOCK = new ReentrantLock();
+    private static volatile boolean edDsaReady = false;
+
     /**
      * 确保 Apache SSHD 的 Ed25519（EdDSA）能力可用。
      * <p>
-     * 自动向 JCE 注册 {@link BouncyCastleProvider}（幂等），并触发 SSHD 内部安全提供者就绪，
+     * 自动向 JCE 注册 {@link BouncyCastleProvider}（线程安全幂等），并触发 SSHD 内部安全提供者就绪，
      * 保证 OpenSSH 密钥编码器与解码器在读写密钥前初始化完成。
-     * 该方法可安全重复调用。
+     * 该方法可安全重复调用（就绪后走 volatile 快速路径零锁开销）。
      */
     public static void ensureEdDSASupport() {
-        if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-            Security.addProvider(new BouncyCastleProvider());
+        if (edDsaReady && Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) != null) {
+            return;
         }
-        // 触发 sshd 内部懒注册（BouncyCastle / EdDSA 解码器），必须在任何 sshd 密钥操作之前执行
-        SecurityUtils.isEDDSACurveSupported();
+        EDDSA_INIT_LOCK.lock();
+        try {
+            if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
+                Security.addProvider(new BouncyCastleProvider());
+            }
+            // 触发 sshd 内部懒注册（BouncyCastle / EdDSA 解码器），必须在任何 sshd 密钥操作之前执行
+            SecurityUtils.isEDDSACurveSupported();
+            edDsaReady = true;
+        } finally {
+            EDDSA_INIT_LOCK.unlock();
+        }
     }
 
     /**

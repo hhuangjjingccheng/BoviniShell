@@ -1,9 +1,7 @@
 app-id: com.jgl.BoviniShell
 runtime: org.freedesktop.Platform
-runtime-version: '23.08'
+runtime-version: '24.08'
 sdk: org.freedesktop.Sdk
-sdk-extensions:
-  - org.freedesktop.Sdk.Extension.openjdk21
 command: bovinishell
 
 finish-args:
@@ -19,30 +17,37 @@ finish-args:
   - --env=PATH=/app/jre/bin:/app/bin:/usr/bin:/bin
 
 modules:
-  - name: openjdk21
-    buildsystem: simple
-    build-commands:
-      - /usr/lib/sdk/openjdk21/install.sh
-
+  # 完全自包含：内置由 jlink 裁剪产出的精简 JDK 25 运行时（target/runtime）与 Leyden AOT 缓存，不依赖宿主或外部 JDK
   - name: bovinishell
     buildsystem: simple
     build-commands:
-      - install -Dm755 -d /app/share/bovinishell
+      - install -Dm755 -d /app/jre /app/share/bovinishell
+      - cp -a target/runtime/. /app/jre/
       - install -Dm644 target/BoviniShell-*-fat.jar /app/share/bovinishell/BoviniShell-fat.jar
+      - test ! -f target/jpackage-input/bovinishell.aot || install -Dm644 target/jpackage-input/bovinishell.aot /app/share/bovinishell/bovinishell.aot
       - install -Dm755 packing/linux/com.jgl.BoviniShell.desktop /app/share/applications/com.jgl.BoviniShell.desktop
       - install -Dm644 packing/linux/com.jgl.BoviniShell.metainfo.xml /app/share/metainfo/com.jgl.BoviniShell.metainfo.xml
       - install -Dm644 src/main/resources/icon/app/bovinishell.png /app/share/icons/hicolor/256x256/apps/bovinishell.png
       - |
         cat << 'EOF' > /app/bin/bovinishell
         #!/bin/sh
+        AOT_CACHE="/app/share/bovinishell/bovinishell.aot"
+        AOT_OPTS=""
+        if [ -f "${AOT_CACHE}" ]; then
+          AOT_OPTS="-XX:AOTMode=auto -XX:AOTCache=${AOT_CACHE}"
+        fi
         exec /app/jre/bin/java \
           -Dfile.encoding=UTF-8 \
           -Dsun.java2d.opengl=true \
+          --enable-native-access=ALL-UNNAMED \
+          --sun-misc-unsafe-memory-access=allow \
+          -XX:+UseG1GC \
+          -XX:+UseCompactObjectHeaders \
+          -XX:+UseStringDeduplication \
+          ${AOT_OPTS} \
           -jar /app/share/bovinishell/BoviniShell-fat.jar "$@"
         EOF
       - chmod +x /app/bin/bovinishell
     sources:
-      - type: file
-        path: packing/linux/com.jgl.BoviniShell.desktop
-      - type: file
-        path: packing/linux/com.jgl.BoviniShell.metainfo.xml
+      - type: dir
+        path: ../..

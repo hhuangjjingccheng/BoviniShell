@@ -39,7 +39,7 @@ import java.nio.file.StandardCopyOption;
  * 2. **开发态智能双向同步 (Dev Workspace Dual-Sync)**：在 IDE/源码开发环境运行时，保存配置除写入操作系统运行时目录外，
  *    自动回写工程源码 {@code src/main/resources/json/app_config.json} 与 {@code target/classes}，提供极致的所见即所得开发体验；
  * 3. **沙箱隔离与测试保障**：支持 {@link #setDevFileForTesting(File)}，确保单元测试沙箱环境下精准测试且不污染工程真实源码；
- * 4. **领域纯净解耦**：仅负责全局应用基础偏好（主题、语言、Java路径、界面字体字号等），不混入已拆分的会话、项目、密钥领域数据。
+ * 4. **领域纯净解耦**：仅负责全局应用基础偏好（主题、语言、界面字体字号等），不混入已拆分的会话、项目、密钥领域数据。
  */
 @Singleton
 public class JsonConfigRepository implements ConfigRepository {

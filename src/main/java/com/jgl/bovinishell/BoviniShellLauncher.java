@@ -3,6 +3,7 @@ package com.jgl.bovinishell;
 import com.jgl.bovinishell.config.AppConfig;
 import com.jgl.bovinishell.config.AppConstants;
 import com.jgl.bovinishell.config.I18nKeys;
+import com.jgl.bovinishell.core.AotCacheManager;
 import com.jgl.bovinishell.core.AppContext;
 import com.jgl.bovinishell.core.AppExecutors;
 import com.jgl.bovinishell.core.EventBusManager;
@@ -70,6 +71,14 @@ public class BoviniShellLauncher {
      * @param args 启动命令行参数
      */
     public static void main(String[] args) {
+        final long launchStartNanos = System.nanoTime();
+
+        // 若以 JDK 25 Project Leyden AOT 训练模式启动，则仅预热核心首屏类与配置后干净退出，由 JVM 落盘 .aot 缓存
+        if (AotCacheManager.isTrainingMode()) {
+            AotCacheManager.runTrainingPass();
+            return;
+        }
+
         // 最先引导跨平台 GPU 硬件加速渲染管线（必须早于任何 AWT/Swing 工具包初始化）
         GpuRenderPipeline.bootstrapHardwarePipeline();
 
@@ -101,9 +110,6 @@ public class BoviniShellLauncher {
         AreaWallpaperRenderer.preloadAllConfiguredWallpapers();
         // 注册全局未捕获异常处理器
         Thread.setDefaultUncaughtExceptionHandler(new GlobalExceptionHandler());
-        // 注册 Ed25519（EdDSA）支持：通过 BouncyCastleProvider 为 Apache SSHD 提供工业级算法引擎，
-        // 必须在任何 sshd 密钥写入/加载（含 SSH 连接时的主机密钥校验）之前完成注册。
-        KeyManagerService.ensureEdDSASupport();
         log.info("Starting BoviniShell Launcher on Java {}...", System.getProperty("java.version"));
 
         // 监听全局通知事件，对 ERROR 类型的通知进行弹窗提示（被动断连等常规通知仅记录在通知栏，不弹堆栈报错框）
@@ -165,6 +171,22 @@ public class BoviniShellLauncher {
                     MacWindowUtils.enableWindowTranslucency(mainWindow);
                 }
                 mainWindow.setVisible(true);
+                long firstFrameMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - launchStartNanos);
+                log.info("BoviniShell main window visible in {} ms (Java {}, AOT cache={})",
+                        firstFrameMs, System.getProperty("java.version"), AotCacheManager.resolveCacheFile());
+
+                // 首帧展示后立即通过虚拟线程异步预热 Ed25519 / BouncyCastleProvider，
+                // 避免首屏渲染前阻塞加载重量级密码学提供者（SshClientManager / KeyManagerService / NationalSmCrypto 均内置幂等守卫）
+                AppExecutors.executeVirtual(() -> {
+                    try {
+                        KeyManagerService.ensureEdDSASupport();
+                    } catch (Throwable t) {
+                        log.warn("异步预热 Ed25519/BouncyCastleProvider 异常: {}", t.getMessage());
+                    }
+                });
+
+                // 启动完成后延迟 15 秒检查并按需在后台静默重建 JDK 25 Leyden AOT 缓存（完成方案 B 热更新闭环）
+                AotCacheManager.scheduleBackgroundRebuildIfNeeded();
 
                 // 启动完成后延迟 3 秒触发内存优化周期：
                 // 回收引导加载阶段产生的大量临时对象，配合 JVM 堆收缩参数促使物理内存及时退还给操作系统

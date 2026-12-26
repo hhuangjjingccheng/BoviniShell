@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # BoviniShell Windows MSIX / Microsoft Store 现代化应用包转换构建脚本
 # ==============================================================================
 param(
@@ -24,15 +24,40 @@ $MsixVersion = "$($VersionParts[0]).$($VersionParts[1]).$($VersionParts[2]).0"
 # 2. 确保 jpackage 绿色解压目录 (app-image) 已生成
 $AppImageDir = "target/BoviniShell"
 if (-not (Test-Path $AppImageDir)) {
-    Write-Host "[1/3] 生成 jpackage app-image 绿色运行时..." -ForegroundColor Yellow
+    Write-Host "[1/3] 生成 jlink + Leyden AOT + jpackage app-image 绿色运行时..." -ForegroundColor Yellow
+    $AppModules = "java.base,java.desktop,java.net.http,jdk.httpserver,java.naming,java.management,jdk.crypto.ec,jdk.crypto.cryptoki,jdk.charsets,jdk.localedata,jdk.unsupported"
+    if (Test-Path "target/runtime") { Remove-Item -Recurse -Force "target/runtime" }
+    & jlink --add-modules $AppModules --strip-debug --no-header-files --no-man-pages --compress=zip-6 --output "target/runtime"
+    & "target/runtime/bin/java.exe" `
+        "-XX:AOTCacheOutput=target/jpackage-input/bovinishell.aot" `
+        "-XX:+UseG1GC" `
+        "-XX:+UseCompactObjectHeaders" `
+        "-XX:+UseStringDeduplication" `
+        "--enable-native-access=ALL-UNNAMED" `
+        "--sun-misc-unsafe-memory-access=allow" `
+        "-Dfile.encoding=UTF-8" `
+        "-Djava.awt.headless=true" `
+        "-Dbovinishell.aot.train=true" `
+        "-jar" "target/jpackage-input/BoviniShell-fat.jar"
+    if ($LASTEXITCODE -ne 0) {
+        if (Test-Path "target/jpackage-input/bovinishell.aot") { Remove-Item -Force "target/jpackage-input/bovinishell.aot" }
+    }
     $JPackageArgs = @(
         "--type", "app-image",
         "--dest", "target",
         "--input", "target/jpackage-input",
+        "--runtime-image", "target/runtime",
         "--name", "BoviniShell",
         "--main-jar", "BoviniShell-fat.jar",
         "--main-class", "com.jgl.bovinishell.BoviniShellLauncher",
-        "--java-options", "-Dfile.encoding=UTF-8"
+        "--java-options", "-Dfile.encoding=UTF-8",
+        "--java-options", "--enable-native-access=ALL-UNNAMED",
+        "--java-options", "--sun-misc-unsafe-memory-access=allow",
+        "--java-options", "-XX:+UseG1GC",
+        "--java-options", "-XX:+UseCompactObjectHeaders",
+        "--java-options", "-XX:+UseStringDeduplication",
+        "--java-options", "-XX:AOTMode=auto",
+        "--java-options", '-XX:AOTCache=$APPDIR/bovinishell.aot'
     )
     if (Test-Path "src/main/resources/icon/app/bovinishell.ico") {
         $JPackageArgs += "--icon"
